@@ -1,0 +1,17 @@
+[package]
+name = "regraft-shim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "cuda"
+crate-type = ["cdylib"]
+
+[features]
+# Lets tests damage the log or checkpoint on purpose. Never enable it in a release.
+fault-injection = []
+
+[dependencies]
+regraft-proto.workspace = true
