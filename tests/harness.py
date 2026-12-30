@@ -13,6 +13,7 @@ import threading
 import time
 
 TRANSFORMER = "demo/transformer/build/transformer"
+TINYGRAD = "demo/tinygrad/train"
 VARY = "tests/programs/build/vary"
 STRESS = "tests/programs/build/stress"
 

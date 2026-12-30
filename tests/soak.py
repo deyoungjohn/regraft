@@ -13,7 +13,7 @@ import random
 import sys
 import time
 
-from harness import STRESS, TRANSFORMER, Report, Tests, Trouble, hits_in_checkpoints, judge
+from harness import STRESS, TINYGRAD, TRANSFORMER, Report, Tests, Trouble, hits_in_checkpoints, judge
 
 # These programs give the same answers every time and nothing damages their data, so Regraft has no
 # right to stop for one of these reasons.
@@ -38,14 +38,14 @@ def attack(tests, run, kills, aimed, rng):
 
 def soak(tests, program, args, rng, report):
     # Stress uploads much more, so a smaller limit adds checkpoints that are forced by a full log.
-    log_limit = args.log_limit_mib or (64 if program == TRANSFORMER else 16)
+    log_limit = args.log_limit_mib or (16 if program == STRESS else 64)
     total, during, endings, broken = 0, 0, collections.Counter(), []
     reference, number = None, 0
     while total < args.kills or during < args.checkpoint_kills:
         number += 1
         if number > args.most_runs:
             break
-        if program == TRANSFORMER:
+        if program != STRESS:
             options, out = [*args.program_args, "--steps", str(args.steps), "--log-every", "1"], ["out"]
             reference = reference or tests.direct(program, options, "direct", out)
         else:  # another seed is another program
@@ -69,7 +69,7 @@ def soak(tests, program, args, rng, report):
     ended = f"{endings['match']} matched, {sum(stops.values())} stopped {stops or ''}".rstrip()
     if other:
         ended += f", {sum(other.values())} ended wrongly {other}"
-    report(f"Soak with {program.rsplit('/', 1)[1]}",
+    report(f"Soak with {args.program}",
            clear and total >= args.kills and during >= args.checkpoint_kills,
            f"{total} kills hit, {during} during a checkpoint, {sum(endings.values())} runs: {ended}"
            + "".join(f"\n        {b}" for b in broken))
@@ -78,25 +78,25 @@ def soak(tests, program, args, rng, report):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--config", required=True)
-    p.add_argument("--program", choices=["transformer", "stress"], default="transformer")
+    p.add_argument("--program", choices=["transformer", "tinygrad", "stress"], default="transformer")
     p.add_argument("--kills", type=int, default=100)
     p.add_argument("--checkpoint-kills", type=int, default=20)
     p.add_argument("--kills-per-run", type=int, default=10)
     p.add_argument("--aimed", type=float, default=0.4, help="share of the kills aimed at a checkpoint")
     p.add_argument("--most-runs", type=int, default=40)
-    p.add_argument("--steps", type=int, default=3000, help="of the transformer")
+    p.add_argument("--steps", type=int, default=3000, help="of the transformer or tinygrad")
     p.add_argument("--stress-steps", type=int, default=2000)
-    p.add_argument("--log-limit-mib", type=int, help="default: 64 for the transformer, 16 for stress")
+    p.add_argument("--log-limit-mib", type=int, help="default: 16 for stress, 64 for the others")
     p.add_argument("--checkpoint-secs", type=int, default=1)
     p.add_argument("--seed", type=int)
-    p.add_argument("program_args", nargs="*", metavar="-- OPTIONS", help="more options for the transformer")
+    p.add_argument("program_args", nargs="*", metavar="-- OPTIONS", help="more options for the transformer or tinygrad")
     args = p.parse_args()
     seed = random.SystemRandom().randrange(1 << 32) if args.seed is None else args.seed
     report = Report()
     try:
         with Tests(args.config, args.checkpoint_secs) as tests:
             print(f"seed {seed}, results in {tests.work}", flush=True)
-            soak(tests, {"transformer": TRANSFORMER, "stress": STRESS}[args.program], args, random.Random(seed), report)
+            soak(tests, {"transformer": TRANSFORMER, "tinygrad": TINYGRAD, "stress": STRESS}[args.program], args, random.Random(seed), report)
             report.save(tests, "soak", seed=seed)
     except Trouble as e:
         print(f"CANNOT TEST: {e}")

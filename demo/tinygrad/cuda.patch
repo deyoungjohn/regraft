@@ -1,0 +1,82 @@
+--- a/tinygrad/runtime/autogen/cuda.py
++++ b/tinygrad/runtime/autogen/cuda.py
+@@ -145,7 +145,7 @@
+ 
+ 
+ _libraries = {}
+-_libraries['libcuda.so'] = ctypes.CDLL(ctypes.util.find_library('cuda'))
++_libraries['libcuda.so'] = ctypes.CDLL('libcuda.so.1')
+ 
+ 
+ cuuint32_t = ctypes.c_uint32
+--- a/tinygrad/runtime/ops_cuda.py
++++ b/tinygrad/runtime/ops_cuda.py
+@@ -10,13 +10,14 @@
+ if getenv("IOCTL"): import extra.nv_gpu_driver.nv_ioctl  # noqa: F401  # pylint: disable=unused-import
+ 
+ def check(status):
+-  if status != 0: raise RuntimeError(f"CUDA Error {status}, {ctypes.string_at(init_c_var(ctypes.POINTER(ctypes.c_char)(), lambda x: cuda.cuGetErrorString(status, ctypes.byref(x)))).decode()}")  # noqa: E501
++  if status != 0: raise RuntimeError(f"CUDA Error {status}")
+ 
+ def encode_args(args, vals) -> Tuple[ctypes.Structure, ctypes.Array]:
+   c_args = init_c_struct_t(tuple([(f'f{i}', cuda.CUdeviceptr_v2) for i in range(len(args))] +
+                                  [(f'v{i}', ctypes.c_int) for i in range(len(vals))]))(*args, *vals)
+-  vargs = (ctypes.c_void_p * 5)(ctypes.c_void_p(1), ctypes.cast(ctypes.byref(c_args), ctypes.c_void_p), ctypes.c_void_p(2),
+-                                ctypes.cast(ctypes.pointer(ctypes.c_size_t(ctypes.sizeof(c_args))), ctypes.c_void_p), ctypes.c_void_p(0))
++  # one pointer for each argument (kernelParams) in place of one packed buffer (extra)
++  offsets = [getattr(type(c_args), f[0]).offset for f in c_args._fields_]
++  vargs = (ctypes.c_void_p * len(offsets))(*[ctypes.addressof(c_args) + o for o in offsets])
+   return c_args, vargs
+ 
+ def cu_time_execution(cb, enable=False) -> Optional[float]:
+@@ -57,7 +58,7 @@
+     else:
+       for i in range(len(args)): self.c_args.__setattr__(f'f{i}', args[i])
+       for i in range(len(vals)): self.c_args.__setattr__(f'v{i}', vals[i])
+-    return cu_time_execution(lambda: check(cuda.cuLaunchKernel(self.prg, *global_size, *local_size, self.smem, None, None, self.vargs)), enable=wait)
++    return cu_time_execution(lambda: check(cuda.cuLaunchKernel(self.prg, *global_size, *local_size, self.smem, None, self.vargs, None)), enable=wait)
+ 
+ class CUDAAllocator(LRUAllocator):
+   def __init__(self, device:CUDADevice):
+@@ -72,10 +73,7 @@
+     else: check(cuda.cuMemFree_v2(opaque))
+   def copyin(self, dest, src:memoryview):
+     check(cuda.cuCtxSetCurrent(self.device.context))
+-    host_mem = self.alloc(len(src), BufferOptions(host=True))
+-    self.device.pending_copyin.append((host_mem, len(src), BufferOptions(host=True)))
+-    ctypes.memmove(host_mem, from_mv(src), len(src))
+-    check(cuda.cuMemcpyHtoDAsync_v2(dest, host_mem, len(src), None))
++    check(cuda.cuMemcpyHtoD_v2(dest, from_mv(src), len(src)))
+   def copyout(self, dest:memoryview, src):
+     CUDADevice.synchronize_system()
+     check(cuda.cuCtxSetCurrent(self.device.context))
+@@ -98,7 +96,6 @@
+     check(cuda.cuInit(0))
+     self.cu_device = init_c_var(cuda.CUdevice(), lambda x: check(cuda.cuDeviceGet(ctypes.byref(x), device_id)))
+     self.context = init_c_var(cuda.CUcontext(), lambda x: check(cuda.cuCtxCreate_v2(ctypes.byref(x), 0, self.cu_device)))
+-    check(cuda.cuDeviceComputeCapability(ctypes.byref(major := ctypes.c_int()), ctypes.byref(minor := ctypes.c_int()), device_id))
+ 
+     for dev in CUDADevice.devices:
+       check(cuda.cuDeviceCanAccessPeer(ctypes.byref(val := ctypes.c_int()), self.cu_device, dev.cu_device))
+@@ -109,7 +106,7 @@
+       check(cuda.cuCtxEnablePeerAccess(dev.context, 0))
+       CUDADevice.peer_access = True
+ 
+-    self.arch = f"sm_{major.value}{minor.value}"
++    self.arch = getenv("CUDA_ARCH", "sm_75")  # must not be newer than the GPU
+     self.pending_copyin: List[Tuple[int, int, Optional[BufferOptions]]] = []
+     CUDADevice.devices.append(self)
+ 
+--- a/tinygrad/runtime/support/compiler_cuda.py
++++ b/tinygrad/runtime/support/compiler_cuda.py
+@@ -63,7 +63,9 @@
+   def compile(self, src:str) -> bytes: return self._compile_program(src, nvrtc.nvrtcGetCUBIN, nvrtc.nvrtcGetCUBINSize)
+ 
+ class PTXCompiler(CUDACompiler):
+-  def __init__(self, arch:str, cache_key="ptx"): super().__init__(arch, cache_key=cache_key)
++  def __init__(self, arch:str, cache_key="ptx"):
++    self.arch = arch  # PTX text needs no NVRTC, so do not ask for its version
++    Compiler.__init__(self, f"compile_{cache_key}_{arch}")
+   def compile(self, src:str) -> bytes: return src.replace("TARGET", self.arch).replace("VERSION", "7.8" if self.arch >= "sm_89" else "7.5").encode()
+ 
+ class NVPTXCompiler(PTXCompiler):
