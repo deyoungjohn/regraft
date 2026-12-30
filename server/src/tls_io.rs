@@ -88,6 +88,10 @@ impl TlsConn {
             conn.flush_tls(Some(deadline))?;
             if conn.tls.is_handshaking() {
                 conn.read_tls_once(Some(deadline))?;
+                // A closed socket always reads as ready, so without this check the loop never ends.
+                if conn.eof && conn.tls.is_handshaking() {
+                    return Err(IoError::Closed);
+                }
             }
         }
         conn.flush_tls(Some(deadline))?;
@@ -206,6 +210,10 @@ impl TlsConn {
     fn read_tls_once(&mut self, deadline: Option<Instant>) -> Result<(), IoError> {
         let fd = self.socket.as_raw_fd();
         loop {
+            // Checked on every turn, because `poll_fd` is skipped while bytes keep arriving.
+            if deadline.is_some_and(|d| Instant::now() >= d) {
+                return Err(IoError::Timeout);
+            }
             let mut reader = NoSigpipeFd(fd);
             match self.tls.read_tls(&mut reader) {
                 Ok(0) => {
@@ -301,4 +309,65 @@ impl TlsConn {
 /// Helper to create a deadline `dur` from now.
 pub fn deadline_from_now(dur: Duration) -> Instant {
     Instant::now() + dur
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::{Shutdown, TcpListener, TcpStream};
+    use std::os::fd::IntoRawFd;
+    use std::sync::mpsc;
+
+    /// These tests end before the server needs a certificate.
+    #[derive(Debug)]
+    struct NoCertificate;
+
+    impl rustls::server::ResolvesServerCert for NoCertificate {
+        fn resolve(&self, _: rustls::server::ClientHello<'_>) -> Option<Arc<rustls::sign::CertifiedKey>> {
+            None
+        }
+    }
+
+    /// Run `accept` on a connection prepared by `client`. Fails instead of hanging if it does not return.
+    fn accept_after(client: impl FnOnce(&mut TcpStream), limit: Duration) -> Result<(), IoError> {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut stream = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (accepted, _) = listener.accept().unwrap();
+        client(&mut stream);
+
+        #[allow(deprecated)]
+        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let config = rustls::ServerConfig::builder_with_provider(provider)
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .unwrap()
+            .with_no_client_auth()
+            .with_cert_resolver(Arc::new(NoCertificate));
+
+        let (sender, receiver) = mpsc::channel();
+        std::thread::spawn(move || {
+            let result = TlsConn::accept(accepted.into_raw_fd(), Arc::new(config), deadline_from_now(limit));
+            let _ = sender.send(result.map(|_| ()));
+        });
+        receiver.recv_timeout(Duration::from_secs(5)).expect("accept did not return")
+    }
+
+    #[test]
+    fn a_client_that_closes_during_the_handshake_ends_it() {
+        // Nothing sent, then the start of a TLS record that promises 256 bytes.
+        for sent in [&[][..], &[0x16, 3, 1, 1, 0, 1]] {
+            let close = |s: &mut TcpStream| {
+                s.write_all(sent).unwrap();
+                s.shutdown(Shutdown::Write).unwrap();
+            };
+            assert!(matches!(accept_after(close, Duration::from_secs(60)), Err(IoError::Closed)));
+        }
+    }
+
+    #[test]
+    fn the_handshake_deadline_holds_even_when_bytes_are_ready() {
+        // A closed socket is always ready to read, so only the deadline check can return `Timeout` here.
+        let close = |s: &mut TcpStream| s.shutdown(Shutdown::Write).unwrap();
+        assert!(matches!(accept_after(close, Duration::ZERO), Err(IoError::Timeout)));
+        assert!(matches!(accept_after(|_| (), Duration::from_millis(100)), Err(IoError::Timeout)));
+    }
 }
