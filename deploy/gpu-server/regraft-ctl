@@ -10,7 +10,8 @@ home=/opt/regraft
 cd "$home"
 
 running() { ! flock -n lock true; }
-listening() { (exec 3<> /dev/tcp/127.0.0.1/7443) 2> /dev/null; }
+# Port 7443 is 1D13 and state 0A is LISTEN. Connecting instead would open a session on the GPU.
+listening() { grep -qE '^ *[0-9]+: [0-9A-F]+:1D13 [0-9A-F]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 2> /dev/null; }
 
 case ${1-} in
 start)
@@ -22,12 +23,12 @@ start)
     done
     tail -n 5 server.log >&2
     echo "regraft-server did not start" >&2
-    "$0" stop
+    "$0" stop || true
     exit 1
     ;;
 keep-running)
     exec 9> lock
-    flock -n 9 || exit 1
+    flock -w 5 9 || exit 1   # running() holds it for a moment
     echo $$ > keeper.pid
     while true; do
         ./regraft-server --listen 0.0.0.0:7443 --cert server.pem --key server.key --secrets secrets 9>&- &
@@ -41,7 +42,13 @@ stop)
     # The lock proves that the process ID in the file is still the keeper's.
     if running; then
         kill -9 -- "-$(cat keeper.pid)"   # its whole process group, so the server too
+        # Until both are really gone, a start would find the old lock or the old port.
+        for _ in {1..100}; do
+            if ! running && ! listening; then break; fi
+            sleep 0.05
+        done
     fi
+    if running || listening; then echo "port 7443 or the lock is still in use" >&2; exit 1; fi
     echo "stopped"
     ;;
 crash)

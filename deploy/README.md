@@ -24,6 +24,20 @@ It sends your last commit over SSH, builds it there, starts the server, and open
 
 **Your computer needs** `bash`, `git`, `ssh`, `openssl` and Python 3.9 or later.
 
+### Windows
+
+Run it in [WSL](https://learn.microsoft.com/windows/wsl/install), which `wsl --install` sets up with Ubuntu. Then, in the Ubuntu window:
+
+1. Install the tools: `sudo apt update && sudo apt install -y git openssh-client openssl python3`
+2. Clone this repo there, in your Linux home folder and not under `/mnt/c`.
+3. Copy your SSH key there. SSH refuses keys under `/mnt/c`, because every user appears able to read them:
+
+   ```
+   mkdir -p ~/.ssh && cp /mnt/c/Users/YOU/.ssh/id_ed25519 ~/.ssh/ && chmod 600 ~/.ssh/id_ed25519
+   ```
+
+`~/.regraft/` is then in your Linux home folder too. Git Bash is not tested.
+
 ### RunPod
 
 - Add `7443` to the exposed TCP ports. RunPod gives it another public port, which the script reads from the pod. If it cannot, copy the address from **Connect > Direct TCP Ports** and pass it with `--address HOST:PORT`.
