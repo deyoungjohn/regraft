@@ -1,0 +1,267 @@
+"""What the tests share: servers that can be killed, programs under test, and Regraft's stats.
+
+Everything here relies on PROTOCOL.md only, so it works with any server and shim that follow it.
+"""
+import json
+import os
+import re
+import shlex
+import socket
+import subprocess
+import threading
+import time
+
+TRANSFORMER = "demo/transformer/build/transformer"
+VARY = "tests/programs/build/vary"
+
+
+class Trouble(Exception):
+    """The test could not be carried out. That is neither a pass nor a failure of Regraft."""
+
+
+def shell_argv(shell, command):
+    """`shell` is empty for this machine, or a prefix such as ["ssh", "root@host"]."""
+    return [*shell, command] if shell else ["sh", "-c", command]
+
+
+class Server:
+    def __init__(self, tests, config, index):
+        self.tests, self.config, self.index = tests, config, index
+        self.shell, self.pid, self.process = config.get("shell", []), None, None
+
+    def start(self):
+        """Start the server, and wait until it answers."""
+        ready = threading.Event()
+        # `exec` in the config's command keeps the PID that is printed here.
+        self.process = subprocess.Popen(shell_argv(self.shell, f"echo parent $$; {self.config['command']}"),
+                                        stdout=subprocess.PIPE, stderr=self.tests.server_log, stdin=subprocess.DEVNULL,
+                                        text=True, start_new_session=True)
+        threading.Thread(target=self.listen, args=(self.process, ready), daemon=True).start()
+        if not ready.wait(30):
+            raise Trouble(f"server {self.config['address']} did not start")
+
+    def listen(self, process, ready):
+        for line in process.stdout:
+            if m := re.match(r"parent (\d+)", line):
+                self.pid = int(m[1])
+                ready.set()
+            elif m := re.match(r"session (\S+) pid (\d+)", line):
+                self.tests.session_started(self, int(m[2]))
+
+    def run(self, command):
+        return subprocess.run(shell_argv(self.shell, command), capture_output=True, text=True, timeout=30)
+
+    def kill(self, pid):
+        return self.run(f"kill -9 {pid}").returncode == 0
+
+    def stop(self):
+        if self.process and self.pid:
+            self.kill(self.pid)
+            self.process.wait(30)
+        self.pid = None
+
+    def gpus(self):
+        out = self.run("nvidia-smi -L")
+        return re.findall(r"GPU-[0-9a-f-]+", out.stdout) if out.returncode == 0 else []
+
+
+class Run:
+    """A program under test, running in the background."""
+
+    def __init__(self, argv, env, folder, silence=180):
+        self.folder, self.silence = folder, silence
+        self.out_path, self.err_path, self.stats_path = (f"{folder}/{n}" for n in ("stdout", "stderr", "stats"))
+        self.step, self.last_line, self.hung = 0, time.monotonic(), False
+        self.started = time.monotonic()
+        env = {k: v for k, v in os.environ.items() if not k.startswith("REGRAFT_")} | env
+        with open(self.err_path, "w") as err:
+            self.process = subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, stderr=err, text=True, cwd=folder)
+        self.reader = threading.Thread(target=self.read, daemon=True)
+        self.reader.start()
+
+    def read(self):
+        with open(self.out_path, "w") as out:
+            for line in self.process.stdout:
+                out.write(line)
+                out.flush()
+                self.last_line = time.monotonic()
+                if m := re.match(r"step (\d+) ", line):
+                    self.step = int(m[1])
+
+    def alive(self):
+        if self.process.poll() is not None:
+            return False
+        if time.monotonic() - self.last_line > self.silence:
+            self.hung = True
+            self.process.kill()
+            self.process.wait()
+            return False
+        return True
+
+    def wait(self):
+        while self.alive():
+            time.sleep(0.02)
+        self.reader.join()
+        self.seconds = time.monotonic() - self.started
+        return self
+
+    @property
+    def stdout(self):
+        with open(self.out_path) as f:
+            return f.read()
+
+    @property
+    def stderr(self):
+        with open(self.err_path) as f:
+            return f.read()
+
+    def stats(self):
+        """The complete lines of the stats file."""
+        try:
+            with open(self.stats_path) as f:
+                return [json.loads(line) for line in f if line.endswith("\n")]
+        except FileNotFoundError:
+            return []
+
+    def ending(self):
+        """How the program ended: `finished`, `stopped: REASON`, `hung` or `failed: ...`."""
+        if self.hung:
+            return "hung"
+        if m := re.search(r"^regraft: stopped: ([A-Z_]+): ", self.stderr, re.M):
+            return f"stopped: {m[1]}"
+        code = self.process.returncode
+        return "finished" if code == 0 else f"failed: exit code {code}: {self.stderr.strip()[-300:]}"
+
+
+class Tests:
+    """The servers and the settings of one test session."""
+
+    def __init__(self, config_path, checkpoint_secs=5):
+        with open(config_path) as f:
+            self.config = json.load(f)
+        if len(self.config["servers"]) < 2:
+            raise Trouble("the config needs two servers")
+        self.checkpoint_secs = checkpoint_secs
+        self.work = os.path.join(os.path.dirname(os.path.abspath(config_path)), "results", time.strftime("%Y%m%d-%H%M%S"))
+        os.makedirs(f"{self.work}/lib")
+        os.symlink(os.path.abspath(self.config["shim"]), f"{self.work}/lib/libcuda.so.1")
+        self.server_log = open(f"{self.work}/servers.log", "w")
+        self.news, self.sessions = threading.Condition(), []  # (server, pid), in the order they started
+        self.servers = [Server(self, c, i) for i, c in enumerate(self.config["servers"])]
+        self.restarts, self.closing, self.count = [], False, 0
+
+    def __enter__(self):
+        try:
+            for s in self.servers:
+                s.start()
+            self.wait_for_ports()
+        except BaseException:
+            self.__exit__()
+            raise
+        return self
+
+    def __exit__(self, *_):
+        self.closing = True
+        for t in self.restarts:
+            t.join()
+        for s in self.servers:
+            s.stop()
+
+    def wait_for_ports(self, server=None):
+        for s in [server] if server else self.servers:
+            host, port = s.config["address"].rsplit(":", 1)
+            until = time.monotonic() + 30
+            while True:
+                try:
+                    socket.create_connection((host, int(port)), 5).close()
+                    break
+                except OSError:
+                    if time.monotonic() > until:
+                        raise Trouble(f"cannot connect to {s.config['address']}") from None
+                    time.sleep(0.1)
+
+    def session_started(self, server, pid):
+        with self.news:
+            self.sessions.append((server, pid))
+            self.news.notify_all()
+
+    def folder(self, name):
+        self.count += 1
+        path = f"{self.work}/{self.count:03}-{name}"
+        os.makedirs(path)
+        return path
+
+    # Running programs
+
+    def direct(self, program, args, name="direct", out=None):
+        """Run on NVIDIA's own driver. Regraft's library cannot work here, because it gets no settings."""
+        c, folder = self.config["direct"], self.folder(name)
+        env = " ".join(f"{k}={shlex.quote(v)}" for k, v in c.get("env", {}).items())
+        path = f"{c['programs']}/{program}"
+        shell = c.get("shell", [])
+        remote_out = out and (f"/tmp/regraft-direct-{os.getpid()}-{self.count}" if shell else f"{folder}/{out}")
+        command = f"exec env {env} {shlex.quote(path)} {' '.join(map(shlex.quote, args))}"
+        if out:
+            command += f" --out {remote_out}"
+        run = Run(shell_argv(shell, command), {}, folder).wait()
+        if run.ending() != "finished":
+            raise Trouble(f"the direct run of {program} did not finish: {run.ending()}")
+        if out and shell:
+            with open(f"{folder}/{out}", "wb") as f:
+                subprocess.run(shell_argv(shell, f"cat {remote_out}; rm {remote_out}"), stdout=f, check=True)
+        return run
+
+    def remote(self, program, args, name="remote", out=None, env=None, silence=180):
+        """Run through Regraft."""
+        folder = self.folder(name)
+        os.makedirs(f"{folder}/run")
+        settings = {
+            "LD_LIBRARY_PATH": f"{self.work}/lib",
+            "REGRAFT_SERVERS": ",".join(s.config["address"] for s in self.servers),
+            "REGRAFT_CA_FILE": os.path.abspath(self.config["ca_file"]),
+            "REGRAFT_SECRET_FILE": os.path.abspath(self.config["secret_file"]),
+            "REGRAFT_STATS": f"{folder}/stats",
+            "REGRAFT_RUN_DIR": f"{folder}/run",
+            "REGRAFT_CHECKPOINT_SECS": str(self.checkpoint_secs),
+        }
+        argv = [os.path.abspath(f"{self.config['programs']}/{program}"), *args]
+        if out:
+            argv += ["--out", f"{folder}/{out}"]
+        return Run(argv, settings | (env or {}), folder, silence)
+
+    # Kills
+
+    def kill(self, run, whole_server=False, patience=60):
+        """Kill the process that serves `run`. True if it was in use, which a new session proves."""
+        with self.news:
+            before = len(self.sessions)
+            server, pid = self.sessions[-1]
+        if not run.alive():
+            return False
+        if whole_server:
+            hit = server.kill(server.pid)
+            server.process.wait(30)
+            self.restarts.append(threading.Thread(target=self.restart, args=(server,)))
+            self.restarts[-1].start()
+        else:
+            hit = server.kill(pid)
+        until = time.monotonic() + patience
+        with self.news:
+            while hit and len(self.sessions) == before and run.alive() and time.monotonic() < until:
+                self.news.wait(0.1)
+            return hit and len(self.sessions) > before
+
+    def restart(self, server):
+        time.sleep(1)
+        if not self.closing:
+            server.start()
+
+    def gpus(self):
+        """The unique ID of the GPUs behind each server, if nvidia-smi is there."""
+        return [s.gpus() for s in self.servers]
+
+
+def same_file(a, b):
+    with open(a, "rb") as f, open(b, "rb") as g:
+        return f.read() == g.read()
+
