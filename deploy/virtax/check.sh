@@ -65,10 +65,15 @@ must clock in_machine "$original" sh -c \
 gap() {
     local answered
     answered=$(in_machine "$1" cat /run/regraft/guest.log | awk '/hook before-capture/ { t = $1 } END { print t }')
+    # The capture can come before the next time is written, so the longest pause that ends after the answer counts.
+    # Adding one step of the clock makes the result an upper limit.
     in_machine "$1" cat /tmp/clock | awk -v answered="$answered" '
-        last >= answered && $1 - last > 0.3 { found = 1; gap = last - answered; exit }
-        { last = $1 }
-        END { if (found) printf "%.3f s\n", gap; exit !(found && gap < 2) }'
+        $1 > answered && $1 - last > pause { pause = $1 - last; gap = last + step - answered; from = last; to = $1 }
+        { step = $1 - last; last = $1 }
+        END {
+            printf "at most %.3f s (answered %.3f, clock paused from %.3f to %.3f)\n", gap, answered, from, to
+            exit !(answered && pause > 0.1 && gap >= 0 && gap < 2)
+        }'
 }
 for round in 1 2 3 4 5; do
     sleep 1
