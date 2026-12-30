@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Many random kills, with some of them aimed at checkpoints.
+
+    python3 tests/soak.py --config FOLDER/config.json
+
+Repeats runs until at least --kills kills hit, and --checkpoint-kills of them while a checkpoint was being
+sent. Each run must match a direct run or stop with a clear error. Exit codes are those of g1.py.
+"""
+import argparse
+import collections
+import random
+import sys
+import time
+
+from harness import STRESS, TRANSFORMER, Report, Tests, Trouble, hits_in_checkpoints, judge
+
+
+def attack(tests, run, kills, aimed, rng):
+    """Kill the server `kills` times. A share of `aimed` is timed to fall into a checkpoint."""
+    hits = 0
+    while hits < kills and run.alive():
+        if rng.random() < aimed:
+            stats = run.stats()
+            took = [e["ms"] for e in stats if e["event"] == "checkpoint_end"]
+            if not run.wait_for_event("checkpoint_begin", sum(e["event"] == "checkpoint_begin" for e in stats)):
+                break
+            time.sleep(rng.uniform(0, 0.7 * took[-1] / 1000) if took else 0)
+        else:
+            time.sleep(rng.expovariate(1 / 0.7))
+        hits += tests.kill(run, whole_server=rng.random() < 0.2)
+    return hits
+
+
+def soak(tests, program, args, rng, report):
+    # A small log keeps checkpoints coming. The age rule alone does not: a kill during a checkpoint
+    # counts the rebuild as part of its time, and the next one then waits 20 times as long.
+    log_limit = args.log_limit_mib or (1 if program == TRANSFORMER else 16)
+    total, during, endings, broken = 0, 0, collections.Counter(), []
+    reference, number = None, 0
+    while total < args.kills or during < args.checkpoint_kills:
+        number += 1
+        if number > args.most_runs:
+            break
+        if program == TRANSFORMER:
+            options, out = [*args.program_args, "--steps", str(args.steps), "--log-every", "1"], ["out"]
+            reference = reference or tests.direct(program, options, "direct", out)
+        else:  # another seed is another program
+            options, out = [str(rng.randrange(1 << 32)), str(args.stress_steps)], []
+            reference = tests.direct(program, options, "direct", out)
+        start = len(tests.sessions)
+        run = tests.remote(program, options, "soak", out, env={"REGRAFT_LOG_LIMIT_MIB": str(log_limit)})
+        while run.alive() and len(tests.sessions) == start:
+            time.sleep(0.005)
+        hits = attack(tests, run, args.kills_per_run, args.aimed, rng)
+        run.wait()
+        result, inside = judge(run, reference, out), hits_in_checkpoints(run.stats())
+        total, during = total + hits, during + inside
+        endings[result] += 1
+        print(f"  run {number}: {result}, {hits} kills hit, {inside} during a checkpoint, {run.seconds:.1f} s", flush=True)
+        if result != "match":
+            broken.append(f"{result} in {run.folder}")
+    # The spec allows a clear stop, but nothing here should cause one, so it is shown and not hidden.
+    clear = all(r == "match" or r.startswith("stopped: ") for r in endings)
+    report(f"Soak with {program.rsplit('/', 1)[1]}",
+           clear and total >= args.kills and during >= args.checkpoint_kills,
+           f"{total} kills hit, {during} during a checkpoint, {sum(endings.values())} runs: {dict(endings)}"
+           + "".join(f"\n        {b}" for b in broken))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--config", required=True)
+    p.add_argument("--program", choices=["transformer", "stress"], default="transformer")
+    p.add_argument("--kills", type=int, default=100)
+    p.add_argument("--checkpoint-kills", type=int, default=20)
+    p.add_argument("--kills-per-run", type=int, default=10)
+    p.add_argument("--aimed", type=float, default=0.4, help="share of the kills aimed at a checkpoint")
+    p.add_argument("--most-runs", type=int, default=40)
+    p.add_argument("--steps", type=int, default=3000, help="of the transformer")
+    p.add_argument("--stress-steps", type=int, default=2000)
+    p.add_argument("--log-limit-mib", type=int, help="default: 1 for the transformer, 16 for stress")
+    p.add_argument("--checkpoint-secs", type=int, default=1)
+    p.add_argument("--seed", type=int)
+    p.add_argument("program_args", nargs="*", metavar="-- OPTIONS", help="more options for the transformer")
+    args = p.parse_args()
+    seed = random.SystemRandom().randrange(1 << 32) if args.seed is None else args.seed
+    report = Report()
+    try:
+        with Tests(args.config, args.checkpoint_secs) as tests:
+            print(f"seed {seed}, results in {tests.work}", flush=True)
+            soak(tests, {"transformer": TRANSFORMER, "stress": STRESS}[args.program], args, random.Random(seed), report)
+            report.save(tests, "soak", seed=seed)
+    except Trouble as e:
+        print(f"CANNOT TEST: {e}")
+        return 2
+    return report.exit_code()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

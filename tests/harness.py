@@ -13,6 +13,7 @@ import time
 
 TRANSFORMER = "demo/transformer/build/transformer"
 VARY = "tests/programs/build/vary"
+STRESS = "tests/programs/build/stress"
 
 
 class Trouble(Exception):
@@ -28,9 +29,10 @@ class Server:
     def __init__(self, tests, config, index):
         self.tests, self.config, self.index = tests, config, index
         self.shell, self.pid, self.process = config.get("shell", []), None, None
+        self.control, self.control_lock = None, threading.Lock()
 
     def start(self):
-        """Start the server, and wait until it answers."""
+        """Start the server, and wait until it has printed its PID."""
         ready = threading.Event()
         # `exec` in the config's command keeps the PID that is printed here.
         self.process = subprocess.Popen(shell_argv(self.shell, f"echo parent $$; {self.config['command']}"),
@@ -52,13 +54,31 @@ class Server:
         return subprocess.run(shell_argv(self.shell, command), capture_output=True, text=True, timeout=30)
 
     def kill(self, pid):
-        return self.run(f"kill -9 {pid}").returncode == 0
+        """Kill through a shell that stays open, because a new SSH login could miss a whole checkpoint."""
+        with self.control_lock:
+            if not self.control or self.control.poll() is not None:
+                self.control = subprocess.Popen(shell_argv(self.shell, "sh"), stdin=subprocess.PIPE, text=True,
+                                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
+            self.control.stdin.write(f"kill -9 {pid} 2>/dev/null; echo $?\n")
+            self.control.stdin.flush()
+            return self.control.stdout.readline().strip() == "0"
 
     def stop(self):
         if self.process and self.pid:
             self.kill(self.pid)
             self.process.wait(30)
-        self.pid = None
+        if self.control:
+            self.control.stdin.close()
+            self.control.wait(30)
+        self.pid = self.control = None
+
+    def answers(self):
+        host, port = self.config["address"].rsplit(":", 1)
+        try:
+            socket.create_connection((host, int(port)), 5).close()
+            return True
+        except OSError:
+            return False
 
     def gpus(self):
         out = self.run("nvidia-smi -L")
@@ -123,6 +143,14 @@ class Run:
         except FileNotFoundError:
             return []
 
+    def wait_for_event(self, event, seen=0):
+        """Wait until `event` has come more than `seen` times. False if the program ended first."""
+        while self.alive():
+            if sum(e["event"] == event for e in self.stats()) > seen:
+                return True
+            time.sleep(0.001)
+        return False
+
     def ending(self):
         """How the program ended: `finished`, `stopped: REASON`, `hung` or `failed: ...`."""
         if self.hung:
@@ -136,7 +164,7 @@ class Run:
 class Tests:
     """The servers and the settings of one test session."""
 
-    def __init__(self, config_path, checkpoint_secs=5):
+    def __init__(self, config_path, checkpoint_secs=5, shim=None):
         with open(config_path) as f:
             self.config = json.load(f)
         if len(self.config["servers"]) < 2:
@@ -144,13 +172,19 @@ class Tests:
         self.checkpoint_secs = checkpoint_secs
         self.work = os.path.join(os.path.dirname(os.path.abspath(config_path)), "results", time.strftime("%Y%m%d-%H%M%S"))
         os.makedirs(f"{self.work}/lib")
-        os.symlink(os.path.abspath(self.config["shim"]), f"{self.work}/lib/libcuda.so.1")
+        shim = os.path.abspath(shim or self.config["shim"])
+        if not os.path.exists(shim):
+            raise Trouble(f"{shim} does not exist")
+        os.symlink(shim, f"{self.work}/lib/libcuda.so.1")
         self.server_log = open(f"{self.work}/servers.log", "w")
         self.news, self.sessions = threading.Condition(), []  # (server, pid), in the order they started
         self.servers = [Server(self, c, i) for i, c in enumerate(self.config["servers"])]
         self.restarts, self.closing, self.count = [], False, 0
 
     def __enter__(self):
+        for s in self.servers:
+            if s.answers():
+                raise Trouble(f"something else already listens on {s.config['address']}")
         try:
             for s in self.servers:
                 s.start()
@@ -167,18 +201,13 @@ class Tests:
         for s in self.servers:
             s.stop()
 
-    def wait_for_ports(self, server=None):
-        for s in [server] if server else self.servers:
-            host, port = s.config["address"].rsplit(":", 1)
-            until = time.monotonic() + 30
-            while True:
-                try:
-                    socket.create_connection((host, int(port)), 5).close()
-                    break
-                except OSError:
-                    if time.monotonic() > until:
-                        raise Trouble(f"cannot connect to {s.config['address']}") from None
-                    time.sleep(0.1)
+    def wait_for_ports(self):
+        until = time.monotonic() + 30
+        for s in self.servers:
+            while not s.answers():
+                if time.monotonic() > until or s.process.poll() is not None:
+                    raise Trouble(f"cannot connect to {s.config['address']}, see {self.work}/servers.log")
+                time.sleep(0.1)
 
     def session_started(self, server, pid):
         with self.news:
@@ -193,25 +222,29 @@ class Tests:
 
     # Running programs
 
-    def direct(self, program, args, name="direct", out=None):
-        """Run on NVIDIA's own driver. Regraft's library cannot work here, because it gets no settings."""
+    def direct(self, program, args, name="direct", out=()):
+        """Run on NVIDIA's own driver. Regraft's library cannot work here, because it gets no settings.
+
+        Each name in `out` is a file that the program writes when it gets the option of the same name.
+        """
         c, folder = self.config["direct"], self.folder(name)
         env = " ".join(f"{k}={shlex.quote(v)}" for k, v in c.get("env", {}).items())
         path = f"{c['programs']}/{program}"
         shell = c.get("shell", [])
-        remote_out = out and (f"/tmp/regraft-direct-{os.getpid()}-{self.count}" if shell else f"{folder}/{out}")
-        command = f"exec env {env} {shlex.quote(path)} {' '.join(map(shlex.quote, args))}"
-        if out:
-            command += f" --out {remote_out}"
+        away = f"/tmp/regraft-direct-{os.getpid()}-{self.count}" if shell else folder
+        options = [part for o in out for part in (f"--{o}", f"{away}/{o}")]
+        command = f"mkdir -p {away}; exec env {env} {shlex.join([path, *args, *options])}"
         run = Run(shell_argv(shell, command), {}, folder).wait()
         if run.ending() != "finished":
             raise Trouble(f"the direct run of {program} did not finish: {run.ending()}")
-        if out and shell:
-            with open(f"{folder}/{out}", "wb") as f:
-                subprocess.run(shell_argv(shell, f"cat {remote_out}; rm {remote_out}"), stdout=f, check=True)
+        if shell:
+            for o in out:
+                with open(f"{folder}/{o}", "wb") as f:
+                    subprocess.run(shell_argv(shell, f"cat {away}/{o}"), stdout=f, check=True)
+            subprocess.run(shell_argv(shell, f"rm -r {away}"), check=True)
         return run
 
-    def remote(self, program, args, name="remote", out=None, env=None, silence=180):
+    def remote(self, program, args, name="remote", out=(), env=None, silence=180):
         """Run through Regraft."""
         folder = self.folder(name)
         os.makedirs(f"{folder}/run")
@@ -225,8 +258,8 @@ class Tests:
             "REGRAFT_CHECKPOINT_SECS": str(self.checkpoint_secs),
         }
         argv = [os.path.abspath(f"{self.config['programs']}/{program}"), *args]
-        if out:
-            argv += ["--out", f"{folder}/{out}"]
+        for o in out:
+            argv += [f"--{o}", f"{folder}/{o}"]
         return Run(argv, settings | (env or {}), folder, silence)
 
     # Kills
@@ -265,3 +298,35 @@ def same_file(a, b):
     with open(a, "rb") as f, open(b, "rb") as g:
         return f.read() == g.read()
 
+
+def judge(run, reference, files=("out",)):
+    """`match`, `WRONG` for other data without an error, or how the run ended."""
+    ending = run.ending()
+    if ending != "finished":
+        return ending
+    same = run.stdout == reference.stdout and all(same_file(f"{run.folder}/{f}", f"{reference.folder}/{f}") for f in files)
+    return "match" if same else "WRONG"
+
+
+def hits_in_checkpoints(stats):
+    """How often the server was lost after a checkpoint began and before it ended."""
+    events = [e["event"] for e in stats]
+    return sum(pair == ("checkpoint_begin", "server_lost") for pair in zip(events, events[1:]))
+
+
+class Report:
+    """Prints each result and keeps it for a file."""
+
+    def __init__(self):
+        self.results = []
+
+    def __call__(self, name, passed, detail):
+        self.results.append({"test": name, "passed": passed, "detail": detail})
+        print(f"{'PASS' if passed else 'FAIL'}  {name}: {detail}", flush=True)
+
+    def save(self, tests, name, **more):
+        with open(f"{tests.work}/{name}.json", "w") as f:
+            json.dump({"gpus": tests.gpus(), "results": self.results, **more}, f, indent=2)
+
+    def exit_code(self):
+        return 0 if self.results and all(r["passed"] for r in self.results) else 1

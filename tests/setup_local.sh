@@ -28,6 +28,7 @@ def server(port):
             "command": f"exec env {prefix}{command} --listen 127.0.0.1:{port} {options}"}
 config = {
     "shim": f"{here}/../target/release/libcuda.so",
+    "fault_shim": f"{here}/../target/fault/release/libcuda.so",
     "ca_file": f"{folder}/ca.pem",
     "secret_file": f"{folder}/machine.secret",
     "programs": f"{here}/..",

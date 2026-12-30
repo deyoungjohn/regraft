@@ -6,12 +6,11 @@
 Exit code 0: all passed. 1: something failed. 2: the tests could not be carried out.
 """
 import argparse
-import json
 import random
 import sys
 import time
 
-from harness import TRANSFORMER, VARY, Tests, Trouble, same_file
+from harness import TRANSFORMER, VARY, Report, Tests, Trouble, judge
 
 
 def random_kills(tests, run, kills, steps, rng):
@@ -29,37 +28,28 @@ def random_kills(tests, run, kills, steps, rng):
     return hits
 
 
-def judge(run, reference, out):
-    """`match`, `WRONG` for wrong data without an error, or how the run ended."""
-    ending = run.ending()
-    if ending != "finished":
-        return ending
-    same = same_file(f"{run.folder}/{out}", f"{reference.folder}/{out}") and run.stdout == reference.stdout
-    return "match" if same else "WRONG"
-
-
 def transformer(tests, args, rng, report):
     options = [*args.program_args, "--steps", str(args.steps), "--log-every", str(args.log_every)]
-    first = tests.direct(TRANSFORMER, options, "direct", "weights")
-    second = tests.direct(TRANSFORMER, options, "direct-again", "weights")
-    if judge(second, first, "weights") != "match":
+    first = tests.direct(TRANSFORMER, options, "direct", ["out"])
+    second = tests.direct(TRANSFORMER, options, "direct-again", ["out"])
+    if judge(second, first) != "match":
         raise Trouble("two direct runs differ, so nothing can be compared with them")
     report("direct run repeats", True, f"{first.seconds:.1f} s")
 
     start = len(tests.sessions)
-    plain = tests.remote(TRANSFORMER, options, "no-kills", "weights").wait()
+    plain = tests.remote(TRANSFORMER, options, "no-kills", ["out"]).wait()
     used = len(tests.sessions) - start
-    result = judge(plain, first, "weights")
+    result = judge(plain, first)
     report("G1 test 2: transformer through libcuda.so.1 over TLS", result == "match" and used == 1,
            f"{result}, {used} session(s), {plain.seconds:.1f} s")
 
     start = len(tests.sessions)
-    run = tests.remote(TRANSFORMER, options, "kills", "weights")
+    run = tests.remote(TRANSFORMER, options, "kills", ["out"])
     while run.alive() and len(tests.sessions) == start:
         time.sleep(0.01)
     hits = random_kills(tests, run, args.kills, args.steps, rng)
     run.wait()
-    result = judge(run, first, "weights")
+    result = judge(run, first)
     order = [s.index for s, _ in tests.sessions[start:]]
     moves = sum(a != b for a, b in zip(order, order[1:]))
     rebuilds = [e for e in run.stats() if e["event"] == "rebuilt"]
@@ -112,11 +102,7 @@ def main():
     p.add_argument("program_args", nargs="*", metavar="-- OPTIONS", help="more options for the transformer")
     args = p.parse_args()
     seed = random.SystemRandom().randrange(1 << 32) if args.seed is None else args.seed
-    rng, results = random.Random(seed), []
-
-    def report(name, passed, detail):
-        results.append({"test": name, "passed": passed, "detail": detail})
-        print(f"{'PASS' if passed else 'FAIL'}  {name}: {detail}", flush=True)
+    rng, report = random.Random(seed), Report()
 
     try:
         with Tests(args.config, args.checkpoint_secs) as tests:
@@ -125,12 +111,11 @@ def main():
                 transformer(tests, args, rng, report)
             if args.only != "transformer":
                 varying_kernel(tests, args, rng, report)
-            with open(f"{tests.work}/g1.json", "w") as f:
-                json.dump({"seed": seed, "gpus": tests.gpus(), "results": results}, f, indent=2)
+            report.save(tests, "g1", seed=seed)
     except Trouble as e:
         print(f"CANNOT TEST: {e}")
         return 2
-    return 0 if all(r["passed"] for r in results) else 1
+    return report.exit_code()
 
 
 if __name__ == "__main__":
