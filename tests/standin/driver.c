@@ -20,9 +20,11 @@ typedef struct { uint32_t tid[3], ntid[3], ctaid[3], nctaid[3]; } Thread;
 
 typedef struct {
     const char *name;
-    void (*run)(const uint8_t *, const Thread *);
+    // Runs one thread until it ends (0) or reaches a barrier (the phase to go on with).
+    int (*run)(const uint8_t *args, const Thread *, uint8_t *shared, void *state, int phase);
     uint32_t size, count;
     const uint32_t (*params)[2];
+    uint32_t shared, state;  // bytes for each block and for each thread
 } Kernel;
 
 struct CUmod_st { void *library; const Kernel *kernels; };
@@ -145,7 +147,7 @@ EXPORT CUresult cuModuleLoadData(CUmodule *module, const void *image) {
     uint64_t hash = 0xcbf29ce484222325u;
     for (const char *p = image; *p; p++) hash = (hash ^ (unsigned char)*p) * 0x100000001b3u;
     Dl_info self;
-    dladdr((void *)cuInit, &self);
+    dladdr(&initialized, &self);  // not a function: another library may have replaced it
     char dir[1024], path[1100], temp[1200], command[8192];
     snprintf(dir, sizeof dir, "%s", self.dli_fname);
     *strrchr(dir, '/') = 0;
@@ -197,14 +199,26 @@ static void *run_blocks(void *arg) {
     Thread t;
     memcpy(t.ntid, job->block, 12), memcpy(t.nctaid, job->grid, 12);
     enum { CHUNK = 8 };
+    const uint32_t threads = t.ntid[0] * t.ntid[1] * t.ntid[2], step = (job->k->state + 15) / 16 * 16;
+    uint8_t *shared = malloc(job->k->shared + 1), *state = malloc((size_t)threads * step + 1);
+    int *phase = malloc(threads * sizeof *phase);
     for (uint64_t b; (b = __atomic_fetch_add(&job->next, CHUNK, __ATOMIC_RELAXED)) < job->blocks;)
         for (uint64_t i = b; i < b + CHUNK && i < job->blocks; i++) {
             t.ctaid[0] = i % job->grid[0], t.ctaid[1] = i / job->grid[0] % job->grid[1];
             t.ctaid[2] = i / job->grid[0] / job->grid[1];
-            for (t.tid[2] = 0; t.tid[2] < job->block[2]; t.tid[2]++)
-                for (t.tid[1] = 0; t.tid[1] < job->block[1]; t.tid[1]++)
-                    for (t.tid[0] = 0; t.tid[0] < job->block[0]; t.tid[0]++) job->k->run(job->args, &t);
+            memset(shared, 0xA5, job->k->shared);
+            memset(phase, 0, threads * sizeof *phase);
+            for (int first = 1, waiting = 1; waiting; first = 0) {
+                waiting = 0;
+                for (uint32_t n = 0; n < threads; n++) {
+                    if (!first && !phase[n]) continue;
+                    t.tid[0] = n % t.ntid[0], t.tid[1] = n / t.ntid[0] % t.ntid[1], t.tid[2] = n / t.ntid[0] / t.ntid[1];
+                    phase[n] = job->k->run(job->args, &t, shared, state + (size_t)n * step, phase[n]);
+                    waiting |= phase[n];
+                }
+            }
         }
+    free(shared), free(state), free(phase);
     return NULL;
 }
 

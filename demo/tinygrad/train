@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Trains a small convolutional network with tinygrad to recognise noisy pictures of digits.
+
+Two runs with the same options on the same GPU and driver should write the same bytes to --out.
+"""
+import argparse
+import os
+import pathlib
+import random
+import sys
+
+# tinygrad reads these when it is imported. JIT=2 launches kernels one by one, without CUDA graphs.
+os.environ |= {"CUDA": "1", "PTX": "1", "JIT": "2", "DEBUG": "0", "BEAM": "0", "CACHELEVEL": "0"}
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "build/site"))
+sys.dont_write_bytecode = True
+from tinygrad import Tensor, TinyJit, dtypes, nn  # noqa: E402
+
+SIZE = 16
+# Each digit is 7 rows of 5 pixels.
+DIGITS = ["0e11131519110e", "040c040404040e", "0e11010204081f", "1f02040201110e", "02060a121f0202",
+          "1f101e0101110e", "0608101e11110e", "1f010204080808", "0e11110e11110e", "0e11110f01020c"]
+
+
+def batch(rng, count):
+    """Pictures as bytes, each digit at a random place on noise, and their labels."""
+    pictures, labels = bytearray(), bytearray()
+    for _ in range(count):
+        digit, x, y = rng.randrange(10), rng.randrange(SIZE - 5), rng.randrange(SIZE - 7)
+        picture = bytearray(b >> 1 for b in rng.randbytes(SIZE * SIZE))
+        for row, bits in enumerate(bytes.fromhex(DIGITS[digit])):
+            for column in range(5):
+                if bits >> (4 - column) & 1:
+                    picture[(y + row) * SIZE + x + column] |= 128
+        pictures += picture
+        labels.append(digit)
+    return bytes(pictures), bytes(labels)
+
+
+class Net:
+    def __init__(self):
+        self.conv1, self.norm1 = nn.Conv2d(1, 16, 3), nn.BatchNorm(16)
+        self.conv2, self.norm2 = nn.Conv2d(16, 32, 3), nn.BatchNorm(32)
+        self.out = nn.Linear(32 * 2 * 2, 10)
+
+    def __call__(self, x):
+        x = self.norm1(self.conv1(x)).relu().max_pool2d(2)
+        x = self.norm2(self.conv2(x)).relu().max_pool2d(2)
+        return self.out(x.flatten(1))
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--out", required=True)
+    p.add_argument("--steps", type=int, default=500)
+    p.add_argument("--log-every", type=int, default=10)
+    p.add_argument("--batch", type=int, default=64)
+    p.add_argument("--seed", type=int, default=1)
+    args = p.parse_args()
+
+    rng = random.Random(args.seed)
+    Tensor.manual_seed(args.seed)
+    Tensor.training = True
+    net = Net()
+    optimizer = nn.optim.Adam(nn.state.get_parameters(net), lr=0.003)
+
+    @TinyJit
+    def step(pictures, labels):
+        optimizer.zero_grad()
+        x = pictures.reshape(args.batch, 1, SIZE, SIZE).cast(dtypes.float32) / 128 - 1
+        loss = net(x).sparse_categorical_crossentropy(labels.cast(dtypes.int32)).backward()
+        return loss.realize(*optimizer.schedule_step())
+
+    for number in range(1, args.steps + 1):
+        pictures, labels = (Tensor(data, dtype=dtypes.uint8).realize() for data in batch(rng, args.batch))
+        loss = step(pictures, labels)
+        if number % args.log_every == 0 or number in (1, args.steps):
+            print(f"step {number} loss {loss.item():.6f}", flush=True)
+
+    # Weights and the running averages of the norms, in a fixed order
+    state = nn.state.get_state_dict(net)
+    data = b"".join(bytes(state[name].contiguous().realize().data()) for name in sorted(state))
+    with open(args.out, "wb") as f:
+        f.write(data)
+    print(f"done: {len(data)} bytes written", flush=True)
+
+
+if __name__ == "__main__":
+    main()

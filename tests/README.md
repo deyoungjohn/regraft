@@ -68,12 +68,24 @@ Write a config like the one `setup_local.sh` makes. Paths under `servers` and `d
 | --- | --- |
 | `soak.py` | At least 100 kills, 20 of them during a checkpoint. Every run must match, or stop with a clear error. `REPLAY_DIVERGED`, `LOG_DAMAGED`, `CHECKPOINT_DAMAGED` and `PROTOCOL_BUG` fail, because nothing here should cause them |
 | `soak.py --program stress` | The same with `programs/stress.c`, which makes random valid calls: sizes round 1 MiB, unaligned ranges, reused memory, modules that come and go. Every run is another program |
+| `soak.py --program tinygrad --kills 20 --checkpoint-kills 4` | The same with the second demo program. Run `demo/tinygrad/setup.sh` first |
 | `faults.py` | A missing log entry and a damaged checkpoint, 20 times each, and a control without a fault |
 | `measure.py` | Time per training step, checkpoint transfer, and recovery split into connect, restore and replay |
 
 - A kill counts as during a checkpoint if `server_lost` directly follows `checkpoint_begin` in the stats.
 - `faults.py` needs a second build of the shim: `cargo build --release -p regraft-shim --features fault-injection --target-dir target/fault`. Its path is `fault_shim` in the config. Never install that build.
 - `measure.py` compares with a direct run, so start it when nothing else uses the GPU.
+
+## Time limits
+
+`PROTOCOL.md` allows a kernel 2 s and a module 5 s to compile. `programs/timing.c` is a `libcuda.so.1` that passes the supported calls to NVIDIA's library and prints both when the program ends. A program that needs any other call cannot run on it.
+
+```
+export TIMING_LIBCUDA=/path/to/nvidias/libcuda.so.1 CUDA_CACHE_DISABLE=1
+LD_LIBRARY_PATH=tests/programs/build/timing demo/transformer/build/transformer --out /tmp/weights --steps 20
+```
+
+`CUDA_CACHE_DISABLE=1` makes the driver compile again, as a server that has never seen the program does.
 
 ## Without a GPU
 
