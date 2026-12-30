@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Runs on the GPU server. Rented servers are often containers without systemd, so this keeps the server running.
+#
+#   /opt/regraft/regraft-ctl start | stop | crash | status
+#
+# stop   kills the server at once, and it stays down
+# crash  kills the server at once, and it starts again a second later with none of its sessions
+set -euo pipefail
+home=/opt/regraft
+cd "$home"
+
+running() { ! flock -n lock true; }
+# Port 7443 is 1D13 and state 0A is LISTEN. Connecting instead would open a session on the GPU.
+listening() { grep -qE '^ *[0-9]+: [0-9A-F]+:1D13 [0-9A-F]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 2> /dev/null; }
+
+case ${1-} in
+start)
+    if running; then echo "already running"; exit 0; fi
+    setsid nohup "$0" keep-running >> server.log 2>&1 < /dev/null &
+    for _ in {1..50}; do
+        if running && listening; then echo "regraft-server is listening on port 7443"; exit 0; fi
+        sleep 0.1
+    done
+    tail -n 5 server.log >&2
+    echo "regraft-server did not start" >&2
+    "$0" stop || true
+    exit 1
+    ;;
+keep-running)
+    exec 9> lock
+    flock -w 5 9 || exit 1   # running() holds it for a moment
+    echo $$ > keeper.pid
+    while true; do
+        ./regraft-server --listen 0.0.0.0:7443 --cert server.pem --key server.key --secrets secrets 9>&- &
+        echo $! > server.pid
+        status=0; wait $! || status=$?
+        echo "regraft-ctl: regraft-server ended with status $status, starting it again"
+        sleep 1 9>&-
+    done
+    ;;
+stop)
+    # The lock proves that the process ID in the file is still the keeper's.
+    if running; then
+        kill -9 -- "-$(cat keeper.pid)"   # its whole process group, so the server too
+        # Until both are really gone, a start would find the old lock or the old port.
+        for _ in {1..100}; do
+            if ! running && ! listening; then break; fi
+            sleep 0.05
+        done
+    fi
+    if running || listening; then echo "port 7443 or the lock is still in use" >&2; exit 1; fi
+    echo "stopped"
+    ;;
+crash)
+    if ! running; then echo "not running" >&2; exit 1; fi
+    kill -9 "$(cat server.pid)"
+    ;;
+status)
+    if running && listening; then echo "running"; else echo "not running"; exit 1; fi
+    ;;
+*)
+    sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 2
+    ;;
+esac

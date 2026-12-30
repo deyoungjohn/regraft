@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Runs on the GPU server, as root: builds regraft-server from the source tree this file is in, makes its
+# certificate, starts it, and checks the GPU address in 10 processes. Safe to run again.
+# Usually called by up.sh. To use it alone, first put a client's secret (64 hex digits) in /opt/regraft/secrets.
+set -euo pipefail
+umask 077
+export DEBIAN_FRONTEND=noninteractive
+fail() { echo "setup: $*" >&2; exit 1; }
+
+src=$(cd "$(dirname "$0")/../.." && pwd)
+home=/opt/regraft
+[[ $EUID == 0 ]] || fail "run this as root"
+[[ $(uname -m) == x86_64 ]] || fail "only x86_64 is supported"
+[[ -s $home/secrets ]] || fail "$home/secrets is missing or empty"
+
+echo "== GPU"
+command -v nvidia-smi > /dev/null || fail "nvidia-smi not found, so this server has no NVIDIA driver"
+nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader
+
+echo "== Tools"
+missing=()
+for tool in gcc:gcc curl:curl openssl:openssl python3:python3 flock:util-linux; do
+    command -v "${tool%%:*}" > /dev/null || missing+=("${tool##*:}")
+done
+[[ -e /etc/ssl/certs/ca-certificates.crt ]] || missing+=(ca-certificates)
+[[ -e /usr/include/stdlib.h ]] || missing+=(libc6-dev)
+if (( ${#missing[@]} )); then
+    apt-get update -qq
+    apt-get install -y -qq --no-install-recommends "${missing[@]}" > /dev/null
+fi
+python3 -c 'import ctypes; ctypes.CDLL("libcuda.so.1"); ctypes.CDLL("libnvidia-ml.so.1")' ||
+    fail "the NVIDIA driver libraries cannot be loaded"
+export RUSTUP_HOME=$home/rust CARGO_HOME=$home/cargo
+if [[ ! -x $CARGO_HOME/bin/cargo ]]; then
+    url=https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init
+    curl -fsS --retry 3 -o "$home/rustup-init" "$url"
+    sum=$(curl -fsS --retry 3 "$url.sha256" | cut -d' ' -f1)
+    echo "$sum  $home/rustup-init" | sha256sum -c --quiet || fail "the Rust installer did not download correctly"
+    chmod +x "$home/rustup-init"
+    "$home/rustup-init" -y --quiet --profile minimal --default-toolchain stable --no-modify-path > /dev/null
+    rm "$home/rustup-init"
+fi
+
+echo "== Build"
+CARGO_TARGET_DIR=$home/target "$CARGO_HOME/bin/cargo" build --release --locked --quiet \
+    --manifest-path "$src/Cargo.toml" -p regraft-server
+
+if [[ ! -s $home/server.pem || ! -s $home/server.key || ! -s $home/ca.pem ]]; then
+    echo "== Certificate"
+    work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+    # Each server has its own CA, which signs this one certificate. Its key is then deleted, so nobody can
+    # sign another. The name is unique because clients trust the CAs of several servers at once.
+    cat > "$work/conf" <<END
+[req]
+distinguished_name = dn
+prompt = no
+[dn]
+CN = regraft-ca-$(openssl rand -hex 8)
+[ca]
+basicConstraints = critical,CA:TRUE,pathlen:0
+keyUsage = critical,keyCertSign
+subjectKeyIdentifier = hash
+[server]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:regraft-server
+authorityKeyIdentifier = keyid
+END
+    newkey=(-newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes)
+    openssl req -x509 "${newkey[@]}" -days 30 -config "$work/conf" -extensions ca \
+        -keyout "$work/ca.key" -out "$work/ca.pem" 2> /dev/null
+    openssl req -new "${newkey[@]}" -config "$work/conf" -subj /CN=regraft-server \
+        -keyout "$work/server.key" -out "$work/server.csr" 2> /dev/null
+    openssl x509 -req -in "$work/server.csr" -CA "$work/ca.pem" -CAkey "$work/ca.key" -set_serial 1 -days 30 \
+        -extfile "$work/conf" -extensions server -out "$work/server.pem" 2> /dev/null
+    openssl verify -CAfile "$work/ca.pem" "$work/server.pem" > /dev/null || fail "the new certificate is not valid"
+    mv "$work/server.key" "$work/server.pem" "$work/ca.pem" "$home/"
+fi
+
+# One line per client secret, however often setup runs.
+sort -u "$home/secrets" -o "$home/secrets"
+
+echo "== Start"
+ctl=$home/regraft-ctl
+if [[ -x $ctl ]]; then "$ctl" stop; fi
+install -m 700 "$src/deploy/gpu-server/regraft-ctl" "$ctl"
+install -m 700 "$home/target/release/regraft-server" "$home/regraft-server"
+"$ctl" start
+
+# RunPod gives the public address to the container's first process, and SSH sessions do not inherit it.
+first_env() { tr '\0' '\n' < /proc/1/environ | sed -n "s/^$1=//p"; }
+ip=$(first_env RUNPOD_PUBLIC_IP); port=$(first_env RUNPOD_TCP_PORT_7443)
+if [[ -n $ip && -n $port ]]; then echo "$ip:$port"; fi > "$home/address"
+
+echo "== GPU address test, on this server"
+head -n 1 "$home/secrets" > "$home/test-secret"
+python3 "$src/server/scripts/test_address.py" --server 127.0.0.1:7443 --ca "$home/ca.pem" \
+    --secret-file "$home/test-secret" --server-log "$home/server.log" ||
+    { tail -n 20 "$home/server.log" >&2; fail "the GPU address test failed. The lines above are from $home/server.log"; }
+rm -f "$home/test-secret"
