@@ -50,6 +50,7 @@ EXPORT CUresult cuCtxCreate_v2(CUcontext *context, unsigned flags, CUdevice devi
 EXPORT CUresult cuCtxSetCurrent(CUcontext context) { have_context = context != NULL; return CUDA_SUCCESS; }
 EXPORT CUresult cuCtxDestroy_v2(CUcontext context) { (void)context; have_context = 0; return CUDA_SUCCESS; }
 EXPORT int nvmlInit_v2(void) { return 0; }
+EXPORT int nvmlInit(void) { return 0; }
 EXPORT int nvmlShutdown(void) { return 0; }
 EXPORT int nvmlSystemGetDriverVersion(char *version, unsigned len) { snprintf(version, len, "0.0-standin"); return 0; }
 
@@ -83,6 +84,25 @@ EXPORT CUresult cuMemcpyDtoDAsync_v2(CUdeviceptr to, CUdeviceptr from, size_t n,
     return cuMemcpyDtoD_v2(to, from, n);
 }
 
+EXPORT CUresult cuMemcpyHtoDAsync_v2(CUdeviceptr to, const void *from, size_t n, CUstream s) {
+    (void)s;
+    return cuMemcpyHtoD_v2(to, from, n);
+}
+EXPORT CUresult cuMemcpyDtoHAsync_v2(void *to, CUdeviceptr from, size_t n, CUstream s) {
+    (void)s;
+    return cuMemcpyDtoH_v2(to, from, n);
+}
+
+// Pinned host memory
+
+EXPORT CUresult cuMemHostAlloc(void **p, size_t size, unsigned f) {
+    (void)f;
+    if (!have_context) return CUDA_ERROR_INVALID_CONTEXT;
+    return size && !posix_memalign(p, 4096, size) ? CUDA_SUCCESS : CUDA_ERROR_INVALID_VALUE;
+}
+EXPORT CUresult cuMemAllocHost_v2(void **p, size_t size) { return cuMemHostAlloc(p, size, 0); }
+EXPORT CUresult cuMemFreeHost(void *p) { free(p); return CUDA_SUCCESS; }
+
 // Memory at a fixed address
 
 EXPORT CUresult cuMemGetAllocationGranularity(size_t *size, const CUmemAllocationProp *prop, CUmemAllocationGranularity_flags f) {
@@ -109,6 +129,12 @@ EXPORT CUresult cuMemMap(CUdeviceptr p, size_t size, size_t offset, CUmemGeneric
 EXPORT CUresult cuMemSetAccess(CUdeviceptr p, size_t size, const CUmemAccessDesc *d, size_t n) {
     (void)p, (void)size, (void)d, (void)n;
     return CUDA_SUCCESS;
+}
+
+EXPORT CUresult cuMemUnmap(CUdeviceptr p, size_t size) { (void)p, (void)size; return CUDA_SUCCESS; }
+EXPORT CUresult cuMemRelease(CUmemGenericAllocationHandle h) { (void)h; return CUDA_SUCCESS; }
+EXPORT CUresult cuMemAddressFree(CUdeviceptr p, size_t size) {
+    return munmap((void *)p, size) ? CUDA_ERROR_INVALID_VALUE : CUDA_SUCCESS;
 }
 
 // Programs
@@ -209,3 +235,8 @@ EXPORT CUresult cuStreamCreate(CUstream *s, unsigned f) { (void)f; *s = (CUstrea
 EXPORT CUresult cuStreamSynchronize(CUstream s) { (void)s; return CUDA_SUCCESS; }
 EXPORT CUresult cuStreamQuery(CUstream s) { (void)s; return CUDA_SUCCESS; }
 EXPORT CUresult cuStreamDestroy_v2(CUstream s) { (void)s; return CUDA_SUCCESS; }
+EXPORT CUresult cuEventCreate(CUevent *e, unsigned f) { (void)f; *e = (CUevent)&initialized; return CUDA_SUCCESS; }
+EXPORT CUresult cuEventRecord(CUevent e, CUstream s) { (void)e, (void)s; return CUDA_SUCCESS; }
+EXPORT CUresult cuEventQuery(CUevent e) { (void)e; return CUDA_SUCCESS; }
+EXPORT CUresult cuEventSynchronize(CUevent e) { (void)e; return CUDA_SUCCESS; }
+EXPORT CUresult cuEventDestroy_v2(CUevent e) { (void)e; return CUDA_SUCCESS; }
