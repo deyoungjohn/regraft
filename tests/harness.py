@@ -303,7 +303,7 @@ class Tests:
             server.start()
 
     def gpus(self):
-        """The unique ID of the GPUs behind each server, if nvidia-smi is there."""
+        """The unique IDs of the GPUs in each server's machine, in nvidia-smi's order. Empty without nvidia-smi."""
         return [s.gpus() for s in self.servers]
 
 

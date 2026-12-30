@@ -4,7 +4,8 @@
     python3 tests/soak.py --config FOLDER/config.json
 
 Repeats runs until at least --kills kills hit, and --checkpoint-kills of them while a checkpoint was being
-sent. Each run must match a direct run or stop with a clear error. Exit codes are those of g1.py.
+sent. Each run must match a direct run or stop with a clear error. The programs repeat exactly, so a stop
+that means damaged or different data is a bug and fails. Exit codes are those of g1.py.
 """
 import argparse
 import collections
@@ -13,6 +14,10 @@ import sys
 import time
 
 from harness import STRESS, TRANSFORMER, Report, Tests, Trouble, hits_in_checkpoints, judge
+
+# These programs give the same answers every time and nothing damages their data, so Regraft has no
+# right to stop for one of these reasons.
+BUGS = {"REPLAY_DIVERGED", "LOG_DAMAGED", "CHECKPOINT_DAMAGED", "PROTOCOL_BUG"}
 
 
 def attack(tests, run, kills, aimed, rng):
@@ -32,9 +37,8 @@ def attack(tests, run, kills, aimed, rng):
 
 
 def soak(tests, program, args, rng, report):
-    # A small log keeps checkpoints coming. The age rule alone does not: a kill during a checkpoint
-    # counts the rebuild as part of its time, and the next one then waits 20 times as long.
-    log_limit = args.log_limit_mib or (1 if program == TRANSFORMER else 16)
+    # Stress uploads much more, so a smaller limit adds checkpoints that are forced by a full log.
+    log_limit = args.log_limit_mib or (64 if program == TRANSFORMER else 16)
     total, during, endings, broken = 0, 0, collections.Counter(), []
     reference, number = None, 0
     while total < args.kills or during < args.checkpoint_kills:
@@ -59,11 +63,15 @@ def soak(tests, program, args, rng, report):
         print(f"  run {number}: {result}, {hits} kills hit, {inside} during a checkpoint, {run.seconds:.1f} s", flush=True)
         if result != "match":
             broken.append(f"{result} in {run.folder}")
-    # The spec allows a clear stop, but nothing here should cause one, so it is shown and not hidden.
-    clear = all(r == "match" or r.startswith("stopped: ") for r in endings)
+    stops = {r.removeprefix("stopped: "): n for r, n in endings.items() if r.startswith("stopped: ")}
+    other = {r: n for r, n in endings.items() if r != "match" and not r.startswith("stopped: ")}
+    clear = not other and not BUGS & stops.keys()
+    ended = f"{endings['match']} matched, {sum(stops.values())} stopped {stops or ''}".rstrip()
+    if other:
+        ended += f", {sum(other.values())} ended wrongly {other}"
     report(f"Soak with {program.rsplit('/', 1)[1]}",
            clear and total >= args.kills and during >= args.checkpoint_kills,
-           f"{total} kills hit, {during} during a checkpoint, {sum(endings.values())} runs: {dict(endings)}"
+           f"{total} kills hit, {during} during a checkpoint, {sum(endings.values())} runs: {ended}"
            + "".join(f"\n        {b}" for b in broken))
 
 
@@ -78,7 +86,7 @@ def main():
     p.add_argument("--most-runs", type=int, default=40)
     p.add_argument("--steps", type=int, default=3000, help="of the transformer")
     p.add_argument("--stress-steps", type=int, default=2000)
-    p.add_argument("--log-limit-mib", type=int, help="default: 1 for the transformer, 16 for stress")
+    p.add_argument("--log-limit-mib", type=int, help="default: 64 for the transformer, 16 for stress")
     p.add_argument("--checkpoint-secs", type=int, default=1)
     p.add_argument("--seed", type=int)
     p.add_argument("program_args", nargs="*", metavar="-- OPTIONS", help="more options for the transformer")

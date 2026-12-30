@@ -53,9 +53,13 @@ def transformer(tests, args, rng, report):
     order = [s.index for s, _ in tests.sessions[start:]]
     moves = sum(a != b for a, b in zip(order, order[1:]))
     rebuilds = [e for e in run.stats() if e["event"] == "rebuilt"]
-    gpus = {g for ids in tests.gpus() for g in ids}
+    # regraft-server uses device 0, so only the first GPU of each server counts.
+    first_gpus = {ids[0] for ids in tests.gpus() if ids}
     # Without two physical GPUs this is still a useful test, but it is not the gate's.
-    name = "G1 test 3: random kills" if len(gpus) == 2 else f"Random kills, NOT G1 test 3 ({len(gpus)} physical GPUs seen)"
+    if len(first_gpus) == len(tests.servers):
+        name = "G1 test 3: random kills"
+    else:
+        name = f"Random kills, NOT G1 test 3 ({len(first_gpus)} different GPUs behind {len(tests.servers)} servers)"
     report(name, result == "match" and hits >= args.kills and moves > 0,
            f"{result}, {hits} of {args.kills} kills hit, {moves} moves between servers, {len(rebuilds)} finished "
            f"rebuilds, {run.seconds:.1f} s")
