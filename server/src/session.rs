@@ -1,13 +1,14 @@
 //! Child session process: PR_SET_PDEATHSIG, pre-TLS arena reservation, HELLO/WELCOME,
-//! and the ordered GPU command loop with ALIVE heartbeats and sticky fatal errors.
+//! and the ordered GPU command loop with per-op event progress, pinned uploads,
+//! ALIVE heartbeats, and sticky fatal errors.
 
 use crate::config::{load_tls_config, BusyConfig, ChildConfig, Secrets};
-use crate::cuda::{CUresult, GpuContext, LoadedModule, SetupError, CUDA_ERROR_NOT_READY};
+use crate::cuda::{CUevent, CUresult, GpuContext, LoadedModule, PinnedBuf, SetupError, CUDA_ERROR_NOT_READY};
 use crate::ptx::validate_ptx;
-use crate::tls_io::{deadline_from_now, IoError, TlsConn};
+use crate::tls_io::{deadline_from_now, FrameStep, IoError, TlsConn};
 use regraft_proto::{code, timeout, Domain, Message, MAX_DATA, SEQ_UNKNOWN, VERSION};
 use sha2::{Digest, Sha256};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::Write;
 use std::os::fd::RawFd;
 use std::sync::Arc;
@@ -20,7 +21,9 @@ pub const STATUS_RETRY: u8 = b'R';
 pub const MAX_ADDRESS_ATTEMPTS: u32 = 5;
 
 const POLL_SLEEP: Duration = Duration::from_millis(1);
-const IDLE_POLL_SLICE: Duration = Duration::from_millis(200);
+const FRAME_POLL_SLICE: Duration = Duration::from_millis(200);
+/// Cap in-flight pinned staging buffers at 16 MiB (16 x 1 MiB) per session.
+const MAX_PINNED_BUFFERS: usize = 16;
 
 /// Ensure this child dies immediately if its parent dies (PROTOCOL.md section 7).
 fn bind_to_parent(expected_ppid: u32) {
@@ -141,7 +144,9 @@ pub fn run_busy_child(cfg: BusyConfig) -> i32 {
 }
 
 fn handle_session(tls: Arc<rustls::ServerConfig>, secrets: Secrets, pre: PreTlsResult, attempt: u32) -> i32 {
-    let mut conn = match TlsConn::accept(SOCKET_FD, tls, deadline_from_now(timeout::HELLO)) {
+    // 10 s total for TLS handshake + full HELLO frame (PROTOCOL.md section 6).
+    let hello_deadline = deadline_from_now(timeout::HELLO);
+    let mut conn = match TlsConn::accept(SOCKET_FD, tls, hello_deadline) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("regraft-server: TLS handshake failed: {e}");
@@ -149,8 +154,7 @@ fn handle_session(tls: Arc<rustls::ServerConfig>, secrets: Secrets, pre: PreTlsR
         }
     };
 
-    // Wait up to 10 s for a full HELLO frame (PROTOCOL.md section 6).
-    let (hdr, msg) = match conn.read_frame(Some(deadline_from_now(timeout::HELLO))) {
+    let (hdr, msg) = match conn.read_frame(Some(hello_deadline)) {
         Ok(Some(pair)) => pair,
         Ok(None) => return 0,
         Err(IoError::Malformed(m)) => {
@@ -266,17 +270,26 @@ fn handle_session(tls: Arc<rustls::ServerConfig>, secrets: Secrets, pre: PreTlsR
     run_command_loop(&gpu, &mut conn)
 }
 
+struct PendingOp {
+    seq: u64,
+    event: CUevent,
+    pinned_buf: Option<PinnedBuf>,
+}
+
 struct SessionState {
     next_seq: u64,
     last_completed_seq: u64,
     seen_module_ids: HashSet<u32>,
     modules: HashMap<u32, LoadedModule>,
     fatal: Option<FatalError>,
-    /// Tracks unfinished asynchronous GPU work so ALIVE and the 60 s stuck-GPU timer stay active.
-    pending_since: Option<Instant>,
-    /// If exactly one async op was enqueued since the last idle check, remember its seq for attribution.
-    pending_single_seq: Option<u64>,
-    pending_count: u64,
+    /// In-order queue of GPU ops with a recorded `CUevent` each, so we reset the 60 s
+    /// stuck-GPU timer whenever any single op finishes and recycle pinned upload buffers.
+    pending_ops: VecDeque<PendingOp>,
+    event_pool: Vec<CUevent>,
+    pinned_pool: Vec<PinnedBuf>,
+    pinned_total: usize,
+    /// When the current busy period started or the last op finished. `None` when idle.
+    last_progress: Option<Instant>,
 }
 
 impl SessionState {
@@ -287,34 +300,79 @@ impl SessionState {
             seen_module_ids: HashSet::new(),
             modules: HashMap::new(),
             fatal: None,
-            pending_since: None,
-            pending_single_seq: None,
-            pending_count: 0,
+            pending_ops: VecDeque::new(),
+            event_pool: Vec::new(),
+            pinned_pool: Vec::new(),
+            pinned_total: 0,
+            last_progress: None,
         }
     }
 
-    fn note_gpu_enqueued(&mut self, seq: u64) {
-        if self.pending_since.is_none() {
-            self.pending_since = Some(Instant::now());
+    fn has_pending_work(&self) -> bool {
+        !self.pending_ops.is_empty()
+    }
+
+    fn record_op(&mut self, gpu: &GpuContext, seq: u64, pinned_buf: Option<PinnedBuf>) -> Result<(), CUresult> {
+        let ev = match self.event_pool.pop() {
+            Some(ev) => ev,
+            None => gpu.create_event()?,
+        };
+        if let Err(rc) = gpu.record_event(ev) {
+            gpu.destroy_event(ev);
+            if let Some(buf) = pinned_buf {
+                self.pinned_pool.push(buf);
+            }
+            return Err(rc);
         }
-        self.pending_count += 1;
-        self.pending_single_seq = if self.pending_count == 1 { Some(seq) } else { None };
+        if self.pending_ops.is_empty() {
+            self.last_progress = Some(Instant::now());
+        }
+        self.pending_ops.push_back(PendingOp { seq, event: ev, pinned_buf });
+        Ok(())
     }
 
-    fn note_gpu_idle(&mut self) {
-        self.pending_since = None;
-        self.pending_single_seq = None;
-        self.pending_count = 0;
+    /// Reclaim completed events (restarting `last_progress` each time an op finishes)
+    /// and recycle any attached pinned host buffers.
+    /// Returns `Ok(true)` if the stream is completely idle, `Ok(false)` if work is still running,
+    /// or `Err((failed_seq, rc))` on a CUDA error.
+    fn poll_progress(&mut self, gpu: &GpuContext) -> Result<bool, (u64, CUresult)> {
+        while let Some(front) = self.pending_ops.front() {
+            match gpu.event_query(front.event) {
+                Ok(()) => {
+                    let done = self.pending_ops.pop_front().unwrap();
+                    self.event_pool.push(done.event);
+                    if let Some(buf) = done.pinned_buf {
+                        self.pinned_pool.push(buf);
+                    }
+                    self.last_progress = Some(Instant::now());
+                }
+                Err(CUDA_ERROR_NOT_READY) => {
+                    return Ok(false);
+                }
+                Err(rc) => {
+                    let failed_seq = front.seq;
+                    return Err((failed_seq, rc));
+                }
+            }
+        }
+        match gpu.stream_query() {
+            Ok(()) => {
+                self.last_progress = None;
+                Ok(true)
+            }
+            Err(CUDA_ERROR_NOT_READY) => Ok(false),
+            Err(rc) => Err((SEQ_UNKNOWN, rc)),
+        }
     }
 
-    fn async_failed_seq(&self) -> u64 {
-        self.pending_single_seq.unwrap_or(SEQ_UNKNOWN)
+    fn is_stuck(&self) -> bool {
+        self.last_progress.is_some_and(|t| t.elapsed() >= timeout::STUCK_GPU)
     }
 
     fn set_fatal(&mut self, err: FatalError) {
         if self.fatal.is_none() {
             self.fatal = Some(err);
-            self.note_gpu_idle();
+            self.last_progress = None;
         }
     }
 }
@@ -322,47 +380,6 @@ impl SessionState {
 enum PollAbort {
     StuckGpu,
     Io,
-}
-
-/// Poll `cuStreamQuery` until all queued GPU work completes, sending `ALIVE` every 1 s
-/// and closing the connection if no work finishes within 60 s (PROTOCOL.md section 6).
-fn wait_stream_idle(
-    gpu: &GpuContext,
-    conn: &mut TlsConn,
-    state: &mut SessionState,
-) -> Result<Result<(), CUresult>, PollAbort> {
-    let wait_start = state.pending_since.unwrap_or_else(Instant::now);
-    loop {
-        match gpu.stream_query() {
-            Ok(()) => {
-                state.note_gpu_idle();
-                return Ok(Ok(()));
-            }
-            Err(CUDA_ERROR_NOT_READY) => {
-                if wait_start.elapsed() >= timeout::STUCK_GPU {
-                    eprintln!("regraft-server: GPU work stuck for over 60 s; closing session");
-                    return Err(PollAbort::StuckGpu);
-                }
-                if conn.last_sent().elapsed() >= timeout::ALIVE_EVERY {
-                    if conn
-                        .send_frame(
-                            &Message::Alive,
-                            state.last_completed_seq,
-                            0,
-                            Some(deadline_from_now(timeout::DEAD_SERVER)),
-                        )
-                        .is_err()
-                    {
-                        return Err(PollAbort::Io);
-                    }
-                }
-                std::thread::sleep(POLL_SLEEP);
-            }
-            Err(rc) => {
-                return Ok(Err(rc));
-            }
-        }
-    }
 }
 
 fn maybe_send_alive(conn: &mut TlsConn, state: &SessionState) -> Result<(), ()> {
@@ -373,28 +390,92 @@ fn maybe_send_alive(conn: &mut TlsConn, state: &SessionState) -> Result<(), ()> 
     Ok(())
 }
 
+/// Poll per-op events until all queued GPU work completes, resetting the 60 s stuck-GPU
+/// timer every time an op finishes and sending `ALIVE` every 1 s (PROTOCOL.md section 6).
+fn wait_stream_idle(
+    gpu: &GpuContext,
+    conn: &mut TlsConn,
+    state: &mut SessionState,
+) -> Result<Result<(), (u64, CUresult)>, PollAbort> {
+    loop {
+        match state.poll_progress(gpu) {
+            Ok(true) => return Ok(Ok(())),
+            Ok(false) => {
+                if state.is_stuck() {
+                    eprintln!("regraft-server: no GPU work finished for 60 s; closing session");
+                    return Err(PollAbort::StuckGpu);
+                }
+                if maybe_send_alive(conn, state).is_err() {
+                    return Err(PollAbort::Io);
+                }
+                std::thread::sleep(POLL_SLEEP);
+            }
+            Err(pair) => return Ok(Err(pair)),
+        }
+    }
+}
+
+/// Acquire a 1 MiB pinned host staging buffer for `PUT`, polling with `ALIVE` if all
+/// `MAX_PINNED_BUFFERS` are currently in flight on the stream.
+fn acquire_pinned_buf(
+    gpu: &GpuContext,
+    conn: &mut TlsConn,
+    state: &mut SessionState,
+) -> Result<Result<PinnedBuf, (u64, CUresult)>, PollAbort> {
+    loop {
+        if let Err(pair) = state.poll_progress(gpu) {
+            return Ok(Err(pair));
+        }
+        if let Some(buf) = state.pinned_pool.pop() {
+            return Ok(Ok(buf));
+        }
+        if state.pinned_total < MAX_PINNED_BUFFERS {
+            match gpu.alloc_pinned(MAX_DATA) {
+                Ok(buf) => {
+                    state.pinned_total += 1;
+                    return Ok(Ok(buf));
+                }
+                Err(rc) => return Ok(Err((SEQ_UNKNOWN, rc))),
+            }
+        }
+        if state.is_stuck() {
+            eprintln!("regraft-server: no GPU work finished for 60 s while waiting for pinned buffer; closing session");
+            return Err(PollAbort::StuckGpu);
+        }
+        if maybe_send_alive(conn, state).is_err() {
+            return Err(PollAbort::Io);
+        }
+        std::thread::sleep(POLL_SLEEP);
+    }
+}
+
 fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
     let mut state = SessionState::new();
 
     loop {
-        // If GPU work is still running between requests, poll readability in short slices
-        // so we keep sending ALIVE every 1 s and enforce the 60 s stuck-GPU timer.
-        while state.fatal.is_none() && state.pending_since.is_some() {
-            match conn.poll_readable(IDLE_POLL_SLICE) {
-                Ok(true) => break,
-                Ok(false) => match gpu.stream_query() {
-                    Ok(()) => state.note_gpu_idle(),
-                    Err(CUDA_ERROR_NOT_READY) => {
-                        if state.pending_since.unwrap().elapsed() >= timeout::STUCK_GPU {
-                            eprintln!("regraft-server: GPU work stuck for over 60 s; closing session");
+        // Read the next frame. While GPU work is unfinished, use bounded 200 ms poll slices
+        // so ALIVE heartbeats and the 60 s stuck-GPU timer keep running even mid-frame.
+        let (hdr, msg) = loop {
+            let deadline = if state.fatal.is_none() && state.has_pending_work() {
+                Some(deadline_from_now(FRAME_POLL_SLICE))
+            } else {
+                None
+            };
+            match conn.read_frame_step(deadline) {
+                Ok(FrameStep::Frame(h, m)) => break (h, m),
+                Ok(FrameStep::Eof) => return 0,
+                Ok(FrameStep::TimedOut) => match state.poll_progress(gpu) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        if state.is_stuck() {
+                            eprintln!("regraft-server: no GPU work finished for 60 s; closing session");
                             return 1;
                         }
                         if maybe_send_alive(conn, &state).is_err() {
                             return 0;
                         }
                     }
-                    Err(rc) => {
-                        let failed_seq = state.async_failed_seq();
+                    Err((failed_seq, rc)) => {
                         state.set_fatal(FatalError {
                             failed_seq,
                             domain: Domain::Cuda,
@@ -403,29 +484,23 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                         });
                     }
                 },
-                Err(_) => return 0,
+                Err(IoError::Malformed(m)) => {
+                    send_regraft_error(conn, SEQ_UNKNOWN, 0, 0, code::BAD_FRAME, m.to_string());
+                    return 1;
+                }
+                Err(e) => {
+                    eprintln!("regraft-server: read_frame error: {e}");
+                    return 0;
+                }
             }
-        }
+        };
 
         // Check ALIVE timer between requests when work is still pending.
-        if state.fatal.is_none() && state.pending_since.is_some() {
+        if state.fatal.is_none() && state.has_pending_work() {
             if maybe_send_alive(conn, &state).is_err() {
                 return 0;
             }
         }
-
-        let (hdr, msg) = match conn.read_frame(None) {
-            Ok(Some(pair)) => pair,
-            Ok(None) => return 0,
-            Err(IoError::Malformed(m)) => {
-                send_regraft_error(conn, SEQ_UNKNOWN, 0, 0, code::BAD_FRAME, m.to_string());
-                return 1;
-            }
-            Err(e) => {
-                eprintln!("regraft-server: read_frame error: {e}");
-                return 0;
-            }
-        };
 
         let req_seq = hdr.seq;
         let chain = conn.chain_value();
@@ -491,6 +566,32 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                     continue;
                 }
 
+                // Wait for earlier GPU work first so:
+                // 1) cuModuleLoadData cannot block ALIVE behind a long kernel queue, and
+                // 2) any prior kernel fault is reported as fatal rather than a non-fatal load error.
+                match wait_stream_idle(gpu, conn, &mut state) {
+                    Ok(Ok(())) => {}
+                    Ok(Err((failed_seq, rc))) => {
+                        let err = FatalError {
+                            failed_seq,
+                            domain: Domain::Cuda,
+                            code: rc,
+                            message: format!("CUDA error {rc} before LOAD"),
+                        };
+                        let reply = err.to_message();
+                        state.set_fatal(err);
+                        if conn
+                            .send_frame(&reply, req_seq, chain, Some(deadline_from_now(timeout::DEAD_SERVER)))
+                            .is_err()
+                        {
+                            return 0;
+                        }
+                        state.last_completed_seq = req_seq;
+                        continue;
+                    }
+                    Err(PollAbort::StuckGpu | PollAbort::Io) => return 0,
+                }
+
                 if let Err(reason) = validate_ptx(&ptx) {
                     let reply = Message::Error {
                         failed_seq: req_seq,
@@ -508,6 +609,27 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
 
                 match gpu.load_module(&ptx) {
                     Ok((loaded_mod, kernels)) => {
+                        // Also check if the context entered a fatal error state during/after load.
+                        if let Err(rc) = gpu.stream_query() {
+                            if rc != CUDA_ERROR_NOT_READY {
+                                let err = FatalError {
+                                    failed_seq: req_seq,
+                                    domain: Domain::Cuda,
+                                    code: rc,
+                                    message: format!("CUDA context error {rc} after LOAD"),
+                                };
+                                let reply = err.to_message();
+                                state.set_fatal(err);
+                                if conn
+                                    .send_frame(&reply, req_seq, chain, Some(deadline_from_now(timeout::DEAD_SERVER)))
+                                    .is_err()
+                                {
+                                    return 0;
+                                }
+                                state.last_completed_seq = req_seq;
+                                continue;
+                            }
+                        }
                         state.modules.insert(module, loaded_mod);
                         let reply = Message::Loaded { module, kernels };
                         if conn
@@ -518,6 +640,27 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                         }
                     }
                     Err(rc) => {
+                        // Check if the stream/context actually has a fatal GPU error rather than a harmless load error.
+                        if let Err(ctx_rc) = gpu.stream_query() {
+                            if ctx_rc != CUDA_ERROR_NOT_READY {
+                                let err = FatalError {
+                                    failed_seq: SEQ_UNKNOWN,
+                                    domain: Domain::Cuda,
+                                    code: ctx_rc,
+                                    message: format!("CUDA fatal error {ctx_rc}"),
+                                };
+                                let reply = err.to_message();
+                                state.set_fatal(err);
+                                if conn
+                                    .send_frame(&reply, req_seq, chain, Some(deadline_from_now(timeout::DEAD_SERVER)))
+                                    .is_err()
+                                {
+                                    return 0;
+                                }
+                                state.last_completed_seq = req_seq;
+                                continue;
+                            }
+                        }
                         // PROTOCOL.md section 5: CUDA error in LOAD is NOT fatal.
                         let reply = Message::Error {
                             failed_seq: req_seq,
@@ -559,9 +702,8 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                     });
                     continue;
                 }
-                match gpu.memset(addr, count, value, width) {
+                match gpu.memset(addr, count, value, width).and_then(|()| state.record_op(gpu, req_seq, None)) {
                     Ok(()) => {
-                        state.note_gpu_enqueued(req_seq);
                         state.last_completed_seq = req_seq;
                     }
                     Err(rc) => {
@@ -585,12 +727,32 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                     });
                     continue;
                 }
-                match gpu.put(addr, &data) {
-                    Ok(()) => {
-                        state.note_gpu_enqueued(req_seq);
-                        state.last_completed_seq = req_seq;
+                let mut pinned = match acquire_pinned_buf(gpu, conn, &mut state) {
+                    Ok(Ok(buf)) => buf,
+                    Ok(Err((failed_seq, rc))) => {
+                        state.set_fatal(FatalError {
+                            failed_seq: if failed_seq == SEQ_UNKNOWN { req_seq } else { failed_seq },
+                            domain: Domain::Cuda,
+                            code: rc,
+                            message: format!("PUT failed with CUDA error {rc}"),
+                        });
+                        continue;
                     }
+                    Err(PollAbort::StuckGpu | PollAbort::Io) => return 0,
+                };
+                pinned.write_from(&data);
+                match gpu.put_pinned(addr, &pinned, data.len()) {
+                    Ok(()) => match state.record_op(gpu, req_seq, Some(pinned)) {
+                        Ok(()) => state.last_completed_seq = req_seq,
+                        Err(rc) => state.set_fatal(FatalError {
+                            failed_seq: req_seq,
+                            domain: Domain::Cuda,
+                            code: rc,
+                            message: format!("PUT event record failed with CUDA error {rc}"),
+                        }),
+                    },
                     Err(rc) => {
+                        state.pinned_pool.push(pinned);
                         state.set_fatal(FatalError {
                             failed_seq: req_seq,
                             domain: Domain::Cuda,
@@ -622,9 +784,8 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                     });
                     continue;
                 }
-                match gpu.copy(dst, src, len) {
+                match gpu.copy(dst, src, len).and_then(|()| state.record_op(gpu, req_seq, None)) {
                     Ok(()) => {
-                        state.note_gpu_enqueued(req_seq);
                         state.last_completed_seq = req_seq;
                     }
                     Err(rc) => {
@@ -679,9 +840,11 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                     });
                     continue;
                 }
-                match gpu.launch(loaded_kernel, grid, block, shared_bytes, &args) {
+                match gpu
+                    .launch(loaded_kernel, grid, block, shared_bytes, &args)
+                    .and_then(|()| state.record_op(gpu, req_seq, None))
+                {
                     Ok(()) => {
-                        state.note_gpu_enqueued(req_seq);
                         state.last_completed_seq = req_seq;
                     }
                     Err(rc) => {
@@ -751,8 +914,7 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                             return 0;
                         }
                     }
-                    Ok(Err(rc)) => {
-                        let failed_seq = state.async_failed_seq();
+                    Ok(Err((failed_seq, rc))) => {
                         let err = FatalError {
                             failed_seq,
                             domain: Domain::Cuda,
@@ -793,8 +955,7 @@ fn stream_read_and_reply(
 ) -> bool {
     match wait_stream_idle(gpu, conn, state) {
         Ok(Ok(())) => {}
-        Ok(Err(rc)) => {
-            let failed_seq = state.async_failed_seq();
+        Ok(Err((failed_seq, rc))) => {
             let err = FatalError {
                 failed_seq,
                 domain: Domain::Cuda,

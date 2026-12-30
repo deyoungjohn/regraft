@@ -66,12 +66,34 @@ pub struct TlsConn {
     last_sent: Instant,
 }
 
+/// Outcome of one non-blocking / bounded-deadline attempt to read the next frame.
+pub enum FrameStep {
+    Frame(Header, Message),
+    Eof,
+    TimedOut,
+}
+
 impl TlsConn {
     /// Take ownership of an accepted TCP socket fd and perform the TLS 1.3 handshake.
     pub fn accept(fd: RawFd, config: Arc<rustls::ServerConfig>, deadline: Instant) -> Result<Self, IoError> {
         let socket = unsafe { socket2::Socket::from_raw_fd(fd) };
         socket.set_tcp_nodelay(true).map_err(IoError::Io)?;
         socket.set_nonblocking(true).map_err(IoError::Io)?;
+        // Free session slots within ~60 s if a client vanishes without closing (30s + 3 * 10s),
+        // without closing sessions that are merely idle.
+        let keepalive =
+            socket2::TcpKeepalive::new().with_time(Duration::from_secs(30)).with_interval(Duration::from_secs(10));
+        let _ = socket.set_tcp_keepalive(&keepalive);
+        let probes: libc::c_int = 3;
+        unsafe {
+            libc::setsockopt(
+                socket.as_raw_fd(),
+                libc::IPPROTO_TCP,
+                libc::TCP_KEEPCNT,
+                &probes as *const libc::c_int as *const libc::c_void,
+                std::mem::size_of::<libc::c_int>() as libc::socklen_t,
+            );
+        }
 
         let tls = rustls::ServerConnection::new(config).map_err(IoError::Tls)?;
         let mut conn = Self {
@@ -106,36 +128,45 @@ impl TlsConn {
         self.last_sent
     }
 
-    /// Wait up to `timeout` for incoming data without consuming any bytes.
-    /// Returns `Ok(true)` if buffered plaintext, EOF, or socket readability is ready.
-    pub fn poll_readable(&self, timeout: Duration) -> Result<bool, IoError> {
-        if self.available() > 0 || self.eof {
-            return Ok(true);
-        }
-        match self.poll_fd(libc::POLLIN, Some(deadline_from_now(timeout))) {
-            Ok(()) => Ok(true),
-            Err(IoError::Timeout) => Ok(false),
-            Err(e) => Err(e),
+    /// Try to read one complete frame before `deadline`, preserving any partial bytes in `inbox`
+    /// if `deadline` expires so callers can send `ALIVE` and check the stuck-GPU timer mid-frame.
+    pub fn read_frame_step(&mut self, deadline: Option<Instant>) -> Result<FrameStep, IoError> {
+        loop {
+            if let Some((hdr, msg)) = self.try_decode_buffered_frame()? {
+                return Ok(FrameStep::Frame(hdr, msg));
+            }
+            if self.eof {
+                if self.available() == 0 {
+                    return Ok(FrameStep::Eof);
+                }
+                return Err(IoError::Closed);
+            }
+            self.drain_plaintext()?;
+            if let Some((hdr, msg)) = self.try_decode_buffered_frame()? {
+                return Ok(FrameStep::Frame(hdr, msg));
+            }
+            if self.eof {
+                if self.available() == 0 {
+                    return Ok(FrameStep::Eof);
+                }
+                return Err(IoError::Closed);
+            }
+            match self.read_tls_once(deadline) {
+                Ok(()) => {}
+                Err(IoError::Timeout) => return Ok(FrameStep::TimedOut),
+                Err(e) => return Err(e),
+            }
         }
     }
 
     /// Read one complete frame, updating the running `chain` CRC-32.
     /// Returns `Ok(None)` if the peer closed the connection cleanly at a frame boundary.
     pub fn read_frame(&mut self, deadline: Option<Instant>) -> Result<Option<(Header, Message)>, IoError> {
-        let mut hdr_bytes = [0u8; HEADER_LEN];
-        match self.read_exact_or_eof(&mut hdr_bytes, deadline)? {
-            false => return Ok(None),
-            true => {}
+        match self.read_frame_step(deadline)? {
+            FrameStep::Frame(hdr, msg) => Ok(Some((hdr, msg))),
+            FrameStep::Eof => Ok(None),
+            FrameStep::TimedOut => Err(IoError::Timeout),
         }
-        let header = Header::decode(&hdr_bytes).map_err(IoError::Malformed)?;
-        let mut payload = vec![0u8; header.length as usize];
-        if !payload.is_empty() {
-            self.read_exact(&mut payload, deadline)?;
-        }
-        self.chain.add(&hdr_bytes);
-        self.chain.add(&payload);
-        let msg = Message::decode(header.kind, &payload).map_err(IoError::Malformed)?;
-        Ok(Some((header, msg)))
     }
 
     /// Encode and send a frame, flushing all encrypted bytes to the socket.
@@ -160,32 +191,24 @@ impl TlsConn {
         Ok(())
     }
 
-    fn read_exact_or_eof(&mut self, dst: &mut [u8], deadline: Option<Instant>) -> Result<bool, IoError> {
-        let mut filled = 0;
-        while filled < dst.len() {
-            if self.available() == 0 {
-                self.fill_inbox(deadline)?;
-                if self.available() == 0 && self.eof {
-                    if filled == 0 {
-                        return Ok(false);
-                    }
-                    return Err(IoError::Closed);
-                }
-            }
-            let take = (dst.len() - filled).min(self.available());
-            dst[filled..filled + take].copy_from_slice(&self.inbox[self.taken..self.taken + take]);
-            self.taken += take;
-            filled += take;
-            self.compact_inbox();
+    fn try_decode_buffered_frame(&mut self) -> Result<Option<(Header, Message)>, IoError> {
+        if self.available() < HEADER_LEN {
+            return Ok(None);
         }
-        Ok(true)
-    }
-
-    fn read_exact(&mut self, dst: &mut [u8], deadline: Option<Instant>) -> Result<(), IoError> {
-        match self.read_exact_or_eof(dst, deadline)? {
-            true => Ok(()),
-            false => Err(IoError::Closed),
+        let hdr_bytes: [u8; HEADER_LEN] =
+            self.inbox[self.taken..self.taken + HEADER_LEN].try_into().expect("HEADER_LEN slice");
+        let header = Header::decode(&hdr_bytes).map_err(IoError::Malformed)?;
+        let total = HEADER_LEN + header.length as usize;
+        if self.available() < total {
+            return Ok(None);
         }
+        let payload = &self.inbox[self.taken + HEADER_LEN..self.taken + total];
+        self.chain.add(&hdr_bytes);
+        self.chain.add(payload);
+        let msg = Message::decode(header.kind, payload).map_err(IoError::Malformed)?;
+        self.taken += total;
+        self.compact_inbox();
+        Ok(Some((header, msg)))
     }
 
     fn available(&self) -> usize {
@@ -199,16 +222,6 @@ impl TlsConn {
         } else if self.taken >= 64 * 1024 {
             self.inbox.drain(..self.taken);
             self.taken = 0;
-        }
-    }
-
-    fn fill_inbox(&mut self, deadline: Option<Instant>) -> Result<(), IoError> {
-        loop {
-            self.drain_plaintext()?;
-            if self.available() > 0 || self.eof {
-                return Ok(());
-            }
-            self.read_tls_once(deadline)?;
         }
     }
 

@@ -12,6 +12,7 @@ pub type CUdevice = c_int;
 pub type CUdeviceptr = u64;
 pub type CUcontext = *mut c_void;
 pub type CUstream = *mut c_void;
+pub type CUevent = *mut c_void;
 pub type CUmodule = *mut c_void;
 pub type CUfunction = *mut c_void;
 pub type CUmemGenericAllocationHandle = c_ulonglong;
@@ -19,6 +20,8 @@ pub type CUmemGenericAllocationHandle = c_ulonglong;
 pub const CUDA_SUCCESS: CUresult = 0;
 pub const CUDA_ERROR_INVALID_VALUE: CUresult = 1;
 pub const CUDA_ERROR_NOT_READY: CUresult = 600;
+
+const CU_EVENT_DISABLE_TIMING: c_uint = 0x2;
 
 const CU_MEM_ALLOCATION_TYPE_PINNED: c_uint = 1;
 const CU_MEM_HANDLE_TYPE_NONE: c_uint = 0;
@@ -73,6 +76,26 @@ pub struct LoadedModule {
     pub kernels: Vec<LoadedKernel>,
 }
 
+/// Page-locked host buffer allocated with `cuMemAllocHost_v2` so `cuMemcpyHtoDAsync_v2`
+/// never blocks waiting for earlier stream work.
+pub struct PinnedBuf {
+    ptr: *mut u8,
+    cap: usize,
+}
+
+impl PinnedBuf {
+    pub fn as_ptr(&self) -> *const c_void {
+        self.ptr as *const c_void
+    }
+
+    pub fn write_from(&mut self, data: &[u8]) {
+        assert!(data.len() <= self.cap);
+        unsafe {
+            ptr::copy_nonoverlapping(data.as_ptr(), self.ptr, data.len());
+        }
+    }
+}
+
 pub struct GpuContext {
     _cuda_lib: *mut c_void,
     fns: CudaFns,
@@ -97,6 +120,12 @@ struct CudaFns {
     cu_stream_create: unsafe extern "C" fn(*mut CUstream, c_uint) -> CUresult,
     cu_stream_synchronize: unsafe extern "C" fn(CUstream) -> CUresult,
     cu_stream_query: unsafe extern "C" fn(CUstream) -> CUresult,
+    cu_event_create: unsafe extern "C" fn(*mut CUevent, c_uint) -> CUresult,
+    cu_event_destroy: unsafe extern "C" fn(CUevent) -> CUresult,
+    cu_event_record: unsafe extern "C" fn(CUevent, CUstream) -> CUresult,
+    cu_event_query: unsafe extern "C" fn(CUevent) -> CUresult,
+    cu_mem_alloc_host: unsafe extern "C" fn(*mut *mut c_void, usize) -> CUresult,
+    cu_mem_free_host: unsafe extern "C" fn(*mut c_void) -> CUresult,
     cu_mem_get_allocation_granularity: unsafe extern "C" fn(*mut usize, *const CUmemAllocationProp, c_uint) -> CUresult,
     cu_mem_address_reserve: unsafe extern "C" fn(*mut CUdeviceptr, usize, usize, CUdeviceptr, c_ulonglong) -> CUresult,
     cu_mem_address_free: unsafe extern "C" fn(CUdeviceptr, usize) -> CUresult,
@@ -215,6 +244,12 @@ impl GpuContext {
                 cu_stream_create: load_sym(lib, "cuStreamCreate").map_err(SetupError::NoGpu)?,
                 cu_stream_synchronize: load_sym(lib, "cuStreamSynchronize").map_err(SetupError::NoGpu)?,
                 cu_stream_query: load_sym(lib, "cuStreamQuery").map_err(SetupError::NoGpu)?,
+                cu_event_create: load_sym(lib, "cuEventCreate").map_err(SetupError::NoGpu)?,
+                cu_event_destroy: load_sym(lib, "cuEventDestroy_v2").map_err(SetupError::NoGpu)?,
+                cu_event_record: load_sym(lib, "cuEventRecord").map_err(SetupError::NoGpu)?,
+                cu_event_query: load_sym(lib, "cuEventQuery").map_err(SetupError::NoGpu)?,
+                cu_mem_alloc_host: load_sym(lib, "cuMemAllocHost_v2").map_err(SetupError::NoGpu)?,
+                cu_mem_free_host: load_sym(lib, "cuMemFreeHost").map_err(SetupError::NoGpu)?,
                 cu_mem_get_allocation_granularity: load_sym(lib, "cuMemGetAllocationGranularity")
                     .map_err(SetupError::NoGpu)?,
                 cu_mem_address_reserve: load_sym(lib, "cuMemAddressReserve").map_err(SetupError::NoGpu)?,
@@ -384,6 +419,57 @@ impl GpuContext {
         Ok(())
     }
 
+    pub fn create_event(&self) -> Result<CUevent, CUresult> {
+        let mut ev: CUevent = ptr::null_mut();
+        let rc = unsafe { (self.fns.cu_event_create)(&mut ev, CU_EVENT_DISABLE_TIMING) };
+        if rc == CUDA_SUCCESS {
+            Ok(ev)
+        } else {
+            Err(rc)
+        }
+    }
+
+    pub fn destroy_event(&self, ev: CUevent) {
+        unsafe {
+            let _ = (self.fns.cu_event_destroy)(ev);
+        }
+    }
+
+    pub fn record_event(&self, ev: CUevent) -> Result<(), CUresult> {
+        let rc = unsafe { (self.fns.cu_event_record)(ev, self.stream) };
+        if rc == CUDA_SUCCESS {
+            Ok(())
+        } else {
+            Err(rc)
+        }
+    }
+
+    pub fn event_query(&self, ev: CUevent) -> Result<(), CUresult> {
+        let rc = unsafe { (self.fns.cu_event_query)(ev) };
+        if rc == CUDA_SUCCESS {
+            Ok(())
+        } else {
+            Err(rc)
+        }
+    }
+
+    pub fn alloc_pinned(&self, size: usize) -> Result<PinnedBuf, CUresult> {
+        let mut p: *mut c_void = ptr::null_mut();
+        let rc = unsafe { (self.fns.cu_mem_alloc_host)(&mut p, size) };
+        if rc == CUDA_SUCCESS {
+            Ok(PinnedBuf { ptr: p as *mut u8, cap: size })
+        } else {
+            Err(rc)
+        }
+    }
+
+    #[allow(dead_code)]
+    pub fn free_pinned(&self, buf: PinnedBuf) {
+        unsafe {
+            let _ = (self.fns.cu_mem_free_host)(buf.ptr as *mut c_void);
+        }
+    }
+
     /// Load a PTX module and enumerate its kernels sorted by name bytes.
     pub fn load_module(&self, ptx: &[u8]) -> Result<(LoadedModule, Vec<Kernel>), CUresult> {
         let mut ptx_z = Vec::with_capacity(ptx.len() + 1);
@@ -490,9 +576,9 @@ impl GpuContext {
         }
     }
 
-    pub fn put(&self, addr: u64, data: &[u8]) -> Result<(), CUresult> {
-        let rc =
-            unsafe { (self.fns.cu_memcpy_htod_async)(addr, data.as_ptr() as *const c_void, data.len(), self.stream) };
+    /// Upload `len` bytes from a page-locked `PinnedBuf` asynchronously on the session stream.
+    pub fn put_pinned(&self, addr: u64, buf: &PinnedBuf, len: usize) -> Result<(), CUresult> {
+        let rc = unsafe { (self.fns.cu_memcpy_htod_async)(addr, buf.as_ptr(), len, self.stream) };
         if rc == CUDA_SUCCESS {
             Ok(())
         } else {
