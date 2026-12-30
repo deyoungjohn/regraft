@@ -2,6 +2,7 @@
 
 mod config;
 mod cuda;
+mod ptx;
 mod session;
 mod tls_io;
 
