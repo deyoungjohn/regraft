@@ -7,6 +7,7 @@ import os
 import re
 import shlex
 import socket
+import ssl
 import subprocess
 import threading
 import time
@@ -202,12 +203,24 @@ class Tests:
             s.stop()
 
     def wait_for_ports(self):
+        """Wait until each server completes a TLS handshake, as a real client does before it goes away.
+
+        This only asks whether the server is up, and sends nothing. Checking certificates is the shim's job.
+        """
+        tls = ssl.create_default_context()
+        tls.check_hostname, tls.verify_mode = False, ssl.CERT_NONE
         until = time.monotonic() + 30
         for s in self.servers:
-            while not s.answers():
-                if time.monotonic() > until or s.process.poll() is not None:
-                    raise Trouble(f"cannot connect to {s.config['address']}, see {self.work}/servers.log")
-                time.sleep(0.1)
+            host, port = s.config["address"].rsplit(":", 1)
+            while True:
+                try:
+                    with socket.create_connection((host, int(port)), 5) as tcp:
+                        tls.wrap_socket(tcp).close()
+                    break
+                except OSError as e:
+                    if time.monotonic() > until or s.process.poll() is not None:
+                        raise Trouble(f"cannot connect to {s.config['address']}: {e}, see {self.work}/servers.log") from None
+                    time.sleep(0.1)
 
     def session_started(self, server, pid):
         with self.news:
