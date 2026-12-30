@@ -24,6 +24,9 @@ const POLL_SLEEP: Duration = Duration::from_millis(1);
 const FRAME_POLL_SLICE: Duration = Duration::from_millis(200);
 /// Cap in-flight pinned staging buffers at 16 MiB (16 x 1 MiB) per session.
 const MAX_PINNED_BUFFERS: usize = 16;
+/// Reclaim completed CUDA events periodically even when no read or sync arrives.
+const REAP_EVERY_OPS: u64 = 256;
+const MAX_POOLED_EVENTS: usize = 1024;
 
 /// Ensure this child dies immediately if its parent dies (PROTOCOL.md section 7).
 fn bind_to_parent(expected_ppid: u32) {
@@ -290,6 +293,7 @@ struct SessionState {
     pinned_total: usize,
     /// When the current busy period started or the last op finished. `None` when idle.
     last_progress: Option<Instant>,
+    ops_since_reap: u64,
 }
 
 impl SessionState {
@@ -305,6 +309,7 @@ impl SessionState {
             pinned_pool: Vec::new(),
             pinned_total: 0,
             last_progress: None,
+            ops_since_reap: 0,
         }
     }
 
@@ -340,7 +345,11 @@ impl SessionState {
             match gpu.event_query(front.event) {
                 Ok(()) => {
                     let done = self.pending_ops.pop_front().unwrap();
-                    self.event_pool.push(done.event);
+                    if self.event_pool.len() < MAX_POOLED_EVENTS {
+                        self.event_pool.push(done.event);
+                    } else {
+                        gpu.destroy_event(done.event);
+                    }
                     if let Some(buf) = done.pinned_buf {
                         self.pinned_pool.push(buf);
                     }
@@ -350,7 +359,9 @@ impl SessionState {
                     return Ok(false);
                 }
                 Err(rc) => {
-                    let failed_seq = front.seq;
+                    // Only blame `front.seq` when it is the sole unfinished request;
+                    // otherwise an error from a later queued op can surface here.
+                    let failed_seq = if self.pending_ops.len() == 1 { front.seq } else { SEQ_UNKNOWN };
                     return Err((failed_seq, rc));
                 }
             }
@@ -363,6 +374,38 @@ impl SessionState {
             Err(CUDA_ERROR_NOT_READY) => Ok(false),
             Err(rc) => Err((SEQ_UNKNOWN, rc)),
         }
+    }
+
+    /// Periodically collect finished events without waiting for the GPU, so long streams
+    /// of kernels without reads never accumulate unbounded CUDA events.
+    fn maybe_reap(&mut self, gpu: &GpuContext) {
+        self.ops_since_reap += 1;
+        if self.ops_since_reap < REAP_EVERY_OPS {
+            return;
+        }
+        self.ops_since_reap = 0;
+        if let Err((failed_seq, rc)) = self.poll_progress(gpu) {
+            self.set_fatal(FatalError {
+                failed_seq,
+                domain: Domain::Cuda,
+                code: rc,
+                message: format!("CUDA stream error {rc}"),
+            });
+        }
+    }
+
+    /// Choose `failed_seq` when a CUDA call for `req_seq` returns an error immediately.
+    /// If earlier requests are still unfinished and `cuStreamQuery` already reports a fatal error,
+    /// the error may belong to earlier work, so report `SEQ_UNKNOWN`. Otherwise blame `req_seq`.
+    fn attribute_immediate_error(&self, gpu: &GpuContext, req_seq: u64) -> u64 {
+        if !self.pending_ops.is_empty() {
+            if let Err(rc) = gpu.stream_query() {
+                if rc != CUDA_ERROR_NOT_READY {
+                    return SEQ_UNKNOWN;
+                }
+            }
+        }
+        req_seq
     }
 
     fn is_stuck(&self) -> bool {
@@ -421,6 +464,7 @@ fn acquire_pinned_buf(
     gpu: &GpuContext,
     conn: &mut TlsConn,
     state: &mut SessionState,
+    req_seq: u64,
 ) -> Result<Result<PinnedBuf, (u64, CUresult)>, PollAbort> {
     loop {
         if let Err(pair) = state.poll_progress(gpu) {
@@ -435,7 +479,7 @@ fn acquire_pinned_buf(
                     state.pinned_total += 1;
                     return Ok(Ok(buf));
                 }
-                Err(rc) => return Ok(Err((SEQ_UNKNOWN, rc))),
+                Err(rc) => return Ok(Err((state.attribute_immediate_error(gpu, req_seq), rc))),
             }
         }
         if state.is_stuck() {
@@ -705,10 +749,12 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                 match gpu.memset(addr, count, value, width).and_then(|()| state.record_op(gpu, req_seq, None)) {
                     Ok(()) => {
                         state.last_completed_seq = req_seq;
+                        state.maybe_reap(gpu);
                     }
                     Err(rc) => {
+                        let failed_seq = state.attribute_immediate_error(gpu, req_seq);
                         state.set_fatal(FatalError {
-                            failed_seq: req_seq,
+                            failed_seq,
                             domain: Domain::Cuda,
                             code: rc,
                             message: format!("SET failed with CUDA error {rc}"),
@@ -727,11 +773,11 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                     });
                     continue;
                 }
-                let mut pinned = match acquire_pinned_buf(gpu, conn, &mut state) {
+                let mut pinned = match acquire_pinned_buf(gpu, conn, &mut state, req_seq) {
                     Ok(Ok(buf)) => buf,
                     Ok(Err((failed_seq, rc))) => {
                         state.set_fatal(FatalError {
-                            failed_seq: if failed_seq == SEQ_UNKNOWN { req_seq } else { failed_seq },
+                            failed_seq,
                             domain: Domain::Cuda,
                             code: rc,
                             message: format!("PUT failed with CUDA error {rc}"),
@@ -743,18 +789,25 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                 pinned.write_from(&data);
                 match gpu.put_pinned(addr, &pinned, data.len()) {
                     Ok(()) => match state.record_op(gpu, req_seq, Some(pinned)) {
-                        Ok(()) => state.last_completed_seq = req_seq,
-                        Err(rc) => state.set_fatal(FatalError {
-                            failed_seq: req_seq,
-                            domain: Domain::Cuda,
-                            code: rc,
-                            message: format!("PUT event record failed with CUDA error {rc}"),
-                        }),
+                        Ok(()) => {
+                            state.last_completed_seq = req_seq;
+                            state.maybe_reap(gpu);
+                        }
+                        Err(rc) => {
+                            let failed_seq = state.attribute_immediate_error(gpu, req_seq);
+                            state.set_fatal(FatalError {
+                                failed_seq,
+                                domain: Domain::Cuda,
+                                code: rc,
+                                message: format!("PUT event record failed with CUDA error {rc}"),
+                            });
+                        }
                     },
                     Err(rc) => {
                         state.pinned_pool.push(pinned);
+                        let failed_seq = state.attribute_immediate_error(gpu, req_seq);
                         state.set_fatal(FatalError {
-                            failed_seq: req_seq,
+                            failed_seq,
                             domain: Domain::Cuda,
                             code: rc,
                             message: format!("PUT failed with CUDA error {rc}"),
@@ -787,10 +840,12 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                 match gpu.copy(dst, src, len).and_then(|()| state.record_op(gpu, req_seq, None)) {
                     Ok(()) => {
                         state.last_completed_seq = req_seq;
+                        state.maybe_reap(gpu);
                     }
                     Err(rc) => {
+                        let failed_seq = state.attribute_immediate_error(gpu, req_seq);
                         state.set_fatal(FatalError {
-                            failed_seq: req_seq,
+                            failed_seq,
                             domain: Domain::Cuda,
                             code: rc,
                             message: format!("COPY failed with CUDA error {rc}"),
@@ -846,10 +901,12 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                 {
                     Ok(()) => {
                         state.last_completed_seq = req_seq;
+                        state.maybe_reap(gpu);
                     }
                     Err(rc) => {
+                        let failed_seq = state.attribute_immediate_error(gpu, req_seq);
                         state.set_fatal(FatalError {
-                            failed_seq: req_seq,
+                            failed_seq,
                             domain: Domain::Cuda,
                             code: rc,
                             message: format!("cuLaunchKernel failed with CUDA error {rc}"),

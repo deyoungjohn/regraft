@@ -32,8 +32,25 @@ from pathlib import Path
 
 ARENA_BASE = 0x300000000000
 ARENA_LEN = 256 * 1024 * 1024
+SEQ_UNKNOWN = 0xFFFFFFFFFFFFFFFF
 SECRET_HEX = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 WRONG_SECRET_HEX = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+
+
+def is_pid_alive(pid: int) -> bool:
+    """Return False if pid does not exist or is a zombie ('Z') / dead ('X')."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+        state = stat.rsplit(")", 1)[1].split()[0]
+        return state not in ("Z", "X")
+    except (FileNotFoundError, ProcessLookupError, IndexError):
+        return False
 
 
 class Client:
@@ -291,19 +308,81 @@ def main() -> int:
                 assert dt >= 60.0 and max_gap66 < 2.0, f"dt={dt:.2f}s max_gap={max_gap66:.2f}s"
                 print(f"PASS 6: 66 x 1 s queue ({dt:.2f}s) stayed open with {alives66} ALIVEs (max_gap={max_gap66:.2f}s)")
 
-            # T1-002 item 4: Faulting kernel followed immediately by LOAD -> must be fatal CUDA error 700!
-            c.send(0x06, struct.pack("<II3I3III", 3, 1, 1, 1, 1, 1, 1, 1, 0, 0))  # fault_k
+            # T1-002 item 4 & T1-004 item 1: Faulting kernel followed immediately by LOAD -> fatal CUDA 700,
+            # blaming fault_k because it is the sole unfinished op.
+            fault_seq, _ = c.send(0x06, struct.pack("<II3I3III", 3, 1, 1, 1, 1, 1, 1, 1, 0, 0))  # fault_k
             s, ch = c.send(0x02, struct.pack("<I", 4) + b".version 8.0\n.visible .entry after_fault(){}\n")
             k, p, _, _ = c.recv_reply(s, ch)
             assert k == 0x8F, f"expected ERROR, got {k:#x}"
             fseq, dom, fatal, err_code = struct.unpack_from("<QHHI", p, 0)
-            assert (dom, fatal, err_code) == (1, 1, 700), f"expected fatal CUDA 700, got {(dom, fatal, err_code)}"
+            assert (fseq, dom, fatal, err_code) == (fault_seq, 1, 1, 700), f"got {(fseq, dom, fatal, err_code)}"
             # Subsequent SYNC must return the exact same sticky ERROR
             s2, ch2 = c.send(0x09)
             k2, p2, _, _ = c.recv_reply(s2, ch2)
             assert k2 == 0x8F and p2 == p
             c.close()
-            print("PASS 7: Faulting kernel followed by LOAD -> fatal CUDA 700 (sticky on subsequent SYNC)")
+            print("PASS 7a: Single unfinished fault_k + LOAD -> fatal CUDA 700 blamed on fault_k (sticky)")
+
+            # T1-004 item 1: Helper to open a session with module 1 loaded
+            def open_with_mod():
+                cl = Client(port, str(ca_pem))
+                sq, chq = cl.send(0x01, struct.pack("<8sII32sQQ", b"REGRAFT\x00", 1, 0, secret, ARENA_BASE, ARENA_LEN))
+                kk, _, _, _ = cl.recv_reply(sq, chq)
+                assert kk == 0x81
+                sq, chq = cl.send(0x02, struct.pack("<I", 1) + b".version 8.0\n.visible .entry alpha_add(.param .u64 .ptr .global a){}\n")
+                kk, _, _, _ = cl.recv_reply(sq, chq)
+                assert kk == 0x82
+                return cl
+
+            # 7b: Multiple unfinished ops (slow + fault_k) -> poll_progress reports SEQ_UNKNOWN
+            c = open_with_mod()
+            c.send(0x06, struct.pack("<II3I3III", 1, 2, 1, 1, 1, 1, 1, 1, 0, 4) + struct.pack("<I", 80))
+            c.send(0x06, struct.pack("<II3I3III", 1, 1, 1, 1, 1, 1, 1, 1, 0, 0))
+            s, ch = c.send(0x09)
+            k, p, _, _ = c.recv_reply(s, ch)
+            assert k == 0x8F
+            fseq, dom, fatal, err_code = struct.unpack_from("<QHHI", p, 0)
+            assert (fseq, dom, fatal, err_code) == (SEQ_UNKNOWN, 1, 1, 700), f"7b got {(fseq, dom, fatal, err_code)}"
+            c.close()
+
+            # 7c: Multiple unfinished ops + fault, then PUT -> must keep SEQ_UNKNOWN (not blame PUT)
+            c = open_with_mod()
+            c.send(0x06, struct.pack("<II3I3III", 1, 2, 1, 1, 1, 1, 1, 1, 0, 4) + struct.pack("<I", 50))
+            c.send(0x06, struct.pack("<II3I3III", 1, 1, 1, 1, 1, 1, 1, 1, 0, 0))
+            time.sleep(0.15)  # let fault_k finish and poison driver before PUT arrives
+            c.send(0x04, struct.pack("<Q", ARENA_BASE) + b"hello")
+            s, ch = c.send(0x09)
+            k, p, _, _ = c.recv_reply(s, ch)
+            assert k == 0x8F
+            fseq, dom, fatal, err_code = struct.unpack_from("<QHHI", p, 0)
+            assert (fseq, dom, fatal, err_code) == (SEQ_UNKNOWN, 1, 1, 700), f"7c got {(fseq, dom, fatal, err_code)}"
+            c.close()
+
+            # 7d: Multiple unfinished ops + fault, then RUN -> must keep SEQ_UNKNOWN (not blame later RUN)
+            c = open_with_mod()
+            c.send(0x06, struct.pack("<II3I3III", 1, 2, 1, 1, 1, 1, 1, 1, 0, 4) + struct.pack("<I", 50))
+            c.send(0x06, struct.pack("<II3I3III", 1, 1, 1, 1, 1, 1, 1, 1, 0, 0))
+            time.sleep(0.15)  # let fault_k poison driver before next RUN arrives
+            c.send(0x06, struct.pack("<II3I3III", 1, 0, 1, 1, 1, 1, 1, 1, 0, 16) + struct.pack("<QII", ARENA_BASE, 1, 1))
+            s, ch = c.send(0x09)
+            k, p, _, _ = c.recv_reply(s, ch)
+            assert k == 0x8F
+            fseq, dom, fatal, err_code = struct.unpack_from("<QHHI", p, 0)
+            assert (fseq, dom, fatal, err_code) == (SEQ_UNKNOWN, 1, 1, 700), f"7d got {(fseq, dom, fatal, err_code)}"
+            c.close()
+
+            # 7e: Bad launch (bx=2048) by itself -> must still blame that RUN's own seq
+            c = open_with_mod()
+            bad_seq, _ = c.send(
+                0x06, struct.pack("<II3I3III", 1, 0, 1, 1, 1, 2048, 1, 1, 0, 16) + struct.pack("<QII", ARENA_BASE, 1, 1)
+            )
+            s, ch = c.send(0x09)
+            k, p, _, _ = c.recv_reply(s, ch)
+            assert k == 0x8F
+            fseq, dom, fatal, err_code = struct.unpack_from("<QHHI", p, 0)
+            assert (fseq, dom, fatal, err_code) == (bad_seq, 1, 1, 1), f"7e got {(fseq, dom, fatal, err_code)}"
+            c.close()
+            print("PASS 7b-7e: Fault blame attribution (SEQ_UNKNOWN for multi-op/PUT/RUN, self-blame for bad launch)")
 
             # 8. Kill child directly (parent survives), then kill parent (active child dies)
             c = Client(port, str(ca_pem))
@@ -316,7 +395,7 @@ def main() -> int:
             os.kill(child_pid, signal.SIGKILL)
             time.sleep(0.15)
             c.close()
-            os.kill(proc.pid, 0)  # parent still alive
+            assert is_pid_alive(proc.pid), "parent should still be alive after child SIGKILL"
 
             c2 = Client(port, str(ca_pem))
             s, ch = c2.send(0x01, struct.pack("<8sII32sQQ", b"REGRAFT\x00", 1, 0, secret, ARENA_BASE, ARENA_LEN))
@@ -327,12 +406,10 @@ def main() -> int:
             child2_pid = int(lines[-1].split()[-1])
             os.kill(proc.pid, signal.SIGKILL)
             proc.wait(timeout=5)
-            time.sleep(0.2)
-            try:
-                os.kill(child2_pid, 0)
-                raise AssertionError(f"child {child2_pid} survived parent SIGKILL")
-            except ProcessLookupError:
-                pass
+            deadline = time.monotonic() + 2.0
+            while is_pid_alive(child2_pid) and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert not is_pid_alive(child2_pid), f"child {child2_pid} survived parent SIGKILL"
             c2.close()
             print("PASS 8: Child kill (parent survived) + Parent kill (child died via PR_SET_PDEATHSIG)")
         finally:
