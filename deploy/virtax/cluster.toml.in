@@ -1,4 +1,4 @@
-# A one-server Virtax cluster with Regraft's guest service. install.sh fills in @IP@, @DEV@ and @VERSION@.
+# A one-server Virtax cluster with Regraft's guest service. install.sh fills in @IP@, @REGISTRY@, @DEV@ and @VERSION@.
 [release]
 url = "https://storage.googleapis.com/virtax-releases"
 version = "@VERSION@"
@@ -15,7 +15,7 @@ outside = "@DEV@"
 # (PROTOCOL.md section 9).
 [[cluster.guest_services]]
 name = "regraft-guest"
-image = "@IP@:5000/regraft-guest:latest"
+image = "@REGISTRY@/regraft-guest:latest"
 command = ["/regraft-guest"]
 hooks = ["before-capture", "after-start-from-point", "after-wake"]
 

@@ -89,15 +89,17 @@ vx machine create DISK --service regraft-guest \
 
 ### Tests
 
-These need a throwaway Ubuntu 24.04 server with `/dev/kvm`, Docker, 20 GB of free disk and `sudo` without a password. The **Virtax** workflow runs them on a GitHub runner. None of them uses a GPU.
+These need a throwaway Ubuntu 24.04 server with `/dev/kvm`, Docker, Rust, a C compiler, 20 GB of free disk and `sudo` without a password. The **Virtax** workflow runs them on a GitHub runner. None of them uses a GPU.
 
 ```
 deploy/virtax/install.sh ~/virtax    # Virtax, both images and the firewall rules machines need
 source ~/virtax/env.sh
-deploy/virtax/check.sh               # a machine starts, and all three hooks reach the shim
+deploy/virtax/check.sh               # all three hooks reach the shim, and a program carries on through them
 deploy/virtax/train.sh 4             # train, take a point, lose both servers, continue in the machine and 4 forks
 deploy/virtax/train.sh --no-hooks    # the same without the guest service
 deploy/virtax/train.sh --no-hooks --keep-servers    # copies start with one connection that still works
 ```
 
-`train.sh` uses the CPU stand-in from `tests/standin/`, so it shows how points and forks behave, not that a real GPU works.
+`check.sh` and `train.sh` run `regraft-server` on the CPU driver from `tests/standin/`, so they show how points and forks behave, not that a real GPU works.
+
+`install.sh` keeps the images in a registry without a password. Only the server itself can reach it, and the script stops if port 5000 answers on the server's own address.

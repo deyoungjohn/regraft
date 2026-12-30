@@ -31,10 +31,21 @@ for registry in mirror.gcr.io/library public.ecr.aws/docker/library docker.io/li
         docker pull -q "$registry/debian:bookworm-slim"; then break; fi
 done
 docker rm -f regraft-registry > /dev/null 2>&1 || true
-docker run -d --name regraft-registry -p 5000:5000 "$registry/registry:2" > /dev/null
+# This registry has no password, so no other computer may reach it. Docker's published ports go around ufw, so
+# the only one is on 127.0.0.1, for the push below. Virtax reads it at a fixed address on a bridge in this computer.
+store=172.31.98.2
+docker network inspect regraft-registry > /dev/null 2>&1 ||
+    docker network create --subnet 172.31.98.0/24 regraft-registry > /dev/null
+docker run -d --name regraft-registry --network regraft-registry --ip "$store" -p 127.0.0.1:5000:5000 \
+    "$registry/registry:2" > /dev/null
 for image in machine guest; do
     git -C "$repo" archive HEAD | docker build -q --build-arg "REGISTRY=$registry" --target "$image" \
         -t "localhost:5000/regraft-$image:latest" -f deploy/machine/Dockerfile -
+done
+for try in 1 2 3 4 5; do
+    if curl -fsS --noproxy "$store" "http://$store:5000/v2/" > /dev/null; then break; fi
+    [[ $try != 5 ]] || fail "the local registry does not answer at $store"
+    sleep 1
 done
 for image in machine guest; do
     for try in 1 2 3 4 5; do
@@ -65,7 +76,10 @@ ssh regraft-virtax true || fail "cannot log in to this computer over SSH"
 
 dev=$(ip route show default | awk '{ print $5; exit }')
 ip=$(ip -4 -o addr show dev "$dev" | awk '{ split($4, a, "/"); print a[1]; exit }')
-sed "s/@IP@/$ip/g; s/@DEV@/$dev/g; s/@VERSION@/$version/g" "$here/cluster.toml.in" > cluster.toml
+sed "s/@IP@/$ip/g; s/@REGISTRY@/$store:5000/g; s/@DEV@/$dev/g; s/@VERSION@/$version/g" "$here/cluster.toml.in" > cluster.toml
+if curl -s --noproxy "$ip" -m 3 "http://$ip:5000/v2/" > /dev/null; then
+    fail "something answers on $ip:5000. The registry has no password, so it must not be reachable there"
+fi
 ./virtax-install-linux-x86_64 up cluster.toml
 
 # Docker drops forwarded traffic, which would leave machines without internet access.
@@ -74,10 +88,10 @@ rule -s 10.64.0.0/10 -j ACCEPT
 rule -d 10.64.0.0/10 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
 
 cat > env.sh <<END
-export PATH=$work:\$PATH VIRTAX_API=$ip REGRAFT_MACHINE_IMAGE=$ip:5000/regraft-machine:latest
+export PATH=$work:\$PATH VIRTAX_API=$ip REGRAFT_MACHINE_IMAGE=$store:5000/regraft-machine:latest
 VIRTAX_API_KEY=\$(cat $work/.virtax-state/api-key); export VIRTAX_API_KEY
 END
 # Virtax fetches from a private address only with a saved sign-in. The local registry accepts any.
-credentials=$(source ./env.sh && echo unused | vx registry-credential create "$ip:5000" --username regraft --password-stdin)
+credentials=$(source ./env.sh && echo unused | vx registry-credential create "$store:5000" --username regraft --password-stdin)
 echo "export REGRAFT_IMAGE_CREDENTIALS=$(grep -oE 'rgc_[0-9a-f]+' <<< "$credentials" | head -n 1)" >> env.sh
 echo "Ready. Run: source $work/env.sh"

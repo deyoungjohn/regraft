@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2034  # the scripts that source this read its variables
-# Shared by check.sh and train.sh, which source it. Needs the variables from env.sh.
+# shellcheck disable=SC2034,SC2154  # the scripts that source this read its variables, and set $repo
+# Shared by check.sh and train.sh, which source it. Needs the variables from env.sh, and $repo.
 
 out=$(mktemp -d)
 bad=0
@@ -70,3 +70,34 @@ fork() {
     must "$1" vx machine create "$(id dsk "copy-$1")" --point "$point" --name "$1" --net "$net" --wait
     fork=$(id mch "$1")
 }
+
+# GPU servers on this computer: the real regraft-server, on the CPU driver from tests/standin/
+gpu=172.31.99.2
+prepare_servers() {
+    must cuda-header "$repo/deploy/virtax/cuda-header.sh" "$out/cuda"
+    must build-driver make -C "$repo/tests/standin" CUDA_INCLUDE="$out/cuda"
+    must build-server cargo build --release --locked --manifest-path "$repo/Cargo.toml" -p regraft-server
+    must certificates "$repo/tests/setup_local.sh" "$out/keys" unused
+    trap 'kill_servers ""; rm -rf "$out"' EXIT
+    # A machine cannot reach its own host's address, so the servers get a network namespace.
+    if sudo ip netns list | grep -w regraft-gpu > /dev/null; then return; fi
+    sudo ip netns add regraft-gpu
+    sudo ip link add regraft-gpu type veth peer name eth0 netns regraft-gpu
+    sudo ip addr add 172.31.99.1/24 dev regraft-gpu
+    sudo ip link set regraft-gpu up
+    sudo ip -n regraft-gpu addr add "$gpu/24" dev eth0
+    sudo ip -n regraft-gpu link set eth0 up
+    sudo ip -n regraft-gpu route add default via 172.31.99.1
+    sudo iptables -t nat -A POSTROUTING -o regraft-gpu -j MASQUERADE
+}
+# shellcheck disable=SC2024  # this user writes the log
+start_server() {
+    sudo ip netns exec regraft-gpu sudo -u "$USER" env LD_LIBRARY_PATH="$repo/tests/standin/build" \
+        "$repo/target/release/regraft-server" --listen "$gpu:$1" --cert "$out/keys/server.pem" \
+        --key "$out/keys/server.key" --secrets "$out/keys/machine.secret" > "$out/server-$1" 2>&1 &
+    disown
+}
+# kill_servers [PORT]: each server's sessions end with it. The brackets keep pkill from finding its own sudo.
+kill_servers() { sudo pkill -9 -f "[r]egraft-server --listen $gpu:$1"; }
+# The sessions opened so far on the servers whose logs are left
+sessions() { cat "$out"/server-* | grep -c '^session '; }
