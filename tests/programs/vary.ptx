@@ -1,0 +1,30 @@
+// `vary` gives a different answer every time it runs, on purpose. `steady` does not.
+.version 5.0
+.target sm_60
+.address_size 64
+
+.visible .entry vary(
+	.param .u64 state
+)
+{
+	.reg .b64 	%rd<5>;
+	ld.param.u64 	%rd1, [state];
+	ld.global.u64 	%rd2, [%rd1];
+	mov.u64 	%rd3, %globaltimer;
+	add.s64 	%rd4, %rd2, %rd3;
+	st.global.u64 	[%rd1], %rd4;
+	ret;
+}
+
+.visible .entry steady(
+	.param .u64 state
+)
+{
+	.reg .b64 	%rd<5>;
+	ld.param.u64 	%rd1, [state];
+	ld.global.u64 	%rd2, [%rd1];
+	mul.lo.s64 	%rd3, %rd2, 6364136223846793005;
+	add.s64 	%rd4, %rd3, 1442695040888963407;
+	st.global.u64 	[%rd1], %rd4;
+	ret;
+}
