@@ -34,7 +34,7 @@ tests/setup_local.sh tests/work "$PWD/target/release/regraft-server"
 python3 tests/g1.py --config tests/work/config.json
 ```
 
-Two servers on one GPU do not count as two physical GPUs. `g1.py` asks `nvidia-smi` for the GPUs behind the servers, and says so.
+Two servers on one GPU do not count as two physical GPUs. `g1.py` asks `nvidia-smi` for the first GPU of each server's machine, which is the one `regraft-server` uses, and calls the result G1 test 3 only if they all differ.
 
 ### On rented servers
 
@@ -66,7 +66,7 @@ Write a config like the one `setup_local.sh` makes. Paths under `servers` and `d
 
 | Command, with `--config FOLDER/config.json` | |
 | --- | --- |
-| `soak.py` | At least 100 kills, 20 of them during a checkpoint. Every run must match, or stop with a clear error |
+| `soak.py` | At least 100 kills, 20 of them during a checkpoint. Every run must match, or stop with a clear error. `REPLAY_DIVERGED`, `LOG_DAMAGED`, `CHECKPOINT_DAMAGED` and `PROTOCOL_BUG` fail, because nothing here should cause them |
 | `soak.py --program stress` | The same with `programs/stress.c`, which makes random valid calls: sizes round 1 MiB, unaligned ranges, reused memory, modules that come and go. Every run is another program |
 | `faults.py` | A missing log entry and a damaged checkpoint, 20 times each, and a control without a fault |
 | `measure.py` | Time per training step, checkpoint transfer, and recovery split into connect, restore and replay |
