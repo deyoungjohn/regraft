@@ -1,9 +1,9 @@
-//! Dynamic loading of `libcuda.so.1` and `libnvidia-ml.so.1`, plus arena reservation.
+//! Dynamic loading of `libcuda.so.1` and `libnvidia-ml.so.1`, arena reservation, and GPU execution.
 //!
 //! No CUDA SDK or GPU is required at build time.
 
 use libc::{c_char, c_int, c_uint, c_ulonglong, c_void};
-use regraft_proto::{ARENA_BASE, ARENA_LEN, MIN_CUDA_VERSION};
+use regraft_proto::{Kernel, ARENA_BASE, ARENA_LEN, MAX_ARGS, MIN_CUDA_VERSION};
 use std::ffi::{CStr, CString};
 use std::ptr;
 
@@ -12,9 +12,13 @@ pub type CUdevice = c_int;
 pub type CUdeviceptr = u64;
 pub type CUcontext = *mut c_void;
 pub type CUstream = *mut c_void;
+pub type CUmodule = *mut c_void;
+pub type CUfunction = *mut c_void;
 pub type CUmemGenericAllocationHandle = c_ulonglong;
 
 pub const CUDA_SUCCESS: CUresult = 0;
+pub const CUDA_ERROR_INVALID_VALUE: CUresult = 1;
+pub const CUDA_ERROR_NOT_READY: CUresult = 600;
 
 const CU_MEM_ALLOCATION_TYPE_PINNED: c_uint = 1;
 const CU_MEM_HANDLE_TYPE_NONE: c_uint = 0;
@@ -58,14 +62,26 @@ pub enum SetupError {
     WrongAddress(String),
 }
 
+pub struct LoadedKernel {
+    pub func: CUfunction,
+    pub args_len: u32,
+    pub args: Vec<(u32, u32)>,
+}
+
+pub struct LoadedModule {
+    _handle: CUmodule,
+    pub kernels: Vec<LoadedKernel>,
+}
+
 pub struct GpuContext {
     _cuda_lib: *mut c_void,
+    fns: CudaFns,
     pub cuda_version: u32,
     pub gpu_name: String,
     pub driver_version: String,
     pub arena_base: u64,
     pub arena_len: u64,
-    _stream: CUstream,
+    stream: CUstream,
     _ctx: CUcontext,
     _handle: CUmemGenericAllocationHandle,
 }
@@ -77,8 +93,10 @@ struct CudaFns {
     cu_device_get: unsafe extern "C" fn(*mut CUdevice, c_int) -> CUresult,
     cu_device_get_name: unsafe extern "C" fn(*mut c_char, c_int, CUdevice) -> CUresult,
     cu_ctx_create: unsafe extern "C" fn(*mut CUcontext, c_uint, CUdevice) -> CUresult,
+    cu_ctx_synchronize: unsafe extern "C" fn() -> CUresult,
     cu_stream_create: unsafe extern "C" fn(*mut CUstream, c_uint) -> CUresult,
     cu_stream_synchronize: unsafe extern "C" fn(CUstream) -> CUresult,
+    cu_stream_query: unsafe extern "C" fn(CUstream) -> CUresult,
     cu_mem_get_allocation_granularity: unsafe extern "C" fn(*mut usize, *const CUmemAllocationProp, c_uint) -> CUresult,
     cu_mem_address_reserve: unsafe extern "C" fn(*mut CUdeviceptr, usize, usize, CUdeviceptr, c_ulonglong) -> CUresult,
     cu_mem_address_free: unsafe extern "C" fn(CUdeviceptr, usize) -> CUresult,
@@ -91,7 +109,30 @@ struct CudaFns {
     cu_mem_map: unsafe extern "C" fn(CUdeviceptr, usize, usize, CUmemGenericAllocationHandle, c_ulonglong) -> CUresult,
     cu_mem_set_access: unsafe extern "C" fn(CUdeviceptr, usize, *const CUmemAccessDesc, usize) -> CUresult,
     cu_memset_d8: unsafe extern "C" fn(CUdeviceptr, u8, usize) -> CUresult,
-    cu_ctx_synchronize: unsafe extern "C" fn() -> CUresult,
+    cu_memset_d8_async: unsafe extern "C" fn(CUdeviceptr, u8, usize, CUstream) -> CUresult,
+    cu_memset_d32_async: unsafe extern "C" fn(CUdeviceptr, c_uint, usize, CUstream) -> CUresult,
+    cu_memcpy_htod_async: unsafe extern "C" fn(CUdeviceptr, *const c_void, usize, CUstream) -> CUresult,
+    cu_memcpy_dtoh: unsafe extern "C" fn(*mut c_void, CUdeviceptr, usize) -> CUresult,
+    cu_memcpy_dtod_async: unsafe extern "C" fn(CUdeviceptr, CUdeviceptr, usize, CUstream) -> CUresult,
+    cu_module_load_data: unsafe extern "C" fn(*mut CUmodule, *const c_void) -> CUresult,
+    cu_module_unload: unsafe extern "C" fn(CUmodule) -> CUresult,
+    cu_module_get_function_count: unsafe extern "C" fn(*mut c_uint, CUmodule) -> CUresult,
+    cu_module_enumerate_functions: unsafe extern "C" fn(*mut CUfunction, c_uint, CUmodule) -> CUresult,
+    cu_func_get_name: unsafe extern "C" fn(*mut *const c_char, CUfunction) -> CUresult,
+    cu_func_get_param_info: unsafe extern "C" fn(CUfunction, usize, *mut usize, *mut usize) -> CUresult,
+    cu_launch_kernel: unsafe extern "C" fn(
+        CUfunction,
+        c_uint,
+        c_uint,
+        c_uint,
+        c_uint,
+        c_uint,
+        c_uint,
+        c_uint,
+        CUstream,
+        *mut *mut c_void,
+        *mut *mut c_void,
+    ) -> CUresult,
 }
 
 unsafe fn load_sym<T>(handle: *mut c_void, name: &str) -> Result<T, String> {
@@ -170,8 +211,10 @@ impl GpuContext {
                 cu_device_get: load_sym(lib, "cuDeviceGet").map_err(SetupError::NoGpu)?,
                 cu_device_get_name: load_sym(lib, "cuDeviceGetName").map_err(SetupError::NoGpu)?,
                 cu_ctx_create: load_sym(lib, "cuCtxCreate_v2").map_err(SetupError::NoGpu)?,
+                cu_ctx_synchronize: load_sym(lib, "cuCtxSynchronize").map_err(SetupError::NoGpu)?,
                 cu_stream_create: load_sym(lib, "cuStreamCreate").map_err(SetupError::NoGpu)?,
                 cu_stream_synchronize: load_sym(lib, "cuStreamSynchronize").map_err(SetupError::NoGpu)?,
+                cu_stream_query: load_sym(lib, "cuStreamQuery").map_err(SetupError::NoGpu)?,
                 cu_mem_get_allocation_granularity: load_sym(lib, "cuMemGetAllocationGranularity")
                     .map_err(SetupError::NoGpu)?,
                 cu_mem_address_reserve: load_sym(lib, "cuMemAddressReserve").map_err(SetupError::NoGpu)?,
@@ -180,7 +223,19 @@ impl GpuContext {
                 cu_mem_map: load_sym(lib, "cuMemMap").map_err(SetupError::NoGpu)?,
                 cu_mem_set_access: load_sym(lib, "cuMemSetAccess").map_err(SetupError::NoGpu)?,
                 cu_memset_d8: load_sym(lib, "cuMemsetD8_v2").map_err(SetupError::NoGpu)?,
-                cu_ctx_synchronize: load_sym(lib, "cuCtxSynchronize").map_err(SetupError::NoGpu)?,
+                cu_memset_d8_async: load_sym(lib, "cuMemsetD8Async").map_err(SetupError::NoGpu)?,
+                cu_memset_d32_async: load_sym(lib, "cuMemsetD32Async").map_err(SetupError::NoGpu)?,
+                cu_memcpy_htod_async: load_sym(lib, "cuMemcpyHtoDAsync_v2").map_err(SetupError::NoGpu)?,
+                cu_memcpy_dtoh: load_sym(lib, "cuMemcpyDtoH_v2").map_err(SetupError::NoGpu)?,
+                cu_memcpy_dtod_async: load_sym(lib, "cuMemcpyDtoDAsync_v2").map_err(SetupError::NoGpu)?,
+                cu_module_load_data: load_sym(lib, "cuModuleLoadData").map_err(SetupError::NoGpu)?,
+                cu_module_unload: load_sym(lib, "cuModuleUnload").map_err(SetupError::NoGpu)?,
+                cu_module_get_function_count: load_sym(lib, "cuModuleGetFunctionCount").map_err(SetupError::NoGpu)?,
+                cu_module_enumerate_functions: load_sym(lib, "cuModuleEnumerateFunctions")
+                    .map_err(SetupError::NoGpu)?,
+                cu_func_get_name: load_sym(lib, "cuFuncGetName").map_err(SetupError::NoGpu)?,
+                cu_func_get_param_info: load_sym(lib, "cuFuncGetParamInfo").map_err(SetupError::NoGpu)?,
+                cu_launch_kernel: load_sym(lib, "cuLaunchKernel").map_err(SetupError::NoGpu)?,
             }
         };
 
@@ -300,15 +355,211 @@ impl GpuContext {
 
             Ok(Self {
                 _cuda_lib: lib,
+                fns,
                 cuda_version: cuda_ver as u32,
                 gpu_name,
                 driver_version,
                 arena_base: ptr_got,
                 arena_len: ARENA_LEN,
-                _stream: stream,
+                stream,
                 _ctx: ctx,
                 _handle: alloc_handle,
             })
+        }
+    }
+
+    /// Check that `[addr, addr + len)` is non-empty and lies inside the arena.
+    pub fn check_range(&self, addr: u64, len: u64) -> Result<(), String> {
+        if len == 0 {
+            return Err("address range is empty".into());
+        }
+        let end = addr.checked_add(len).ok_or_else(|| "address range overflows u64".to_owned())?;
+        let arena_end = self.arena_base + self.arena_len;
+        if addr < self.arena_base || end > arena_end {
+            return Err(format!(
+                "range [{addr:#x}, {end:#x}) is outside arena [{:#x}, {arena_end:#x})",
+                self.arena_base
+            ));
+        }
+        Ok(())
+    }
+
+    /// Load a PTX module and enumerate its kernels sorted by name bytes.
+    pub fn load_module(&self, ptx: &[u8]) -> Result<(LoadedModule, Vec<Kernel>), CUresult> {
+        let mut ptx_z = Vec::with_capacity(ptx.len() + 1);
+        ptx_z.extend_from_slice(ptx);
+        ptx_z.push(0);
+
+        unsafe {
+            let mut module: CUmodule = ptr::null_mut();
+            let rc = (self.fns.cu_module_load_data)(&mut module, ptx_z.as_ptr() as *const c_void);
+            if rc != CUDA_SUCCESS {
+                return Err(rc);
+            }
+
+            let res = self.inspect_module(module);
+            match res {
+                Ok((loaded_kernels, proto_kernels)) => {
+                    Ok((LoadedModule { _handle: module, kernels: loaded_kernels }, proto_kernels))
+                }
+                Err(rc) => {
+                    let _ = (self.fns.cu_module_unload)(module);
+                    Err(rc)
+                }
+            }
+        }
+    }
+
+    unsafe fn inspect_module(&self, module: CUmodule) -> Result<(Vec<LoadedKernel>, Vec<Kernel>), CUresult> {
+        let mut count: c_uint = 0;
+        let rc = (self.fns.cu_module_get_function_count)(&mut count, module);
+        if rc != CUDA_SUCCESS {
+            return Err(rc);
+        }
+
+        let mut funcs = vec![ptr::null_mut(); count as usize];
+        if count > 0 {
+            let rc = (self.fns.cu_module_enumerate_functions)(funcs.as_mut_ptr(), count, module);
+            if rc != CUDA_SUCCESS {
+                return Err(rc);
+            }
+        }
+
+        let mut entries: Vec<(String, LoadedKernel, Kernel)> = Vec::with_capacity(funcs.len());
+        for func in funcs {
+            let mut name_ptr: *const c_char = ptr::null();
+            let rc = (self.fns.cu_func_get_name)(&mut name_ptr, func);
+            if rc != CUDA_SUCCESS || name_ptr.is_null() {
+                return Err(if rc != CUDA_SUCCESS { rc } else { CUDA_ERROR_INVALID_VALUE });
+            }
+            let name = CStr::from_ptr(name_ptr).to_string_lossy().into_owned();
+
+            let mut args: Vec<(u32, u32)> = Vec::new();
+            let mut args_len: u32 = 0;
+            let mut idx: usize = 0;
+            loop {
+                let mut offset: usize = 0;
+                let mut size: usize = 0;
+                let rc = (self.fns.cu_func_get_param_info)(func, idx, &mut offset, &mut size);
+                if rc == CUDA_ERROR_INVALID_VALUE {
+                    break;
+                }
+                if rc != CUDA_SUCCESS {
+                    return Err(rc);
+                }
+                let off32 = u32::try_from(offset).map_err(|_| CUDA_ERROR_INVALID_VALUE)?;
+                let sz32 = u32::try_from(size).map_err(|_| CUDA_ERROR_INVALID_VALUE)?;
+                let end = off32.checked_add(sz32).ok_or(CUDA_ERROR_INVALID_VALUE)?;
+                if end as usize > MAX_ARGS {
+                    return Err(CUDA_ERROR_INVALID_VALUE);
+                }
+                args_len = args_len.max(end);
+                args.push((off32, sz32));
+                idx += 1;
+            }
+
+            let proto_k = Kernel { name: name.clone(), args_len, args: args.clone() };
+            let loaded_k = LoadedKernel { func, args_len, args };
+            entries.push((name, loaded_k, proto_k));
+        }
+
+        // PROTOCOL.md section 3: sort kernels by the bytes of their names.
+        entries.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
+
+        let mut loaded_kernels = Vec::with_capacity(entries.len());
+        let mut proto_kernels = Vec::with_capacity(entries.len());
+        for (_, lk, pk) in entries {
+            loaded_kernels.push(lk);
+            proto_kernels.push(pk);
+        }
+        Ok((loaded_kernels, proto_kernels))
+    }
+
+    pub fn memset(&self, addr: u64, count: u64, value: u32, width: u32) -> Result<(), CUresult> {
+        let rc = unsafe {
+            match width {
+                1 => (self.fns.cu_memset_d8_async)(addr, value as u8, count as usize, self.stream),
+                4 => (self.fns.cu_memset_d32_async)(addr, value, count as usize, self.stream),
+                _ => CUDA_ERROR_INVALID_VALUE,
+            }
+        };
+        if rc == CUDA_SUCCESS {
+            Ok(())
+        } else {
+            Err(rc)
+        }
+    }
+
+    pub fn put(&self, addr: u64, data: &[u8]) -> Result<(), CUresult> {
+        let rc =
+            unsafe { (self.fns.cu_memcpy_htod_async)(addr, data.as_ptr() as *const c_void, data.len(), self.stream) };
+        if rc == CUDA_SUCCESS {
+            Ok(())
+        } else {
+            Err(rc)
+        }
+    }
+
+    pub fn copy(&self, dst: u64, src: u64, len: u64) -> Result<(), CUresult> {
+        let rc = unsafe { (self.fns.cu_memcpy_dtod_async)(dst, src, len as usize, self.stream) };
+        if rc == CUDA_SUCCESS {
+            Ok(())
+        } else {
+            Err(rc)
+        }
+    }
+
+    pub fn launch(
+        &self,
+        kernel: &LoadedKernel,
+        grid: [u32; 3],
+        block: [u32; 3],
+        shared_bytes: u32,
+        args: &[u8],
+    ) -> Result<(), CUresult> {
+        let mut ptrs: Vec<*mut c_void> =
+            kernel.args.iter().map(|&(off, _)| unsafe { args.as_ptr().add(off as usize) as *mut c_void }).collect();
+        let params_ptr = if ptrs.is_empty() { ptr::null_mut() } else { ptrs.as_mut_ptr() };
+        let rc = unsafe {
+            (self.fns.cu_launch_kernel)(
+                kernel.func,
+                grid[0],
+                grid[1],
+                grid[2],
+                block[0],
+                block[1],
+                block[2],
+                shared_bytes,
+                self.stream,
+                params_ptr,
+                ptr::null_mut(),
+            )
+        };
+        if rc == CUDA_SUCCESS {
+            Ok(())
+        } else {
+            Err(rc)
+        }
+    }
+
+    /// Non-blocking stream status poll: `Ok(())` if idle, `Err(CUDA_ERROR_NOT_READY)` if busy,
+    /// or `Err(rc)` on a fatal CUDA error.
+    pub fn stream_query(&self) -> Result<(), CUresult> {
+        let rc = unsafe { (self.fns.cu_stream_query)(self.stream) };
+        if rc == CUDA_SUCCESS {
+            Ok(())
+        } else {
+            Err(rc)
+        }
+    }
+
+    /// Copy from device arena into host buffer (caller must ensure the stream is already idle).
+    pub fn dtoh(&self, dst: &mut [u8], src: u64) -> Result<(), CUresult> {
+        let rc = unsafe { (self.fns.cu_memcpy_dtoh)(dst.as_mut_ptr() as *mut c_void, src, dst.len()) };
+        if rc == CUDA_SUCCESS {
+            Ok(())
+        } else {
+            Err(rc)
         }
     }
 }

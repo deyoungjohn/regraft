@@ -98,6 +98,23 @@ impl TlsConn {
         self.chain.value()
     }
 
+    pub fn last_sent(&self) -> Instant {
+        self.last_sent
+    }
+
+    /// Wait up to `timeout` for incoming data without consuming any bytes.
+    /// Returns `Ok(true)` if buffered plaintext, EOF, or socket readability is ready.
+    pub fn poll_readable(&self, timeout: Duration) -> Result<bool, IoError> {
+        if self.available() > 0 || self.eof {
+            return Ok(true);
+        }
+        match self.poll_fd(libc::POLLIN, Some(deadline_from_now(timeout))) {
+            Ok(()) => Ok(true),
+            Err(IoError::Timeout) => Ok(false),
+            Err(e) => Err(e),
+        }
+    }
+
     /// Read one complete frame, updating the running `chain` CRC-32.
     /// Returns `Ok(None)` if the peer closed the connection cleanly at a frame boundary.
     pub fn read_frame(&mut self, deadline: Option<Instant>) -> Result<Option<(Header, Message)>, IoError> {
@@ -126,8 +143,15 @@ impl TlsConn {
         deadline: Option<Instant>,
     ) -> Result<(), IoError> {
         let bytes = msg.encode(seq, chain).map_err(IoError::Malformed)?;
-        self.tls.writer().write_all(&bytes).map_err(IoError::Io)?;
-        self.flush_tls(deadline)?;
+        let mut rest = bytes.as_slice();
+        while !rest.is_empty() {
+            let n = self.tls.writer().write(rest).map_err(IoError::Io)?;
+            if n == 0 {
+                return Err(IoError::Closed);
+            }
+            rest = &rest[n..];
+            self.flush_tls(deadline)?;
+        }
         self.last_sent = Instant::now();
         Ok(())
     }
