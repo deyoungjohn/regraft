@@ -1,0 +1,350 @@
+#!/usr/bin/env python3
+"""Repeatable end-to-end test suite for regraft-server using server/tests/fake_cuda.c.
+
+Tests:
+  1. 10-session address test (test_address.py)
+  2. All protocol messages (HELLO/WELCOME, LOAD, SET, PUT, COPY, RUN, GET, GET DIGEST, CHECKPOINT, SYNC)
+  3. Bad PTX (.global -> non-fatal UNSUPPORTED_PTX) and CUDA load error (non-fatal)
+  4. 1 MiB PUT behind a >10 s kernel queue with ALIVE heartbeats (no silence > 2 s)
+  5. Half-frame mid-queue: ALIVE keeps arriving before the second half of the frame is sent
+  6. Faulting kernel followed by LOAD -> fatal CUDA error 700 (not harmless load error), sticky on later calls
+  7. Wrong secret (BAD_SECRET), child kill, parent kill (PR_SET_PDEATHSIG)
+  8. (--long) 66 kernels of 1 s each followed by SYNC -> stays open past 60 s and completes
+
+Usage:
+    cargo build -p regraft-server
+    python3 server/tests/run_fake_gpu_tests.py [--long]
+"""
+
+import argparse
+import hashlib
+import os
+import signal
+import socket
+import ssl
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import zlib
+from pathlib import Path
+
+ARENA_BASE = 0x300000000000
+ARENA_LEN = 256 * 1024 * 1024
+SECRET_HEX = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+WRONG_SECRET_HEX = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+
+
+class Client:
+    def __init__(self, port: int, ca_path: str):
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+        ctx.maximum_version = ssl.TLSVersion.TLSv1_3
+        ctx.load_verify_locations(cafile=ca_path)
+        raw = socket.create_connection(("127.0.0.1", port), timeout=10)
+        raw.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        self.tls = ctx.wrap_socket(raw, server_hostname="regraft-server")
+        self.tls.settimeout(10)
+        self.seq = 0
+        self.chain = 0
+
+    def build_frame(self, kind: int, payload: bytes = b"") -> tuple[bytes, int, int]:
+        seq = self.seq
+        hdr = struct.pack("<IHHQII", len(payload), kind, 0, seq, 0, 0)
+        frame = hdr + payload
+        self.chain = zlib.crc32(frame, self.chain) & 0xFFFFFFFF
+        self.seq += 1
+        return frame, seq, self.chain
+
+    def send(self, kind: int, payload: bytes = b"") -> tuple[int, int]:
+        frame, seq, ch = self.build_frame(kind, payload)
+        self.tls.sendall(frame)
+        return seq, ch
+
+    def recv_exact(self, n: int) -> bytes:
+        buf = bytearray()
+        while len(buf) < n:
+            chunk = self.tls.recv(n - len(buf))
+            if not chunk:
+                raise EOFError("unexpected EOF")
+            buf.extend(chunk)
+        return bytes(buf)
+
+    def recv_frame(self) -> tuple[int, int, int, bytes]:
+        hdr = self.recv_exact(24)
+        length, kind, r1, seq, chain, r2 = struct.unpack("<IHHQII", hdr)
+        assert r1 == 0 and r2 == 0, f"non-zero reserved fields: {r1}, {r2}"
+        payload = self.recv_exact(length) if length else b""
+        return kind, seq, chain, payload
+
+    def recv_reply(self, expect_seq: int, expect_chain: int) -> tuple[int, bytes, int, float]:
+        alives = 0
+        last_rx = time.monotonic()
+        max_gap = 0.0
+        while True:
+            kind, seq, chain, payload = self.recv_frame()
+            now = time.monotonic()
+            max_gap = max(max_gap, now - last_rx)
+            last_rx = now
+            if kind == 0x8E:
+                assert chain == 0, f"ALIVE chain must be 0, got {chain:#x}"
+                alives += 1
+                continue
+            assert seq == expect_seq, f"seq mismatch {seq} != {expect_seq}"
+            assert chain == expect_chain, f"chain mismatch {chain:#x} != {expect_chain:#x}"
+            return kind, payload, alives, max_gap
+
+    def close(self) -> None:
+        self.tls.close()
+
+
+def find_free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def setup_tls_and_driver(tmp: Path, repo_root: Path) -> tuple[Path, Path, Path, Path, Path]:
+    fake_c = repo_root / "server" / "tests" / "fake_cuda.c"
+    libcuda = tmp / "libcuda.so.1"
+    libnvml = tmp / "libnvidia-ml.so.1"
+    subprocess.run(
+        ["gcc", "-shared", "-fPIC", "-O2", "-pthread", str(fake_c), "-o", str(libcuda)],
+        check=True,
+    )
+    os.symlink(libcuda, libnvml)
+
+    ca_key, ca_pem = tmp / "ca.key", tmp / "ca.pem"
+    srv_key, srv_csr, srv_pem = tmp / "server.key", tmp / "server.csr", tmp / "server.pem"
+    ext_cnf = tmp / "ext.cnf"
+    ext_cnf.write_text("subjectAltName=DNS:regraft-server\n", encoding="utf-8")
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(ca_key), "-out", str(ca_pem), "-days", "1", "-subj", "/CN=Regraft Test CA"],
+        check=True,
+        stderr=subprocess.DEVNULL,
+    )
+    subprocess.run(
+        ["openssl", "req", "-newkey", "rsa:2048", "-nodes", "-keyout", str(srv_key), "-out", str(srv_csr), "-subj", "/CN=regraft-server"],
+        check=True,
+        stderr=subprocess.DEVNULL,
+    )
+    subprocess.run(
+        ["openssl", "x509", "-req", "-in", str(srv_csr), "-CA", str(ca_pem), "-CAkey", str(ca_key), "-CAcreateserial", "-out", str(srv_pem), "-days", "1", "-extfile", str(ext_cnf)],
+        check=True,
+        stderr=subprocess.DEVNULL,
+    )
+
+    secrets = tmp / "secrets.txt"
+    secrets.write_text(SECRET_HEX + "\n", encoding="utf-8")
+    wrong_secret = tmp / "wrong_secret.txt"
+    wrong_secret.write_text(WRONG_SECRET_HEX + "\n", encoding="utf-8")
+    return ca_pem, srv_pem, srv_key, secrets, wrong_secret
+
+
+def start_server(bin_path: Path, lib_dir: Path, port: int, cert: Path, key: Path, secrets: Path, out_path: Path, err_path: Path):
+    env = os.environ.copy()
+    env["LD_LIBRARY_PATH"] = str(lib_dir)
+    out_f = open(out_path, "w", encoding="utf-8")
+    err_f = open(err_path, "w", encoding="utf-8")
+    proc = subprocess.Popen(
+        [str(bin_path), "--listen", f"127.0.0.1:{port}", "--cert", str(cert), "--key", str(key), "--secrets", str(secrets)],
+        env=env,
+        stdout=out_f,
+        stderr=err_f,
+    )
+    time.sleep(0.25)
+    return proc, out_f, err_f
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--long", action="store_true", help="Also run the 66 x 1 s kernel queue (>60 s) test")
+    args = parser.parse_args()
+
+    repo_root = Path(__file__).resolve().parents[2]
+    bin_path = repo_root / "target" / "debug" / "regraft-server"
+    if not bin_path.exists():
+        print(f"error: {bin_path} not found; run `cargo build -p regraft-server` first", file=sys.stderr)
+        return 2
+
+    secret = bytes.fromhex(SECRET_HEX)
+
+    with tempfile.TemporaryDirectory(prefix="regraft_fake_gpu_") as td:
+        tmp = Path(td)
+        ca_pem, srv_pem, srv_key, secrets, wrong_secret = setup_tls_and_driver(tmp, repo_root)
+        port = find_free_port()
+        out_path, err_path = tmp / "srv.out", tmp / "srv.err"
+        proc, out_f, err_f = start_server(bin_path, tmp, port, srv_pem, srv_key, secrets, out_path, err_path)
+        try:
+            # 1. Address test (10 sessions)
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(repo_root / "server" / "scripts" / "test_address.py"),
+                    "--server",
+                    f"127.0.0.1:{port}",
+                    "--ca",
+                    str(ca_pem),
+                    "--secret-file",
+                    str(secrets),
+                    "--sessions",
+                    "10",
+                    "--server-log",
+                    str(err_path),
+                ],
+                check=True,
+            )
+            print("PASS 1: 10-session address test")
+
+            # 2. Wrong secret
+            c = Client(port, str(ca_pem))
+            s, ch = c.send(0x01, struct.pack("<8sII32sQQ", b"REGRAFT\x00", 1, 0, bytes.fromhex(WRONG_SECRET_HEX), ARENA_BASE, ARENA_LEN))
+            k, p, _, _ = c.recv_reply(s, ch)
+            assert k == 0x8F and struct.unpack_from("<QHHI", p, 0)[1:] == (2, 1, 3)
+            c.close()
+            print("PASS 2: Wrong secret -> BAD_SECRET")
+
+            # 3. Core messages + 1 MiB PUT behind >10 s queue + half-frame ALIVE
+            c = Client(port, str(ca_pem))
+            s, ch = c.send(0x01, struct.pack("<8sII32sQQ", b"REGRAFT\x00", 1, 0, secret, ARENA_BASE, ARENA_LEN))
+            k, _, _, _ = c.recv_reply(s, ch)
+            assert k == 0x81
+
+            # Bad PTX -> non-fatal UNSUPPORTED_PTX
+            s, ch = c.send(0x02, struct.pack("<I", 1) + b".version 8.0\n.visible .global .u32 g[4];\n")
+            k, p, _, _ = c.recv_reply(s, ch)
+            assert k == 0x8F and struct.unpack_from("<QHHI", p, 0)[1:] == (2, 0, 7)
+
+            # CUDA load error -> non-fatal CUDA error
+            s, ch = c.send(0x02, struct.pack("<I", 2) + b".version 8.0 // TRIGGER_CUDA_LOAD_ERR\n")
+            k, p, _, _ = c.recv_reply(s, ch)
+            assert k == 0x8F and struct.unpack_from("<QHHI", p, 0)[1:] == (1, 0, 200)
+
+            # Valid LOAD
+            s, ch = c.send(0x02, struct.pack("<I", 3) + b".version 8.0\n.visible .entry alpha_add(.param .u64 .ptr .global a){}\n")
+            k, p, _, _ = c.recv_reply(s, ch)
+            assert k == 0x82
+
+            # SET, RUN, COPY, GET, DIGEST, CHECKPOINT
+            c.send(0x03, struct.pack("<QQII", ARENA_BASE, 16, 10, 4))
+            args_bytes = struct.pack("<QII", ARENA_BASE, 5, 16)
+            c.send(0x06, struct.pack("<II3I3III", 3, 0, 1, 1, 1, 16, 1, 1, 0, len(args_bytes)) + args_bytes)
+            c.send(0x05, struct.pack("<QQQ", ARENA_BASE + 256, ARENA_BASE, 64))
+            s, ch = c.send(0x07, struct.pack("<QQII", ARENA_BASE + 256, 64, 0, 0))
+            k, p, _, _ = c.recv_reply(s, ch)
+            assert k == 0x87 and p[8:] == struct.pack("<16I", *([15] * 16))
+            k, p, _, _ = c.recv_reply(s, ch)
+            assert k == 0x88
+            expected_sha = hashlib.sha256(struct.pack("<16I", *([15] * 16))).digest()
+            assert struct.unpack("<Q32s", p) == (64, expected_sha)
+            s, ch = c.send(0x07, struct.pack("<QQII", ARENA_BASE + 256, 64, 1, 0))
+            k, p, _, _ = c.recv_reply(s, ch)
+            assert k == 0x88 and struct.unpack("<Q32s", p) == (64, expected_sha)
+            print("PASS 3: LOAD, SET, COPY, RUN, GET, GET(DIGEST)")
+
+            # T1-002 item 3: 1 MiB PUT behind a 12 s kernel queue -> no silence over 2 s!
+            for _ in range(12):
+                c.send(0x06, struct.pack("<II3I3III", 3, 2, 1, 1, 1, 1, 1, 1, 0, 4) + struct.pack("<I", 1000))
+            blob = b"Z" * (1024 * 1024)
+            c.send(0x04, struct.pack("<Q", ARENA_BASE) + blob)
+            s, ch = c.send(0x09)  # SYNC
+            k, _, alives, max_gap = c.recv_reply(s, ch)
+            assert k == 0x89, f"expected SYNCED, got {k:#x}"
+            assert alives >= 10 and max_gap < 2.0, f"expected >=10 ALIVEs and max_gap < 2s, got alives={alives} max_gap={max_gap:.2f}s"
+            # Verify the 1 MiB PUT landed intact via CHECKPOINT
+            s, ch = c.send(0x08, struct.pack("<Q", 1024 * 1024))
+            k1, p1, _, _ = c.recv_reply(s, ch)
+            k2, p2, _, _ = c.recv_reply(s, ch)
+            assert k1 == 0x87 and p1[8:] == blob
+            assert k2 == 0x88 and struct.unpack("<Q32s", p2) == (1024 * 1024, hashlib.sha256(blob).digest())
+            print(f"PASS 4: 1 MiB PUT behind 12 s queue (alives={alives}, max_gap={max_gap:.2f}s) + CHECKPOINT")
+
+            # T1-002 item 6: Half a frame while a 3.5 s kernel is running -> ALIVE still arrives mid-frame!
+            c.send(0x06, struct.pack("<II3I3III", 3, 2, 1, 1, 1, 1, 1, 1, 0, 4) + struct.pack("<I", 3500))
+            sync_frame, sync_seq, sync_ch = c.build_frame(0x09)
+            c.tls.sendall(sync_frame[:10])  # send only first 10 bytes of the 24-byte SYNC header
+            # Expect at least 2 ALIVE frames while the remaining 14 bytes have not been sent yet
+            mid_alives = 0
+            t_wait = time.monotonic()
+            while time.monotonic() - t_wait < 2.6:
+                k, _, ch_a, _ = c.recv_frame()
+                assert k == 0x8E and ch_a == 0, f"expected ALIVE mid-frame, got {k:#x}"
+                mid_alives += 1
+                if mid_alives >= 2:
+                    break
+            assert mid_alives >= 2, f"expected >=2 ALIVEs during half-frame, got {mid_alives}"
+            c.tls.sendall(sync_frame[10:])  # finish the SYNC frame
+            k, _, _, _ = c.recv_reply(sync_seq, sync_ch)
+            assert k == 0x89
+            print(f"PASS 5: Half-frame mid-queue received {mid_alives} ALIVEs before second half, then SYNCED")
+
+            # T1-002 item 2 (--long): 66 kernels of 1 s each, then SYNC -> must stay open past 60 s!
+            if args.long:
+                t0 = time.monotonic()
+                for _ in range(66):
+                    c.send(0x06, struct.pack("<II3I3III", 3, 2, 1, 1, 1, 1, 1, 1, 0, 4) + struct.pack("<I", 1000))
+                s, ch = c.send(0x09)
+                k, _, alives66, max_gap66 = c.recv_reply(s, ch)
+                dt = time.monotonic() - t0
+                assert k == 0x89, f"expected SYNCED after 66 s queue, got {k:#x}"
+                assert dt >= 60.0 and max_gap66 < 2.0, f"dt={dt:.2f}s max_gap={max_gap66:.2f}s"
+                print(f"PASS 6: 66 x 1 s queue ({dt:.2f}s) stayed open with {alives66} ALIVEs (max_gap={max_gap66:.2f}s)")
+
+            # T1-002 item 4: Faulting kernel followed immediately by LOAD -> must be fatal CUDA error 700!
+            c.send(0x06, struct.pack("<II3I3III", 3, 1, 1, 1, 1, 1, 1, 1, 0, 0))  # fault_k
+            s, ch = c.send(0x02, struct.pack("<I", 4) + b".version 8.0\n.visible .entry after_fault(){}\n")
+            k, p, _, _ = c.recv_reply(s, ch)
+            assert k == 0x8F, f"expected ERROR, got {k:#x}"
+            fseq, dom, fatal, err_code = struct.unpack_from("<QHHI", p, 0)
+            assert (dom, fatal, err_code) == (1, 1, 700), f"expected fatal CUDA 700, got {(dom, fatal, err_code)}"
+            # Subsequent SYNC must return the exact same sticky ERROR
+            s2, ch2 = c.send(0x09)
+            k2, p2, _, _ = c.recv_reply(s2, ch2)
+            assert k2 == 0x8F and p2 == p
+            c.close()
+            print("PASS 7: Faulting kernel followed by LOAD -> fatal CUDA 700 (sticky on subsequent SYNC)")
+
+            # 8. Kill child directly (parent survives), then kill parent (active child dies)
+            c = Client(port, str(ca_pem))
+            s, ch = c.send(0x01, struct.pack("<8sII32sQQ", b"REGRAFT\x00", 1, 0, secret, ARENA_BASE, ARENA_LEN))
+            k, _, _, _ = c.recv_reply(s, ch)
+            assert k == 0x81
+            time.sleep(0.1)
+            lines = out_path.read_text(encoding="utf-8").strip().splitlines()
+            child_pid = int(lines[-1].split()[-1])
+            os.kill(child_pid, signal.SIGKILL)
+            time.sleep(0.15)
+            c.close()
+            os.kill(proc.pid, 0)  # parent still alive
+
+            c2 = Client(port, str(ca_pem))
+            s, ch = c2.send(0x01, struct.pack("<8sII32sQQ", b"REGRAFT\x00", 1, 0, secret, ARENA_BASE, ARENA_LEN))
+            k, _, _, _ = c2.recv_reply(s, ch)
+            assert k == 0x81
+            time.sleep(0.1)
+            lines = out_path.read_text(encoding="utf-8").strip().splitlines()
+            child2_pid = int(lines[-1].split()[-1])
+            os.kill(proc.pid, signal.SIGKILL)
+            proc.wait(timeout=5)
+            time.sleep(0.2)
+            try:
+                os.kill(child2_pid, 0)
+                raise AssertionError(f"child {child2_pid} survived parent SIGKILL")
+            except ProcessLookupError:
+                pass
+            c2.close()
+            print("PASS 8: Child kill (parent survived) + Parent kill (child died via PR_SET_PDEATHSIG)")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            out_f.close()
+            err_f.close()
+
+    print("\nALL FAKE-GPU TESTS PASSED!")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
