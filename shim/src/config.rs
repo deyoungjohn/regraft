@@ -95,8 +95,9 @@ fn read_secret(path: &str) -> Result<[u8; 32], String> {
     Ok(std::array::from_fn(|i| digits[2 * i] << 4 | digits[2 * i + 1]))
 }
 
-/// Writes `REGRAFT_STATS`. A failed write never disturbs the program.
-pub struct Stats(Option<std::fs::File>);
+/// Writes `REGRAFT_STATS`. A failed write never disturbs the program. Clones write to the same file.
+#[derive(Clone)]
+pub struct Stats(Option<Arc<std::fs::File>>);
 
 pub enum Value<'a> {
     Int(u64),
@@ -107,12 +108,12 @@ impl Stats {
     pub fn open() -> Self {
         Self(get("REGRAFT_STATS").and_then(|path| {
             let file = std::fs::OpenOptions::new().create(true).append(true).open(&path);
-            file.map_err(|e| crate::say(&format!("cannot write REGRAFT_STATS to {path}: {e}"))).ok()
+            file.map_err(|e| crate::say(&format!("cannot write REGRAFT_STATS to {path}: {e}"))).ok().map(Arc::new)
         }))
     }
 
-    pub fn event(&mut self, name: &str, fields: &[(&str, Value)]) {
-        let Some(file) = &mut self.0 else { return };
+    pub fn event(&self, name: &str, fields: &[(&str, Value)]) {
+        let Some(file) = &self.0 else { return };
         let mut line = format!("{{\"event\":\"{name}\",\"t_ms\":{}", monotonic_ms());
         for (key, value) in fields {
             let _ = match value {
@@ -121,7 +122,7 @@ impl Stats {
             };
         }
         line.push_str("}\n");
-        let _ = file.write_all(line.as_bytes());
+        let _ = file.as_ref().write_all(line.as_bytes());
     }
 }
 

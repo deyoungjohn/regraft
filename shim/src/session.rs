@@ -228,13 +228,14 @@ impl Session {
 
     fn take_checkpoint(&mut self) -> CuResult<()> {
         let used_len = self.memory.used();
-        self.stats.event("checkpoint_begin", &[("bytes", Value::Int(used_len))]);
+        let stats = self.stats.clone();
         let spare = 1 - self.checkpoint.active;
         let mut slot = std::mem::take(&mut self.checkpoint.slots[spare]);
         let result = self.ask(|c| {
             // Time only the transfer that succeeds. Queued kernels must finish first, and a server that
             // dies here means a rebuild. Neither is the checkpoint's cost, which sets when the next is due.
             c.sync()?;
+            stats.event("checkpoint_begin", &[("bytes", Value::Int(used_len))]);
             let start = Instant::now();
             c.ask_message(&Message::Checkpoint { used_len })?;
             let sha = c.read_range(used_len, &mut slot)?;

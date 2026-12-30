@@ -342,7 +342,7 @@ The shim connects at the first call that needs a server, not when it is loaded.
 
 | `event` | Other fields |
 | --- | --- |
-| `checkpoint_begin` | `bytes` |
+| `checkpoint_begin` | `bytes`. Written just before `CHECKPOINT` is sent, once queued kernels have finished. Written again if the connection is lost and the transfer starts over |
 | `checkpoint_end` | `bytes`, `ms`: only the transfer that succeeded, without waiting for queued kernels or rebuilding |
 | `server_lost` | `reason` |
 | `rebuilt` | `server`, `connect_ms`, `restore_ms`, `replay_ms`, `entries` |
