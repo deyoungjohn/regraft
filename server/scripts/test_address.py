@@ -144,32 +144,35 @@ def main() -> int:
     ssl_ctx.load_verify_locations(cafile=args.ca)
 
     passed = 0
-    results = []
     for i in range(1, args.sessions + 1):
-        res = open_one_session(host, port, ssl_ctx, secret)
-        results.append((i, res))
+        try:
+            res = open_one_session(host, port, ssl_ctx, secret)
+        except (OSError, ssl.SSLError, EOFError, ValueError, struct.error) as e:
+            print(f"session {i:2d}/{args.sessions}: FAIL error={e}", flush=True)
+            continue
 
-    server_tries = parse_server_tries(args.server_log) if args.server_log else {}
-
-    for i, res in results:
+        server_tries = parse_server_tries(args.server_log) if args.server_log else {}
         if res["ok"]:
             exact = res["base"] == ARENA_BASE
             if exact:
                 passed += 1
+            status = "OK  " if exact else "FAIL"
             tries_val = server_tries.get(res["session_id"])
             tries_str = str(tries_val) if tries_val is not None else "<=5 (1 client connect)"
             print(
-                f"session {i:2d}/{args.sessions}: OK   address={res['base']:#x} "
-                f"tries={tries_str} gpu={res['gpu']!r} driver={res['driver']} cuda={res['cuda_version']}"
+                f"session {i:2d}/{args.sessions}: {status} address={res['base']:#x} "
+                f"tries={tries_str} gpu={res['gpu']!r} driver={res['driver']} cuda={res['cuda_version']}",
+                flush=True,
             )
         else:
             tries_str = "5 (NO_ADDRESS)" if (res["domain"] == 2 and res["code"] == 4) else "1"
             print(
                 f"session {i:2d}/{args.sessions}: FAIL tries={tries_str} "
-                f"domain={res['domain']} code={res['code']} msg={res['message']}"
+                f"domain={res['domain']} code={res['code']} msg={res['message']}",
+                flush=True,
             )
 
-    print(f"\nSummary: {passed}/{args.sessions} sessions received {ARENA_BASE:#x}")
+    print(f"\nSummary: {passed}/{args.sessions} sessions received {ARENA_BASE:#x}", flush=True)
     return 0 if passed == args.sessions else 1
 
 
