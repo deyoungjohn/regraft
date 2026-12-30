@@ -1,0 +1,145 @@
+//! Settings and the stats file. See PROTOCOL.md section 8.
+
+use rustls::pki_types::{pem::PemObject, CertificateDer};
+use std::fmt::Write as _;
+use std::io::Write as _;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+pub struct Config {
+    pub servers: Vec<String>,
+    pub tls: Arc<rustls::ClientConfig>,
+    pub secret: [u8; 32],
+    pub log_limit: usize,
+    pub log_on: bool,
+    /// Checkpoint once the oldest log entry is this old. `None` leaves only the size limit.
+    pub checkpoint_age: Option<Duration>,
+    pub run_dir: PathBuf,
+}
+
+impl Config {
+    pub fn from_env() -> Result<Self, String> {
+        let servers: Vec<String> =
+            need("REGRAFT_SERVERS")?.split(',').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect();
+        if servers.is_empty() {
+            return Err("REGRAFT_SERVERS is empty".into());
+        }
+        let limit_mib = number("REGRAFT_LOG_LIMIT_MIB", 64)?;
+        if limit_mib == 0 || limit_mib > 1 << 20 {
+            return Err("REGRAFT_LOG_LIMIT_MIB is out of range".into());
+        }
+        let log_on = match get("REGRAFT_LOG").as_deref() {
+            None | Some("on") => true,
+            Some("off") => false,
+            Some(_) => return Err("REGRAFT_LOG must be on or off".into()),
+        };
+        Ok(Self {
+            servers,
+            tls: Arc::new(tls_config(&need("REGRAFT_CA_FILE")?)?),
+            secret: read_secret(&need("REGRAFT_SECRET_FILE")?)?,
+            log_limit: (limit_mib as usize) << 20,
+            log_on,
+            checkpoint_age: match number("REGRAFT_CHECKPOINT_SECS", 30)? {
+                0 => None,
+                n => Some(Duration::from_secs(n)),
+            },
+            run_dir: get("REGRAFT_RUN_DIR").unwrap_or_else(|| "/run/regraft".into()).into(),
+        })
+    }
+}
+
+fn get(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|v| !v.is_empty())
+}
+
+fn need(name: &str) -> Result<String, String> {
+    get(name).ok_or_else(|| format!("{name} is not set"))
+}
+
+fn number(name: &str, default: u64) -> Result<u64, String> {
+    match get(name) {
+        None => Ok(default),
+        Some(v) => v.trim().parse().map_err(|_| format!("{name} is not a whole number")),
+    }
+}
+
+fn tls_config(ca_file: &str) -> Result<rustls::ClientConfig, String> {
+    let bad = |e: &dyn std::fmt::Display| format!("cannot use the CA file {ca_file}: {e}");
+    let mut roots = rustls::RootCertStore::empty();
+    for cert in CertificateDer::pem_file_iter(ca_file).map_err(|e| bad(&e))? {
+        roots.add(cert.map_err(|e| bad(&e))?).map_err(|e| bad(&e))?;
+    }
+    if roots.is_empty() {
+        return Err(bad(&"it holds no certificate"));
+    }
+    // Deprecated for its lack of post-quantum key exchange. The other provider keeps a random generator
+    // in the process, which copies of this machine would share (PROTOCOL.md section 1).
+    #[allow(deprecated)]
+    let provider = rustls::crypto::ring::default_provider();
+    let mut config = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .map_err(|e| bad(&e))?
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    // Forked machines must not share a ticket.
+    config.resumption = rustls::client::Resumption::disabled();
+    Ok(config)
+}
+
+/// Errors never quote the file's contents.
+fn read_secret(path: &str) -> Result<[u8; 32], String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read the secret file {path}: {e}"))?;
+    let digits: Option<Vec<u8>> = text.trim().chars().map(|c| c.to_digit(16).map(|d| d as u8)).collect();
+    let digits = digits.filter(|d| d.len() == 64).ok_or_else(|| format!("{path} does not hold 64 hex digits"))?;
+    Ok(std::array::from_fn(|i| digits[2 * i] << 4 | digits[2 * i + 1]))
+}
+
+/// Writes `REGRAFT_STATS`. A failed write never disturbs the program.
+pub struct Stats(Option<std::fs::File>);
+
+pub enum Value<'a> {
+    Int(u64),
+    Text(&'a str),
+}
+
+impl Stats {
+    pub fn open() -> Self {
+        Self(get("REGRAFT_STATS").and_then(|path| {
+            let file = std::fs::OpenOptions::new().create(true).append(true).open(&path);
+            file.map_err(|e| crate::say(&format!("cannot write REGRAFT_STATS to {path}: {e}"))).ok()
+        }))
+    }
+
+    pub fn event(&mut self, name: &str, fields: &[(&str, Value)]) {
+        let Some(file) = &mut self.0 else { return };
+        let mut line = format!("{{\"event\":\"{name}\",\"t_ms\":{}", monotonic_ms());
+        for (key, value) in fields {
+            let _ = match value {
+                Value::Int(n) => write!(line, ",\"{key}\":{n}"),
+                Value::Text(s) => write!(line, ",\"{key}\":\"{}\"", escape(s)),
+            };
+        }
+        line.push_str("}\n");
+        let _ = file.write_all(line.as_bytes());
+    }
+}
+
+fn escape(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        match c {
+            '"' | '\\' => out.extend(['\\', c]),
+            c if c.is_control() => out.push(' '),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn monotonic_ms() -> u64 {
+    let mut t = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    // SAFETY: `t` is a valid place for the result.
+    unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut t) };
+    t.tv_sec as u64 * 1000 + t.tv_nsec as u64 / 1_000_000
+}

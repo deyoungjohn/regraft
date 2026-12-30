@@ -1,0 +1,180 @@
+//! Decides when a connection may exist, so that no copy of the machine ever holds a live one.
+//! See PROTOCOL.md section 9.
+//!
+//! The hook thread works only on the gate. The calling thread may be waiting for a long reply while
+//! it holds everything else.
+
+use regraft_proto::timeout::CAPTURE_HOLD;
+use std::io::{Read, Write};
+use std::os::fd::AsRawFd;
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::Path;
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+const FINISH_FRAME: Duration = Duration::from_secs(3);
+
+#[derive(Default)]
+pub struct Gate {
+    state: Mutex<State>,
+    changed: Condvar,
+}
+
+#[derive(Default)]
+struct State {
+    /// Goes up with every hook. A connection belongs to the epoch it was opened in.
+    epoch: u64,
+    closing: bool,
+    sending: bool,
+    hold_until: Option<Instant>,
+    socket: Option<socket2::Socket>,
+}
+
+impl State {
+    fn hold_left(&self) -> Option<Duration> {
+        self.hold_until.and_then(|t| t.checked_duration_since(Instant::now())).filter(|d| !d.is_zero())
+    }
+    fn is_shut(&self) -> bool {
+        self.closing || self.hold_left().is_some()
+    }
+    fn disconnect(&mut self) {
+        if let Some(socket) = self.socket.take() {
+            let _ = socket.shutdown(std::net::Shutdown::Both);
+        }
+    }
+}
+
+impl Gate {
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Wait until a connection may be opened, and return the epoch it will belong to.
+    pub fn wait_open(&self) -> u64 {
+        let mut s = self.lock();
+        while s.is_shut() {
+            let wait = s.hold_left().unwrap_or(FINISH_FRAME);
+            s = self.changed.wait_timeout(s, wait).unwrap_or_else(|e| e.into_inner()).0;
+        }
+        s.epoch
+    }
+
+    pub fn is_shut(&self) -> bool {
+        self.lock().is_shut()
+    }
+
+    pub fn is_current(&self, epoch: u64) -> bool {
+        self.lock().epoch == epoch
+    }
+
+    /// Hand over a socket before it connects, so that a hook can close it at any moment.
+    pub fn attach(&self, epoch: u64, socket: socket2::Socket) -> bool {
+        let mut s = self.lock();
+        let allowed = s.epoch == epoch && !s.is_shut();
+        if allowed {
+            s.socket = Some(socket);
+        }
+        allowed
+    }
+
+    pub fn detach(&self) {
+        self.lock().socket = None;
+    }
+
+    pub fn begin_frame(&self, epoch: u64) -> bool {
+        let mut s = self.lock();
+        s.sending = s.epoch == epoch;
+        s.sending
+    }
+
+    pub fn end_frame(&self) {
+        self.lock().sending = false;
+        self.changed.notify_all();
+    }
+
+    fn before_capture(&self) {
+        let mut s = self.lock();
+        s.epoch += 1;
+        s.closing = true;
+        s = self.changed.wait_timeout_while(s, FINISH_FRAME, |s| s.sending).unwrap_or_else(|e| e.into_inner()).0;
+        s.disconnect();
+        s.closing = false;
+        s.hold_until = Some(Instant::now() + CAPTURE_HOLD);
+        self.changed.notify_all();
+    }
+
+    fn resume(&self) {
+        let mut s = self.lock();
+        s.epoch += 1;
+        s.disconnect();
+        s.hold_until = None;
+        self.changed.notify_all();
+    }
+
+    /// Start the thread that answers `regraft-guest`.
+    pub fn listen(self: &Arc<Self>, run_dir: &Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(run_dir)?;
+        let path = run_dir.join(format!("{}.sock", std::process::id()));
+        // Only a dead process with a reused ID can have left this file.
+        let _ = std::fs::remove_file(&path);
+        let listener = UnixListener::bind(&path)?;
+        let gate = self.clone();
+        let old = block_signals();
+        let thread = std::thread::Builder::new().name("regraft-hooks".into()).spawn(move || {
+            for stream in listener.incoming() {
+                match stream {
+                    Ok(stream) => gate.serve(stream),
+                    Err(_) => std::thread::sleep(Duration::from_millis(100)),
+                }
+            }
+        });
+        restore_signals(&old);
+        thread.map(drop)
+    }
+
+    fn serve(&self, mut stream: UnixStream) {
+        let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
+        let (mut line, mut byte) = (Vec::new(), [0]);
+        while line.len() < 64 && matches!(stream.read(&mut byte), Ok(1)) && byte[0] != b'\n' {
+            line.push(byte[0]);
+        }
+        match line.as_slice() {
+            b"before-capture" => self.before_capture(),
+            b"after-start-from-point" | b"after-wake" => self.resume(),
+            _ => return,
+        }
+        let _ = NoSignal(&stream).write_all(b"ok\n");
+    }
+}
+
+/// Writes to a socket without raising SIGPIPE, which would kill a host program written in C.
+pub struct NoSignal<'a, S>(pub &'a S);
+
+impl<S: AsRawFd> Write for NoSignal<'_, S> {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        // SAFETY: the pointer and length describe `b`.
+        match unsafe { libc::send(self.0.as_raw_fd(), b.as_ptr().cast(), b.len(), libc::MSG_NOSIGNAL) } {
+            -1 => Err(std::io::Error::last_os_error()),
+            n => Ok(n as usize),
+        }
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// The program's signal handlers must not run on our thread, so it starts with all signals blocked.
+fn block_signals() -> libc::sigset_t {
+    // SAFETY: both sets are initialised before they are read.
+    unsafe {
+        let (mut all, mut old) = (std::mem::zeroed(), std::mem::zeroed());
+        libc::sigfillset(&mut all);
+        libc::pthread_sigmask(libc::SIG_SETMASK, &all, &mut old);
+        old
+    }
+}
+
+fn restore_signals(old: &libc::sigset_t) {
+    // SAFETY: `old` came from `block_signals`.
+    unsafe { libc::pthread_sigmask(libc::SIG_SETMASK, old, std::ptr::null_mut()) };
+}

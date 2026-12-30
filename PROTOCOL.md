@@ -330,6 +330,7 @@ If the server dies during a rebuild, start again at step 1 with the next server.
 | `REGRAFT_CA_FILE` | CA certificate, PEM |
 | `REGRAFT_SECRET_FILE` | This machine's secret, 64 hex digits |
 | `REGRAFT_LOG_LIMIT_MIB` | Default 64 |
+| `REGRAFT_CHECKPOINT_SECS` | Default 30. After a read or sync, take a checkpoint if the oldest log entry is at least this old and 20 times as old as the last checkpoint took. 0 leaves only the size limit |
 | `REGRAFT_LOG` | `off` disables the log and recovery, for measurements only |
 | `REGRAFT_STATS` | File that receives one JSON object per line, below |
 | `REGRAFT_RUN_DIR` | Default `/run/regraft` |

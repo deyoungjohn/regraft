@@ -14,4 +14,10 @@ crate-type = ["cdylib"]
 fault-injection = []
 
 [dependencies]
+crc32fast = "1"
+libc = "0.2"
 regraft-proto.workspace = true
+# ring, because it asks the operating system for randomness every time (PROTOCOL.md section 1).
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+sha2 = "0.11"
+socket2 = "0.6"
