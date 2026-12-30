@@ -33,6 +33,30 @@ must hibernate vx machine hibernate "$fork" --wait
 must wake vx machine wake "$fork" --wait
 check fork-hears-after-wake told "$fork" "hook after-wake: 1 shims answered"
 
+echo "== Time from the hook's answer to the capture, which must stay under the shim's 2 s hold"
+# A clock in the machine writes the time every few ms. In a fork its times stop at the capture, and go on when
+# the fork starts, so the last one before the jump is the moment of the capture.
+# shellcheck disable=SC2016  # the machine's shell expands this
+must clock in_machine "$original" sh -c \
+    'nohup sh -c "while :; do date +%s.%N; sleep 0.005; done" > /tmp/clock 2> /dev/null < /dev/null &'
+# shellcheck disable=SC2317,SC2329  # called through check
+gap() {
+    local answered
+    answered=$(in_machine "$1" cat /run/regraft/guest.log | awk '/hook before-capture/ { t = $1 } END { print t }')
+    in_machine "$1" cat /tmp/clock | awk -v answered="$answered" '
+        last >= answered && $1 - last > 0.3 { found = 1; gap = last - answered; exit }
+        { last = $1 }
+        END { if (found) printf "%.3f s\n", gap; exit !(found && gap < 2) }'
+}
+for round in 1 2 3 4 5; do
+    sleep 1
+    take_point
+    fork "gap-$round"
+    check "capture-gap-$round" gap "$fork"
+    cat "$out/capture-gap-$round"
+    vx machine stop "$fork" > /dev/null
+done
+
 for name in original fork; do
     echo "== regraft-guest in $name"
     in_machine "${!name}" cat /run/regraft/guest.log
