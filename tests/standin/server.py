@@ -138,7 +138,7 @@ class Gpu:
             refuse(BAD_ARGUMENT, "unknown kernel or wrong argument size")
         args, size = C.create_string_buffer(payload[40:], length + 1), C.c_size_t(length)
         extra = (C.c_void_p * 5)(1, C.addressof(args), 2, C.addressof(size), 0)
-        self.call("cuLaunchKernel", kernels[index][3], *map(C.c_uint, [*sizes, shared]), self.stream, None, extra)
+        self.call("cuLaunchKernel", kernels[index][3], *map(C.c_uint, [*sizes, shared]), self.stream, None, extra if length else None)
 
 
 class Session:
