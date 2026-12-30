@@ -32,9 +32,8 @@ def attack(tests, run, kills, aimed, rng):
 
 
 def soak(tests, program, args, rng, report):
-    # A small log keeps checkpoints coming. The age rule alone does not: a kill during a checkpoint
-    # counts the rebuild as part of its time, and the next one then waits 20 times as long.
-    log_limit = args.log_limit_mib or (1 if program == TRANSFORMER else 16)
+    # Stress uploads much more, so a smaller limit adds checkpoints that are forced by a full log.
+    log_limit = args.log_limit_mib or (64 if program == TRANSFORMER else 16)
     total, during, endings, broken = 0, 0, collections.Counter(), []
     reference, number = None, 0
     while total < args.kills or during < args.checkpoint_kills:
@@ -78,7 +77,7 @@ def main():
     p.add_argument("--most-runs", type=int, default=40)
     p.add_argument("--steps", type=int, default=3000, help="of the transformer")
     p.add_argument("--stress-steps", type=int, default=2000)
-    p.add_argument("--log-limit-mib", type=int, help="default: 1 for the transformer, 16 for stress")
+    p.add_argument("--log-limit-mib", type=int, help="default: 64 for the transformer, 16 for stress")
     p.add_argument("--checkpoint-secs", type=int, default=1)
     p.add_argument("--seed", type=int)
     p.add_argument("program_args", nargs="*", metavar="-- OPTIONS", help="more options for the transformer")
