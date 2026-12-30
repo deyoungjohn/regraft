@@ -71,6 +71,29 @@ fork() {
     fork=$(id mch "$1")
 }
 
+# These three read what the transformer in a machine writes. train.sh and gpu.sh start it.
+step() { in_machine "$1" tail -n 1 /tmp/train.log | grep -oE 'step [0-9]+' | cut -d' ' -f2; }
+reaches() {
+    for _ in {1..120}; do
+        if (( $(step "$1" || echo 0) >= $2 )); then return 0; fi
+        sleep 0.5
+    done
+    in_machine "$1" tail /tmp/train.log; return 1
+}
+# matches MACHINE: whether its weights have the SHA-256 in $want, within 5 minutes
+matches() {
+    local log sum
+    for _ in {1..150}; do
+        log=$(in_machine "$1" tail -n 5 /tmp/train.log 2>&1)
+        if grep '^ended' <<< "$log"; then break; fi
+        sleep 2
+    done
+    echo "$log"
+    sum=$(in_machine "$1" sha256sum /tmp/weights | cut -d' ' -f1)
+    echo "weights: $sum, expected: $want"
+    grep -q '^ended 0' <<< "$log" && [[ $sum == "$want" ]]
+}
+
 # GPU servers on this computer: the real regraft-server, on the CPU driver from tests/standin/
 gpu=172.31.99.2
 prepare_servers() {

@@ -103,3 +103,25 @@ deploy/virtax/train.sh --no-hooks --keep-servers    # copies start with one conn
 `check.sh` and `train.sh` run `regraft-server` on the CPU driver from `tests/standin/`, so they show how points and forks behave, not that a real GPU works.
 
 `install.sh` keeps the images in a registry without a password. Only the server itself can reach it, and the script stops if port 5000 answers on the server's own address.
+
+### On a rented GPU
+
+The **Rented GPU** workflow starts a Virtax machine on a GitHub runner and trains on your GPU server from it. It takes a point in the middle of the training and starts a fork, and both must end with the same weights as a run without a point. It starts only by hand.
+
+1. Set up the server with `deploy/gpu-server/up.sh`, as above. TCP port 7443 must be open to every address, because each GitHub runner has another one.
+2. On the computer where you ran it, print the three values:
+
+   ```
+   cat ~/.regraft/servers/*/address | paste -sd, -    # REGRAFT_SERVERS
+   cat ~/.regraft/ca.pem                              # REGRAFT_CA, with its BEGIN and END lines
+   cat ~/.regraft/secret                              # REGRAFT_SECRET
+   ```
+
+   If a server in that list is gone, delete its folder in `~/.regraft/servers/` and run `up.sh` for a remaining one again. That also ends the remaining server's sessions.
+3. On GitHub, open the repository's **Settings > Secrets and variables > Actions**. For each value, choose **New repository secret**, enter the name shown behind the `#`, paste the value, and save. Do not put these values anywhere else, such as a commit, an issue or a chat.
+4. Open **Actions > Rented GPU > Run workflow**, keep the branch `main`, and choose **Run workflow**. The run takes about 10 minutes. Its second step stops it early if a secret is missing or the server cannot be reached.
+5. Afterwards, delete the three secrets on the same settings page. When you no longer rent any server that knows it, also delete `~/.regraft/secret`, so that `up.sh` makes a new one for the next.
+
+GitHub encrypts these secrets, does not give them to pull requests from forks, and hides them in logs. The script also hides each server's address on its own, passes the secret to the machine through a Virtax secret store, and keeps it out of the images. Anyone who can push to the repository can still write a workflow that uses the secrets, which is the reason for step 5. The secret only lets someone run GPU work on servers that know it. It does not give access to the server itself.
+
+`deploy/virtax/gpu.sh --stand-in` tries the same steps without a GPU.
