@@ -1,0 +1,30 @@
+# A one-server Virtax cluster with Regraft's guest service. install.sh fills in @IP@, @REGISTRY@, @DEV@ and @VERSION@.
+[release]
+url = "https://storage.googleapis.com/virtax-releases"
+version = "@VERSION@"
+
+[cluster]
+ssh = "regraft-virtax"
+at = "@IP@"
+name_servers = ["1.1.1.1", "8.8.8.8"]
+
+[cluster.worker]
+outside = "@DEV@"
+
+# The only guest service, because a slow second one could delay a capture past the shim's 2 s hold
+# (PROTOCOL.md section 9).
+[[cluster.guest_services]]
+name = "regraft-guest"
+image = "@REGISTRY@/regraft-guest:latest"
+command = ["/regraft-guest"]
+hooks = ["before-capture", "after-start-from-point", "after-wake"]
+
+[[control]]
+name = "control-0"
+
+[[worker]]
+name = "worker-0"
+
+[worker.storage.pools.local]
+file = "/var/lib/virtax/pool.img"
+size = "8GiB"
