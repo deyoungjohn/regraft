@@ -1,6 +1,106 @@
 //! Passes Virtax's hooks to every shim in the machine. See PROTOCOL.md section 9.
+//!
+//! Virtax's init runs it as `regraft-guest [--run-dir DIR] SOCKET` and calls it over that socket. It answers
+//! `before-capture` only once every shim has closed its connection.
+
+mod shims;
+mod virtax;
+
+use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tonic::{Request, Response, Status};
+use virtax::guest_server::{Guest, GuestServer};
+use virtax::{ConfigureAnswer, ConfigureRequest, HookAnswer, HookRequest, Moment};
+
+struct Service {
+    run_dir: PathBuf,
+}
+
+impl Service {
+    /// One line on stderr and in `guest.log`. A failed write never stops a hook.
+    fn log(&self, line: &str) {
+        let t = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or(Duration::ZERO);
+        let line = format!("{}.{:03} regraft-guest: {line}\n", t.as_secs(), t.subsec_millis());
+        let _ = std::io::stderr().write_all(line.as_bytes());
+        let file = std::fs::OpenOptions::new().create(true).append(true).open(self.run_dir.join("guest.log"));
+        let _ = file.and_then(|mut f| f.write_all(line.as_bytes()));
+    }
+}
+
+#[tonic::async_trait]
+impl Guest for Service {
+    async fn configure(&self, request: Request<ConfigureRequest>) -> Result<Response<ConfigureAnswer>, Status> {
+        let request = request.into_inner();
+        if !matches!(request.config.trim(), "" | "{}" | "null") {
+            self.log("refused a config, because this service takes none");
+            return Err(Status::invalid_argument("regraft-guest takes no config"));
+        }
+        self.log(&format!("ready in machine {}", request.machine));
+        Ok(Response::new(ConfigureAnswer { configured: true }))
+    }
+
+    async fn hook(&self, request: Request<HookRequest>) -> Result<Response<HookAnswer>, Status> {
+        let moment = Moment::try_from(request.into_inner().moment)
+            .map_err(|e| Status::unimplemented(format!("unknown hook: {e}")))?;
+        let line = moment.line();
+        let start = Instant::now();
+        let outcome = shims::tell(&self.run_dir, line, shims::WAIT)
+            .await
+            .map_err(|e| Status::internal(format!("cannot read {}: {e}", self.run_dir.display())));
+        let result = outcome.and_then(|o| match o.failed.is_empty() {
+            true => Ok(o.answered),
+            false => Err(Status::deadline_exceeded(format!("{} answered, {}", o.answered, o.failed.join(", ")))),
+        });
+        let ms = start.elapsed().as_millis();
+        match result {
+            Ok(n) => {
+                self.log(&format!("hook {line}: {n} shims answered in {ms} ms"));
+                Ok(Response::new(HookAnswer { done: true }))
+            }
+            Err(e) => {
+                self.log(&format!("hook {line} FAILED after {ms} ms: {}", e.message()));
+                Err(e)
+            }
+        }
+    }
+}
+
+/// Programs that do not run as root put their sockets here too.
+fn make_run_dir(dir: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o1777))
+}
+
+fn run() -> Result<(), String> {
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let mut run_dir = PathBuf::from("/run/regraft");
+    if args.len() == 3 && args[0] == "--run-dir" {
+        run_dir = args.remove(1).into();
+        args.remove(0);
+    }
+    let [socket] = args.as_slice() else {
+        return Err("usage: regraft-guest [--run-dir DIR] SOCKET".into());
+    };
+    make_run_dir(&run_dir).map_err(|e| format!("cannot use {}: {e}", run_dir.display()))?;
+
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())?;
+    runtime.block_on(async {
+        // Virtax starts this service again if it ends, and the old socket file is still there then.
+        let _ = std::fs::remove_file(socket);
+        let listener = tokio::net::UnixListener::bind(socket).map_err(|e| format!("cannot listen on {socket}: {e}"))?;
+        tonic::transport::Server::builder()
+            .add_service(GuestServer::new(Service { run_dir }))
+            .serve_with_incoming(tokio_stream::wrappers::UnixListenerStream::new(listener))
+            .await
+            .map_err(|e| e.to_string())
+    })
+}
 
 fn main() {
-    eprintln!("regraft-guest: not implemented yet");
-    std::process::exit(1);
+    if let Err(why) = run() {
+        eprintln!("regraft-guest: {why}");
+        std::process::exit(1);
+    }
 }

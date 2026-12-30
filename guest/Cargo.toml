@@ -4,3 +4,13 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+
+[dependencies]
+prost = "0.14"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "time"] }
+tokio-stream = { version = "0.1", default-features = false, features = ["net"] }
+tonic = { version = "0.14", default-features = false, features = ["codegen", "router", "server"] }
+tonic-prost = "0.14"
+
+[build-dependencies]
+tonic-build = { version = "0.14", default-features = false }
