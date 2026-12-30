@@ -1,0 +1,9 @@
+/target
+__pycache__/
+# Never commit keys, certificates or secrets
+*.pem
+*.key
+*.crt
+*.secret
+secrets*
+.env*
