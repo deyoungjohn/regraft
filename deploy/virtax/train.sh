@@ -36,31 +36,6 @@ must direct env LD_LIBRARY_PATH="$repo/tests/standin/build" "$repo/demo/transfor
     --out "$out/weights" $training
 want=$(sha256sum "$out/weights" | cut -d' ' -f1)
 
-# shellcheck disable=SC2317,SC2329  # these are called through check
-{
-step() { in_machine "$1" tail -n 1 /tmp/train.log | grep -oE 'step [0-9]+' | cut -d' ' -f2; }
-reaches() {
-    for _ in {1..120}; do
-        if (( $(step "$1" || echo 0) >= $2 )); then return 0; fi
-        sleep 0.5
-    done
-    in_machine "$1" tail /tmp/train.log; return 1
-}
-# The same bytes as the direct run, within 5 minutes
-matches() {
-    local log sum
-    for _ in {1..150}; do
-        log=$(in_machine "$1" tail -n 5 /tmp/train.log 2>&1)
-        if grep '^ended' <<< "$log"; then break; fi
-        sleep 2
-    done
-    echo "$log"
-    sum=$(in_machine "$1" sha256sum /tmp/weights | cut -d' ' -f1)
-    echo "weights: $sum, expected: $want"
-    grep -q '^ended 0' <<< "$log" && [[ $sum == "$want" ]]
-}
-}
-
 echo "== Train in a machine"
 start_original "$out/keys/ca.pem" "$out/keys/machine.secret" "$gpu:7443,$gpu:7444,$gpu:7445" \
     ${service[@]+"${service[@]}"} --env REGRAFT_STATS=/tmp/stats --env REGRAFT_CHECKPOINT_SECS=3 -- \

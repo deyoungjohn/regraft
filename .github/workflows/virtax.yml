@@ -36,6 +36,11 @@ jobs:
         run: |
           source "$RUNNER_TEMP/virtax/env.sh"
           deploy/virtax/train.sh --no-hooks --keep-servers 2
+      - name: The rented GPU test, tried on the stand-in driver
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          source "$RUNNER_TEMP/virtax/env.sh"
+          STEPS=2000 deploy/virtax/gpu.sh --stand-in
       - name: Virtax's own logs
         if: failure()
         run: |
