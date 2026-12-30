@@ -1,0 +1,231 @@
+//! Command-line arguments, TLS 1.3 setup and secret verification. See PROTOCOL.md sections 1 and 7.
+
+use rustls::pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer};
+use std::path::PathBuf;
+use std::sync::Arc;
+use subtle::ConstantTimeEq;
+
+pub const DEFAULT_LISTEN: &str = "0.0.0.0:7443";
+pub const DEFAULT_MAX_SESSIONS: usize = 8;
+
+/// Mode of the `regraft-server` binary.
+pub enum Mode {
+    Parent(ParentConfig),
+    Child(ChildConfig),
+    Busy(BusyConfig),
+}
+
+#[derive(Clone)]
+pub struct ParentConfig {
+    pub listen: String,
+    pub cert: PathBuf,
+    pub key: PathBuf,
+    pub secrets: PathBuf,
+    pub max_sessions: usize,
+}
+
+pub struct ChildConfig {
+    pub parent_pid: u32,
+    pub attempt: u32,
+    pub cert: PathBuf,
+    pub key: PathBuf,
+    pub secrets: PathBuf,
+}
+
+pub struct BusyConfig {
+    pub parent_pid: u32,
+    pub cert: PathBuf,
+    pub key: PathBuf,
+    pub secrets: PathBuf,
+}
+
+pub fn parse_args(args: impl Iterator<Item = String>) -> Result<Mode, String> {
+    let mut args = args.skip(1);
+    let mut listen: Option<String> = None;
+    let mut cert: Option<PathBuf> = None;
+    let mut key: Option<PathBuf> = None;
+    let mut secrets: Option<PathBuf> = None;
+    let mut max_sessions: usize = DEFAULT_MAX_SESSIONS;
+
+    let mut is_child = false;
+    let mut is_busy = false;
+    let mut parent_pid: Option<u32> = None;
+    let mut attempt: Option<u32> = None;
+
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--listen" => {
+                listen = Some(args.next().ok_or("--listen requires an address")?);
+            }
+            "--cert" => {
+                cert = Some(PathBuf::from(args.next().ok_or("--cert requires a file path")?));
+            }
+            "--key" => {
+                key = Some(PathBuf::from(args.next().ok_or("--key requires a file path")?));
+            }
+            "--secrets" => {
+                secrets = Some(PathBuf::from(args.next().ok_or("--secrets requires a file path")?));
+            }
+            "--max-sessions" => {
+                let raw = args.next().ok_or("--max-sessions requires a number")?;
+                let parsed: usize = raw.parse().map_err(|_| "--max-sessions must be a positive integer")?;
+                if parsed == 0 {
+                    return Err("--max-sessions must be at least 1".into());
+                }
+                max_sessions = parsed;
+            }
+            "--internal-child" => is_child = true,
+            "--internal-busy" => is_busy = true,
+            "--parent-pid" => {
+                let raw = args.next().ok_or("--parent-pid requires a PID")?;
+                parent_pid = Some(raw.parse().map_err(|_| "--parent-pid must be a number")?);
+            }
+            "--attempt" => {
+                let raw = args.next().ok_or("--attempt requires a number")?;
+                attempt = Some(raw.parse().map_err(|_| "--attempt must be a number")?);
+            }
+            "-h" | "--help" => {
+                return Err(usage());
+            }
+            other => {
+                return Err(format!("unknown argument: {other}\n{}", usage()));
+            }
+        }
+    }
+
+    let cert = cert.ok_or_else(|| format!("missing --cert\n{}", usage()))?;
+    let key = key.ok_or_else(|| format!("missing --key\n{}", usage()))?;
+    let secrets = secrets.ok_or_else(|| format!("missing --secrets\n{}", usage()))?;
+
+    if is_child {
+        let parent_pid = parent_pid.ok_or("missing --parent-pid for internal child")?;
+        let attempt = attempt.ok_or("missing --attempt for internal child")?;
+        return Ok(Mode::Child(ChildConfig { parent_pid, attempt, cert, key, secrets }));
+    }
+    if is_busy {
+        let parent_pid = parent_pid.ok_or("missing --parent-pid for internal busy child")?;
+        return Ok(Mode::Busy(BusyConfig { parent_pid, cert, key, secrets }));
+    }
+
+    Ok(Mode::Parent(ParentConfig {
+        listen: listen.unwrap_or_else(|| DEFAULT_LISTEN.to_owned()),
+        cert,
+        key,
+        secrets,
+        max_sessions,
+    }))
+}
+
+pub fn usage() -> String {
+    "Usage: regraft-server --listen 0.0.0.0:7443 --cert FILE --key FILE --secrets FILE [--max-sessions 8]".into()
+}
+
+/// Load TLS 1.3-only server configuration from PEM certificate chain and private key files.
+pub fn load_tls_config(cert_path: &PathBuf, key_path: &PathBuf) -> Result<Arc<rustls::ServerConfig>, String> {
+    let certs: Vec<CertificateDer<'static>> = CertificateDer::pem_file_iter(cert_path)
+        .map_err(|e| format!("cannot read certificate file {}: {e}", cert_path.display()))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| format!("invalid certificate in {}: {e}", cert_path.display()))?;
+    if certs.is_empty() {
+        return Err(format!("certificate file {} contains no certificates", cert_path.display()));
+    }
+
+    let key = PrivateKeyDer::from_pem_file(key_path)
+        .map_err(|e| format!("cannot read private key file {}: {e}", key_path.display()))?;
+
+    // ring asks the OS for randomness on every handshake (PROTOCOL.md section 1).
+    #[allow(deprecated)]
+    let provider = rustls::crypto::ring::default_provider();
+    let config = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
+        .with_protocol_versions(&[&rustls::version::TLS13])
+        .map_err(|e| format!("cannot configure TLS 1.3: {e}"))?
+        .with_no_client_auth()
+        .with_single_cert(certs, key)
+        .map_err(|e| format!("invalid certificate or key: {e}"))?;
+
+    Ok(Arc::new(config))
+}
+
+/// Set of valid 32-byte secrets loaded from `--secrets`.
+pub struct Secrets(Vec<[u8; 32]>);
+
+impl Secrets {
+    /// Load secrets from file: one 64-hex-digit secret per line; blank lines and `#` comments ignored.
+    /// Error messages never quote any secret bytes.
+    pub fn load(path: &PathBuf) -> Result<Self, String> {
+        let text =
+            std::fs::read_to_string(path).map_err(|e| format!("cannot read secrets file {}: {e}", path.display()))?;
+        let mut list = Vec::new();
+        for (idx, raw_line) in text.lines().enumerate() {
+            let line = raw_line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let secret = parse_hex_secret(line)
+                .ok_or_else(|| format!("invalid secret on line {} of {}", idx + 1, path.display()))?;
+            list.push(secret);
+        }
+        Ok(Self(list))
+    }
+
+    /// Compare `candidate` against all loaded secrets in constant time.
+    pub fn verify(&self, candidate: &[u8; 32]) -> bool {
+        let mut matched = subtle::Choice::from(0u8);
+        for s in &self.0 {
+            matched |= s.ct_eq(candidate);
+        }
+        bool::from(matched)
+    }
+}
+
+fn parse_hex_secret(line: &str) -> Option<[u8; 32]> {
+    let bytes = line.as_bytes();
+    if bytes.len() != 64 {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    for i in 0..32 {
+        let hi = hex_nibble(bytes[2 * i])?;
+        let lo = hex_nibble(bytes[2 * i + 1])?;
+        out[i] = (hi << 4) | lo;
+    }
+    Some(out)
+}
+
+fn hex_nibble(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_hex_secret_valid_and_invalid() {
+        let hex = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        let s = parse_hex_secret(hex).expect("valid 64 hex chars");
+        assert_eq!(s[0], 0x01);
+        assert_eq!(s[1], 0x23);
+        assert_eq!(s[31], 0xef);
+
+        assert!(parse_hex_secret("short").is_none());
+        assert!(parse_hex_secret(&format!("{hex}00")).is_none());
+        assert!(parse_hex_secret(&hex.replace('a', "z")).is_none());
+    }
+
+    #[test]
+    fn constant_time_secret_check() {
+        let s1 = [0xAA; 32];
+        let s2 = [0xBB; 32];
+        let wrong = [0xCC; 32];
+        let secrets = Secrets(vec![s1, s2]);
+        assert!(secrets.verify(&s1));
+        assert!(secrets.verify(&s2));
+        assert!(!secrets.verify(&wrong));
+    }
+}
