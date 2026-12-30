@@ -1,0 +1,43 @@
+name: Virtax
+# Boots the machine image in real Virtax on this runner, and checks that the hooks reach the shim.
+on:
+  push:
+    paths: [.github/workflows/virtax.yml, Cargo.lock, deploy/machine/**, deploy/virtax/**, guest/**, proto/**, shim/**, demo/**, tests/standin/**]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  virtax:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Free disk space, because Virtax wants 20 GiB
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: Install Virtax and build the images
+        id: install
+        run: deploy/virtax/install.sh "$RUNNER_TEMP/virtax"
+      - name: Hooks
+        run: |
+          source "$RUNNER_TEMP/virtax/env.sh"
+          deploy/virtax/check.sh
+      - name: Train on the stand-in driver, lose both servers, four forks
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          source "$RUNNER_TEMP/virtax/env.sh"
+          deploy/virtax/train.sh 4
+      - name: The same with hooks off
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          source "$RUNNER_TEMP/virtax/env.sh"
+          deploy/virtax/train.sh --no-hooks 2
+      - name: Hooks off, and the old servers still there
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          source "$RUNNER_TEMP/virtax/env.sh"
+          deploy/virtax/train.sh --no-hooks --keep-servers 2
+      - name: Virtax's own logs
+        if: failure()
+        run: |
+          sudo journalctl -u 'virtax-*' --no-pager | grep -i 'guest service' | tail -n 40 | cut -c1-400 || true
+          sudo journalctl -u 'virtax-*' --no-pager | tail -n 80 | cut -c1-300 || true

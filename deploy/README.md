@@ -67,3 +67,37 @@ On the server:
 ```
 
 The log is `/opt/regraft/server.log`.
+
+## Virtax
+
+`machine/Dockerfile` builds two images:
+
+| Image | Contents |
+| --- | --- |
+| `regraft-machine` | Debian with the shim installed as `libcuda.so.1`, and the demo program `transformer`. No keys or secrets |
+| `regraft-guest` | The guest service, a single static file |
+
+`virtax/cluster.toml.in` shows how a cluster gets the guest service. A machine needs these options besides its network:
+
+```
+vx machine create DISK --service regraft-guest \
+    --file /run/secrets/regraft-ca.pem=STORE/CA --file /run/secrets/regraft-secret=STORE/SECRET:0400 \
+    --env REGRAFT_SERVERS=203.0.113.7:7443,203.0.113.8:7443 ...
+```
+
+`STORE` is a Virtax secret store that holds `ca.pem` and `secret` from `~/.regraft/`. After `vx machine capture`, run `vx point wait` before using the point. The guest service logs every hook to `/run/regraft/guest.log` in the machine.
+
+### Tests
+
+These need a throwaway Ubuntu 24.04 server with `/dev/kvm`, Docker, 20 GB of free disk and `sudo` without a password. The **Virtax** workflow runs them on a GitHub runner. None of them uses a GPU.
+
+```
+deploy/virtax/install.sh ~/virtax    # Virtax, both images and the firewall rules machines need
+source ~/virtax/env.sh
+deploy/virtax/check.sh               # a machine starts, and all three hooks reach the shim
+deploy/virtax/train.sh 4             # train, take a point, lose both servers, continue in the machine and 4 forks
+deploy/virtax/train.sh --no-hooks    # the same without the guest service
+deploy/virtax/train.sh --no-hooks --keep-servers    # copies start with one connection that still works
+```
+
+`train.sh` uses the CPU stand-in from `tests/standin/`, so it shows how points and forks behave, not that a real GPU works.
