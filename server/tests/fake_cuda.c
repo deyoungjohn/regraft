@@ -275,14 +275,19 @@ CUresult cuStreamQuery(CUstream hStream) {
     (void)hStream;
     pthread_mutex_lock(&g_mu);
     CUresult res;
-    if (g_completed_seq < g_enqueued_seq) res = CUDA_ERROR_NOT_READY;
-    else res = g_stream_err;
+    if (g_stream_err != CUDA_SUCCESS) res = g_stream_err;
+    else if (g_completed_seq < g_enqueued_seq) res = CUDA_ERROR_NOT_READY;
+    else res = CUDA_SUCCESS;
     pthread_mutex_unlock(&g_mu);
     return res;
 }
 
 CUresult cuEventCreate(CUevent* phEvent, unsigned int flags) {
     (void)flags;
+    pthread_mutex_lock(&g_mu);
+    CUresult err = g_stream_err;
+    pthread_mutex_unlock(&g_mu);
+    if (err != CUDA_SUCCESS) return err;
     FakeEvent* ev = (FakeEvent*)calloc(1, sizeof(FakeEvent));
     if (!ev) return CUDA_ERROR_OUT_OF_MEMORY;
     *phEvent = (CUevent)ev;
@@ -299,6 +304,11 @@ CUresult cuEventRecord(CUevent hEvent, CUstream hStream) {
     FakeEvent* ev = (FakeEvent*)hEvent;
     if (!ev) return CUDA_ERROR_INVALID_VALUE;
     pthread_mutex_lock(&g_mu);
+    if (g_stream_err != CUDA_SUCCESS) {
+        CUresult err = g_stream_err;
+        pthread_mutex_unlock(&g_mu);
+        return err;
+    }
     ev->target_seq = g_enqueued_seq;
     pthread_mutex_unlock(&g_mu);
     return CUDA_SUCCESS;
@@ -309,13 +319,22 @@ CUresult cuEventQuery(CUevent hEvent) {
     if (!ev) return CUDA_ERROR_INVALID_VALUE;
     pthread_mutex_lock(&g_mu);
     CUresult res;
-    if (g_completed_seq < ev->target_seq) res = CUDA_ERROR_NOT_READY;
-    else res = g_stream_err;
+    if (g_stream_err != CUDA_SUCCESS) res = g_stream_err;
+    else if (g_completed_seq < ev->target_seq) res = CUDA_ERROR_NOT_READY;
+    else res = CUDA_SUCCESS;
     pthread_mutex_unlock(&g_mu);
     return res;
 }
 
 CUresult cuMemAllocHost_v2(void** pp, size_t bytesize) {
+    pthread_mutex_lock(&g_mu);
+    if (g_stream_err != CUDA_SUCCESS) {
+        CUresult err = g_stream_err;
+        pthread_mutex_unlock(&g_mu);
+        return err;
+    }
+    pthread_mutex_unlock(&g_mu);
+
     void* p = malloc(bytesize);
     if (!p) return CUDA_ERROR_OUT_OF_MEMORY;
     pthread_mutex_lock(&g_mu);
@@ -531,7 +550,13 @@ CUresult cuLaunchKernel(
     unsigned int shared, CUstream s,
     void** kernelParams, void** extra
 ) {
-    (void)gx; (void)gy; (void)gz; (void)bx; (void)by; (void)bz; (void)shared; (void)s; (void)extra;
+    (void)gx; (void)gy; (void)gz; (void)by; (void)bz; (void)shared; (void)s; (void)extra;
+    pthread_mutex_lock(&g_mu);
+    CUresult sticky = g_stream_err;
+    pthread_mutex_unlock(&g_mu);
+    if (sticky != CUDA_SUCCESS) return sticky;
+    if (bx > 1024) return CUDA_ERROR_INVALID_VALUE;
+
     FakeFunc* mf = (FakeFunc*)f;
     OpNode* op = (OpNode*)calloc(1, sizeof(OpNode));
     if (!op) return CUDA_ERROR_OUT_OF_MEMORY;
