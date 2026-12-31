@@ -8,7 +8,7 @@ use crate::ptx::validate_ptx;
 use crate::tls_io::{deadline_from_now, FrameStep, IoError, TlsConn};
 use regraft_proto::{code, timeout, Domain, Message, MAX_DATA, SEQ_UNKNOWN, VERSION};
 use sha2::{Digest, Sha256};
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
 use std::os::fd::{FromRawFd, RawFd};
 use std::os::unix::net::UnixStream;
@@ -168,6 +168,7 @@ pub fn run_child(cfg: ChildConfig) -> i32 {
         send_regraft_error(&mut conn, 0, 0, chain, code::BAD_SECRET, "authentication failed".into());
         return 1;
     }
+    conn.allow_long_frames();
 
     // Only a client that knows a secret takes a session slot and GPU memory.
     let mut slot = [0u8];
@@ -351,7 +352,8 @@ struct PendingOp {
 struct SessionState {
     next_seq: u64,
     last_completed_seq: u64,
-    seen_module_ids: HashSet<u32>,
+    /// The last module ID that arrived, even if its load failed. IDs count up, so no later one may be as low.
+    last_module_id: u32,
     modules: HashMap<u32, LoadedModule>,
     modules_ptx: usize,
     fatal: Option<FatalError>,
@@ -371,7 +373,7 @@ impl SessionState {
         Self {
             next_seq: 1,
             last_completed_seq: 0,
-            seen_module_ids: HashSet::new(),
+            last_module_id: 0,
             modules: HashMap::new(),
             modules_ptx: 0,
             fatal: None,
@@ -705,12 +707,12 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
 
         match msg {
             Message::Load { module, ptx } => {
-                if module == 0 || !state.seen_module_ids.insert(module) {
+                if module <= state.last_module_id {
                     let err = FatalError {
                         failed_seq: req_seq,
                         domain: Domain::Regraft,
                         code: code::BAD_ARGUMENT,
-                        message: format!("invalid or duplicate module ID {module}"),
+                        message: format!("module ID {module} does not count up from {}", state.last_module_id),
                     };
                     let reply = err.to_message();
                     state.set_fatal(err);
@@ -720,6 +722,8 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                     state.last_completed_seq = req_seq;
                     continue;
                 }
+
+                state.last_module_id = module;
 
                 // Wait for earlier GPU work first so:
                 // 1) cuModuleLoadData cannot block ALIVE behind a long kernel queue, and

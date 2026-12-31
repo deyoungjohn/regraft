@@ -14,6 +14,8 @@ Tests:
   7i. A session holds at most 4,096 modules and 256 MiB of PTX; one more fails as out of memory, and it goes on
   7j. 10,000 operations behind a slow kernel: the server stops reading, keeps saying ALIVE, and then runs them all
   7k. A server with a secrets file or key that others can read does not start
+  7l. A first frame longer than HELLO is refused at its header, before the server takes in its payload
+  7m. Module IDs must count up: a lower or repeated one is a BAD_ARGUMENT, also after a failed load
   7. Wrong secret (BAD_SECRET), child kill, parent kill (PR_SET_PDEATHSIG)
   8. (--long) 66 kernels of 1 s each followed by SYNC -> stays open past 60 s and completes
 
@@ -397,6 +399,32 @@ def open_files_are_refused(bin_path, tmp, cert, key, secrets) -> None:
     print("PASS 7k: A server with a secrets file or key that others can read does not start")
 
 
+def long_first_frames_are_refused(port: int, ca_pem: str) -> None:
+    for kind, length in ((0x01, 65), (0x01, 16 << 20), (0x02, 16 << 20)):
+        c = Client(port, ca_pem)
+        # Only the header. A server that waits for the payload does not answer.
+        c.tls.sendall(struct.pack("<IHHQII", length, kind, 0, 0, 0, 0))
+        c.tls.settimeout(3)
+        answer, _, _, payload = c.recv_frame()
+        assert answer == 0x8F and struct.unpack_from("<QHHI", payload, 0) == (SEQ_UNKNOWN, 2, 1, 1), f"{answer:#x}"
+        c.close()
+    print("PASS 7l: A first frame longer than HELLO -> BAD_FRAME, without waiting for its payload")
+
+
+def module_ids_count_up(port: int, ca_pem: str, secret: bytes) -> None:
+    good = b".version 8.0\n.visible .entry alpha_add(.param .u64 .ptr .global a){}\n"
+    bad = b".version 8.0\n.visible .global .u32 g[4];\n"
+    # A rebuild leaves out the IDs of failed and unloaded modules, so gaps are fine.
+    for ptx, then in ((good, 5), (good, 3), (bad, 5), (bad, 3), (good, 0)):
+        c, _, _ = open_session(port, ca_pem, secret)
+        assert load(c, 2, good)[0] == 0x82
+        assert load(c, 5, ptx)[0] == (0x82 if ptx is good else 0x8F)
+        kind, payload = load(c, then, good)
+        assert kind == 0x8F and struct.unpack_from("<QHHI", payload, 0)[1:] == (2, 1, 8), f"module {then}: {kind:#x}"
+        c.close()
+    print("PASS 7m: Module IDs 2, 5, then 5, 3 or 0 -> BAD_ARGUMENT, also when loading 5 failed")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--long", action="store_true", help="Also run the 66 x 1 s kernel queue (>60 s) test")
@@ -612,6 +640,8 @@ def main() -> int:
             kills_during_setup(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secrets, secret)
             sessions_have_limits(port, str(ca_pem), secret)
             open_files_are_refused(bin_path, tmp, srv_pem, srv_key, secrets)
+            long_first_frames_are_refused(port, str(ca_pem))
+            module_ids_count_up(port, str(ca_pem), secret)
 
             # 8. Kill child directly (parent survives), then kill parent (active child dies)
             c = Client(port, str(ca_pem))
