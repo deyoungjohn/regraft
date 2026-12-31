@@ -88,9 +88,10 @@ install -m 700 "$src/deploy/gpu-server/regraft-ctl" "$ctl"
 install -m 700 "$home/target/release/regraft-server" "$home/regraft-server"
 "$ctl" start
 
-# RunPod gives the public address to the container's first process, and SSH sessions do not inherit it.
+# RunPod and Vast.ai give the public address to the container's first process, and SSH sessions do not inherit it.
 first_env() { tr '\0' '\n' < /proc/1/environ | sed -n "s/^$1=//p"; }
 ip=$(first_env RUNPOD_PUBLIC_IP); port=$(first_env RUNPOD_TCP_PORT_7443)
+[[ -n $ip && -n $port ]] || { ip=$(first_env PUBLIC_IPADDR); port=$(first_env VAST_TCP_PORT_7443); }
 if [[ -n $ip && -n $port ]]; then echo "$ip:$port"; fi > "$home/address"
 
 echo "== GPU address test, on this server"
