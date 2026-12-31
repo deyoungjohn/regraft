@@ -19,6 +19,8 @@ pub const MAX_DATA: usize = 1 << 20;
 pub const MAX_PTX: usize = 16 << 20;
 pub const MAX_PAYLOAD: usize = MAX_PTX + 64;
 pub const MAX_ARGS: usize = 32_764;
+/// The payload of `HELLO`, which has only fields of fixed size.
+pub const HELLO_LEN: usize = 64;
 
 /// `failed_seq` when the server cannot name the request that failed.
 pub const SEQ_UNKNOWN: u64 = u64::MAX;

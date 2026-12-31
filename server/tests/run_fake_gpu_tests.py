@@ -14,6 +14,7 @@ Tests:
   7i. A session holds at most 4,096 modules and 256 MiB of PTX; one more fails as out of memory, and it goes on
   7j. 10,000 operations behind a slow kernel: the server stops reading, keeps saying ALIVE, and then runs them all
   7k. A server with a secrets file or key that others can read does not start
+  7l. A first frame longer than HELLO is refused at its header, before the server takes in its payload
   7. Wrong secret (BAD_SECRET), child kill, parent kill (PR_SET_PDEATHSIG)
   8. (--long) 66 kernels of 1 s each followed by SYNC -> stays open past 60 s and completes
 
@@ -397,6 +398,18 @@ def open_files_are_refused(bin_path, tmp, cert, key, secrets) -> None:
     print("PASS 7k: A server with a secrets file or key that others can read does not start")
 
 
+def long_first_frames_are_refused(port: int, ca_pem: str) -> None:
+    for kind, length in ((0x01, 65), (0x01, 16 << 20), (0x02, 16 << 20)):
+        c = Client(port, ca_pem)
+        # Only the header. A server that waits for the payload does not answer.
+        c.tls.sendall(struct.pack("<IHHQII", length, kind, 0, 0, 0, 0))
+        c.tls.settimeout(3)
+        answer, _, _, payload = c.recv_frame()
+        assert answer == 0x8F and struct.unpack_from("<QHHI", payload, 0) == (SEQ_UNKNOWN, 2, 1, 1), f"{answer:#x}"
+        c.close()
+    print("PASS 7l: A first frame longer than HELLO -> BAD_FRAME, without waiting for its payload")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--long", action="store_true", help="Also run the 66 x 1 s kernel queue (>60 s) test")
@@ -612,6 +625,7 @@ def main() -> int:
             kills_during_setup(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secrets, secret)
             sessions_have_limits(port, str(ca_pem), secret)
             open_files_are_refused(bin_path, tmp, srv_pem, srv_key, secrets)
+            long_first_frames_are_refused(port, str(ca_pem))
 
             # 8. Kill child directly (parent survives), then kill parent (active child dies)
             c = Client(port, str(ca_pem))

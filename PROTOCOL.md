@@ -45,7 +45,7 @@ Every message is one frame: a 24-byte header, then the payload. All integers are
 | --- | --- |
 | Data in one `PUT` or `DATA` | 1 MiB (1,048,576 bytes) |
 | PTX in one `LOAD` | 16 MiB |
-| Any payload | 16 MiB + 64 bytes. Check `length` before allocating |
+| Any payload | 16 MiB + 64 bytes. Check `length` before allocating. Until the server has checked the secret, it takes in at most the 64 bytes of `HELLO`, and answers a longer first frame with `BAD_FRAME` as soon as it has the header |
 | Packed kernel arguments | 32,764 bytes |
 | Requests waiting for a reply | 64 digest reads, or 1 of anything else |
 | Modules in one session | 4,096, with 256 MiB of PTX in total. For one more, `LOAD` fails with the non-fatal CUDA error 2, out of memory. The server keeps every module until the session ends |

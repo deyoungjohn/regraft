@@ -168,6 +168,7 @@ pub fn run_child(cfg: ChildConfig) -> i32 {
         send_regraft_error(&mut conn, 0, 0, chain, code::BAD_SECRET, "authentication failed".into());
         return 1;
     }
+    conn.allow_long_frames();
 
     // Only a client that knows a secret takes a session slot and GPU memory.
     let mut slot = [0u8];
