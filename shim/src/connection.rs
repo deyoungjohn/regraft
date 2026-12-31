@@ -3,7 +3,7 @@
 //! The socket never blocks, so that a server's `ALIVE` messages are read even while sending.
 
 use crate::gate::{Gate, NoSignal};
-use regraft_proto::{code, timeout, Chain, Domain, Header, Message, HEADER_LEN, MAX_DATA, TLS_NAME};
+use regraft_proto::{code, timeout, Chain, Domain, Header, Message, HEADER_LEN, MAX_DATA, MAX_PAYLOAD, TLS_NAME};
 use sha2::{Digest, Sha256};
 use std::collections::VecDeque;
 use std::io::{ErrorKind, Read};
@@ -28,6 +28,9 @@ pub struct Refusal {
     pub code: u32,
     pub message: String,
 }
+
+/// Far more than an honest server ever has waiting here: one unfinished frame and a few short replies.
+const MAX_UNREAD: usize = 2 * MAX_PAYLOAD;
 
 type Result<T> = std::result::Result<T, Failure>;
 
@@ -291,7 +294,8 @@ impl Connection {
                 Ok(0) => return lost("connection closed"),
                 Ok(_) => last = Instant::now(),
                 Err(e) if e.kind() == ErrorKind::WouldBlock => {
-                    let limit = self.setup_deadline.unwrap_or(last + timeout::DEAD_SERVER);
+                    // A server that says ALIVE may read nothing for a while, when its queues are full.
+                    let limit = self.setup_deadline.unwrap_or(last.max(self.last_byte) + timeout::DEAD_SERVER);
                     // Once the server has closed its side, its end of file would wake this forever.
                     let events = if self.closed { libc::POLLOUT } else { libc::POLLOUT | libc::POLLIN };
                     self.poll(events, limit)?;
@@ -317,6 +321,9 @@ impl Connection {
                     self.last_byte = Instant::now();
                     let n = self.tls.process_new_packets().or_else(lost)?.plaintext_bytes_to_read();
                     let old = self.inbox.len();
+                    if old - self.taken + n > MAX_UNREAD {
+                        return bug("the server sends data that nothing asked for");
+                    }
                     self.inbox.resize(old + n, 0);
                     self.tls.reader().read_exact(&mut self.inbox[old..]).or_else(lost)?;
                 }

@@ -5,6 +5,7 @@ use std::io::{self, ErrorKind, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, RawFd};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use zeroize::Zeroize;
 
 #[derive(Debug)]
 pub enum IoError {
@@ -76,6 +77,22 @@ pub enum FrameStep {
 impl TlsConn {
     /// Take ownership of an accepted TCP socket fd and perform the TLS 1.3 handshake.
     pub fn accept(fd: RawFd, config: Arc<rustls::ServerConfig>, deadline: Instant) -> Result<Self, IoError> {
+        let mut conn = Self::new(fd, config)?;
+        while conn.tls.is_handshaking() {
+            conn.flush_tls(Some(deadline))?;
+            if conn.tls.is_handshaking() {
+                conn.read_tls_once(Some(deadline))?;
+                // A closed socket always reads as ready, so without this check the loop never ends.
+                if conn.eof && conn.tls.is_handshaking() {
+                    return Err(IoError::Closed);
+                }
+            }
+        }
+        conn.flush_tls(Some(deadline))?;
+        Ok(conn)
+    }
+
+    fn new(fd: RawFd, config: Arc<rustls::ServerConfig>) -> Result<Self, IoError> {
         let socket = unsafe { socket2::Socket::from_raw_fd(fd) };
         socket.set_tcp_nodelay(true).map_err(IoError::Io)?;
         socket.set_nonblocking(true).map_err(IoError::Io)?;
@@ -96,7 +113,7 @@ impl TlsConn {
         }
 
         let tls = rustls::ServerConnection::new(config).map_err(IoError::Tls)?;
-        let mut conn = Self {
+        Ok(Self {
             socket,
             tls,
             inbox: Vec::new(),
@@ -104,20 +121,7 @@ impl TlsConn {
             eof: false,
             chain: Chain::default(),
             last_sent: Instant::now(),
-        };
-
-        while conn.tls.is_handshaking() {
-            conn.flush_tls(Some(deadline))?;
-            if conn.tls.is_handshaking() {
-                conn.read_tls_once(Some(deadline))?;
-                // A closed socket always reads as ready, so without this check the loop never ends.
-                if conn.eof && conn.tls.is_handshaking() {
-                    return Err(IoError::Closed);
-                }
-            }
-        }
-        conn.flush_tls(Some(deadline))?;
-        Ok(conn)
+        })
     }
 
     pub fn chain_value(&self) -> u32 {
@@ -211,6 +215,14 @@ impl TlsConn {
         Ok(Some((header, msg)))
     }
 
+    /// Overwrite the frames already handled. Bytes received after them stay.
+    pub fn wipe_received(&mut self) {
+        let rest = self.inbox[self.taken..].to_vec();
+        self.inbox.zeroize();
+        self.inbox = rest;
+        self.taken = 0;
+    }
+
     fn available(&self) -> usize {
         self.inbox.len() - self.taken
     }
@@ -294,6 +306,10 @@ impl TlsConn {
     fn flush_tls(&mut self, deadline: Option<Instant>) -> Result<(), IoError> {
         let fd = self.socket.as_raw_fd();
         while self.tls.wants_write() {
+            // Checked on every turn, because `poll_fd` is skipped while the socket keeps accepting a little.
+            if deadline.is_some_and(|d| Instant::now() >= d) {
+                return Err(IoError::Timeout);
+            }
             let mut writer = NoSigpipeFd(fd);
             match self.tls.write_tls(&mut writer) {
                 Ok(0) => return Err(IoError::Closed),
@@ -365,6 +381,16 @@ mod tests {
         }
     }
 
+    fn test_config() -> rustls::ServerConfig {
+        #[allow(deprecated)]
+        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        rustls::ServerConfig::builder_with_provider(provider)
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .unwrap()
+            .with_no_client_auth()
+            .with_cert_resolver(Arc::new(NoCertificate))
+    }
+
     /// Run `accept` on a connection prepared by `client`. Fails instead of hanging if it does not return.
     fn accept_after(client: impl FnOnce(&mut TcpStream), limit: Duration) -> Result<(), IoError> {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -372,13 +398,7 @@ mod tests {
         let (accepted, _) = listener.accept().unwrap();
         client(&mut stream);
 
-        #[allow(deprecated)]
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
-        let config = rustls::ServerConfig::builder_with_provider(provider)
-            .with_protocol_versions(&[&rustls::version::TLS13])
-            .unwrap()
-            .with_no_client_auth()
-            .with_cert_resolver(Arc::new(NoCertificate));
+        let config = test_config();
 
         let (sender, receiver) = mpsc::channel();
         std::thread::spawn(move || {
@@ -386,6 +406,19 @@ mod tests {
             let _ = sender.send(result.map(|_| ()));
         });
         receiver.recv_timeout(Duration::from_secs(5)).expect("accept did not return")
+    }
+
+    #[test]
+    fn sending_also_ends_at_the_deadline() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let _client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (accepted, _) = listener.accept().unwrap();
+        let config = Arc::new(test_config());
+        let mut conn = TlsConn::new(accepted.into_raw_fd(), config).unwrap();
+        // The socket accepts this at once, so only the check before each write can end it.
+        conn.tls.send_close_notify();
+        assert!(matches!(conn.flush_tls(Some(Instant::now())), Err(IoError::Timeout)));
+        assert!(conn.flush_tls(None).is_ok());
     }
 
     #[test]

@@ -8,6 +8,7 @@ use crate::cu;
 use crate::gate::Gate;
 use crate::log::{Log, Read};
 use crate::memory::Memory;
+use crate::ptx;
 use regraft_proto::{
     code, Domain, Kernel, Message, ARENA_BASE, ARENA_LEN, MAX_ARGS, MAX_DATA, MIN_CUDA_VERSION, VERSION,
 };
@@ -15,6 +16,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use zeroize::{Zeroize, Zeroizing};
 
 const MAX_ATTEMPTS: u32 = 10;
 /// Digest reads that may wait for a reply at once.
@@ -36,6 +38,8 @@ pub struct Module {
     /// The whole `LOAD` request.
     frame: Vec<u8>,
     pub kernels: Vec<Kernel>,
+    /// Whether the PTX confirms each kernel's argument sizes. A kernel without that must not be launched.
+    pub checked: Vec<bool>,
     pub unloaded: bool,
 }
 
@@ -185,6 +189,7 @@ impl Session {
         self.check()?;
         let id = self.next_module;
         self.next_module += 1;
+        let declared = ptx::argument_sizes(&ptx);
         let mut frame = encode(&Message::Load { module: id, ptx }).map_err(|e| self.fail(e))?;
         let kernels = self.ask(|c| match load(c, id, &mut frame) {
             // This error ends neither the session nor the program.
@@ -198,7 +203,16 @@ impl Session {
                 _ => cuda_code(r.code),
             }
         })?;
-        self.modules.insert(id, Module { frame, kernels, unloaded: false });
+        let mut checked = Vec::new();
+        for kernel in &kernels {
+            let sizes = declared.get(kernel.name.as_bytes()).and_then(Option::as_ref);
+            if sizes.is_some_and(|sizes| !sizes.iter().eq(kernel.args.iter().map(|(_, size)| size))) {
+                let details = format!("LOADED and the PTX disagree about the arguments of {}", kernel.name);
+                return Err(self.stop("PROTOCOL_BUG", &details));
+            }
+            checked.push(sizes.is_some());
+        }
+        self.modules.insert(id, Module { frame, kernels, checked, unloaded: false });
         Ok(id)
     }
 
@@ -394,9 +408,14 @@ impl Session {
 
     /// `HELLO`, and step 1 of a rebuild: compare the server with the first one.
     fn greet(&mut self, c: &mut Connection) -> Result<(), Attempt> {
-        let hello =
-            Message::Hello { version: VERSION, secret: self.config.secret, base: ARENA_BASE, arena_len: ARENA_LEN };
-        let reply = c.ask_message(&hello).and_then(|()| c.reply()).map_err(|e| match e {
+        let mut hello =
+            Message::Hello { version: VERSION, secret: *self.config.secret, base: ARENA_BASE, arena_len: ARENA_LEN };
+        // Holds the secret, so it is overwritten afterwards.
+        let mut frame = Zeroizing::new(encode(&hello).map_err(before_replay)?);
+        if let Message::Hello { secret, .. } = &mut hello {
+            secret.zeroize();
+        }
+        let reply = c.ask(&mut frame).and_then(|()| c.reply()).map_err(|e| match e {
             // Every error in reply to HELLO means "try the next server".
             Failure::Refused(r) => Attempt::Unusable(describe(&r)),
             other => before_replay(other),

@@ -491,6 +491,7 @@ dependencies = [
 name = "regraft-guest"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "prost",
  "tokio",
  "tokio-stream",
@@ -517,6 +518,7 @@ dependencies = [
  "sha2",
  "socket2",
  "subtle",
+ "zeroize",
 ]
 
 [[package]]
@@ -529,6 +531,7 @@ dependencies = [
  "rustls",
  "sha2",
  "socket2",
+ "zeroize",
 ]
 
 [[package]]

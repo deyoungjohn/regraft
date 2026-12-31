@@ -66,11 +66,11 @@ Without `--address`, the script tries to read the address from the instance. `up
 | Where | What |
 | --- | --- |
 | Your computer, `~/.regraft/` | Your secret, each server's address and CA certificate, and `ca.pem` with all the CA certificates |
-| The server, `/opt/regraft/` | The server's private key, the secrets it accepts, the program and its log |
+| The server, `/opt/regraft/` | The server's private key, the secrets it accepts, the program and its log. The program runs as the user `regraft`, which can read these but write only to `cache/`, where NVIDIA's driver keeps compiled GPU code |
 
 Each server makes its own CA, signs one certificate valid for 30 days, and deletes the CA key. No private key leaves the machine that made it. To forget a server, delete its folder in `~/.regraft/servers/`.
 
-Anyone who can reach port 7443 can use up sessions for a few seconds at a time without a secret, so limit the port to known addresses if your provider has a firewall.
+Without a secret, nobody who reaches port 7443 gets a session or GPU memory. A flood of connections can still slow the server down, so limit the port to known addresses if your provider has a firewall.
 
 ### Stopping and killing it
 

@@ -52,7 +52,7 @@ Write a config like the one `setup_local.sh` makes. Paths under `servers` and `d
     {
       "address": "203.0.113.1:7443",
       "shell": ["ssh", "root@203.0.113.1"],
-      "command": "exec /opt/regraft/regraft-server --listen 0.0.0.0:7443 --cert /opt/regraft/server.pem --key /opt/regraft/server.key --secrets /opt/regraft/secrets"
+      "command": "exec /opt/regraft/regraft-ctl serve"
     },
     { "address": "203.0.113.2:7443", "shell": ["ssh", "root@203.0.113.2"], "command": "..." }
   ],
@@ -61,7 +61,7 @@ Write a config like the one `setup_local.sh` makes. Paths under `servers` and `d
 ```
 
 - `shell` is the start of a command that runs its last argument on the server. SSH must work without a prompt. The tests start, stop and kill the servers through it.
-- `command` must begin with `exec`, so that the tests know the server's PID.
+- `command` must begin with `exec`, so that the tests know the server's PID. After `up.sh`, use the one above, which runs the server as its own user, and stop the running server first with `regraft-ctl stop`.
 - `direct` is where the program runs on NVIDIA's own driver. It needs the built programs, on a GPU of the same model with the same driver.
 
 ## Before a release

@@ -5,6 +5,8 @@
 #
 # stop   kills the server at once, and it stays down
 # crash  kills the server at once, and it starts again a second later with none of its sessions
+#
+# This script runs as root. The server runs as the user regraft, which setup.sh makes.
 set -euo pipefail
 home=/opt/regraft
 cd "$home"
@@ -12,6 +14,9 @@ cd "$home"
 running() { ! flock -n lock true; }
 # Port 7443 is 1D13 and state 0A is LISTEN. Connecting instead would open a session on the GPU.
 listening() { grep -qE '^ *[0-9]+: [0-9A-F]+:1D13 [0-9A-F]+:0000 0A ' /proc/net/tcp /proc/net/tcp6 2> /dev/null; }
+
+# The key that up.sh --github installs may use the verbs above, but not the internal ones below.
+if [[ ${SSH_ORIGINAL_COMMAND-} == "${1-}" && ${1-} =~ ^(keep-running|serve)$ ]]; then exit 2; fi
 
 case ${1-} in
 start)
@@ -31,12 +36,19 @@ keep-running)
     flock -w 5 9 || exit 1   # running() holds it for a moment
     echo $$ > keeper.pid
     while true; do
-        ./regraft-server --listen 0.0.0.0:7443 --cert server.pem --key server.key --secrets secrets 9>&- &
+        "$0" serve 9>&- &
         echo $! > server.pid
         status=0; wait $! || status=$?
         echo "regraft-ctl: regraft-server ended with status $status, starting it again"
         sleep 1 9>&-
     done
+    ;;
+serve)   # the server alone, in this process. The tests start it like this too
+    # Only root can make the driver's device files, if this machine does not have them yet.
+    if command -v nvidia-modprobe > /dev/null; then nvidia-modprobe -c 0 -u || true; fi
+    export HOME=$home/cache CUDA_CACHE_PATH=$home/cache
+    exec setpriv --reuid=regraft --regid=regraft --init-groups --no-new-privs \
+        ./regraft-server --listen 0.0.0.0:7443 --cert server.pem --key server.key --secrets secrets
     ;;
 stop)
     # The lock proves that the process ID in the file is still the keeper's.

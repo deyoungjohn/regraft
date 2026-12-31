@@ -7,6 +7,7 @@
 use regraft_proto::timeout::CAPTURE_HOLD;
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -118,6 +119,8 @@ impl Gate {
         // Only a dead process with a reused ID can have left this file.
         let _ = std::fs::remove_file(&path);
         let listener = UnixListener::bind(&path)?;
+        // Whatever the program's umask is, only its own user and root may send hooks.
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
         let gate = self.clone();
         let old = block_signals();
         let thread = std::thread::Builder::new().name("regraft-hooks".into()).spawn(move || {
@@ -133,9 +136,15 @@ impl Gate {
     }
 
     fn serve(&self, mut stream: UnixStream) {
-        let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
+        const READ_LINE: Duration = Duration::from_millis(500);
+        let _ = stream.set_read_timeout(Some(READ_LINE));
+        let start = Instant::now();
         let (mut line, mut byte) = (Vec::new(), [0]);
-        while line.len() < 64 && matches!(stream.read(&mut byte), Ok(1)) && byte[0] != b'\n' {
+        while line.len() < 64
+            && start.elapsed() < READ_LINE
+            && matches!(stream.read(&mut byte), Ok(1))
+            && byte[0] != b'\n'
+        {
             line.push(byte[0]);
         }
         match line.as_slice() {

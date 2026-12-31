@@ -1,24 +1,28 @@
-//! Child session process: PR_SET_PDEATHSIG, pre-TLS arena reservation, HELLO/WELCOME,
-//! and the ordered GPU command loop with per-op event progress, pinned uploads,
+//! Child process of one connection: PR_SET_PDEATHSIG, TLS and HELLO, a session slot, then a forked process that sets
+//! up the GPU, sends WELCOME and runs the ordered GPU command loop with per-op event progress, pinned uploads,
 //! ALIVE heartbeats, and sticky fatal errors.
 
-use crate::config::{load_tls_config, BusyConfig, ChildConfig, Secrets};
+use crate::config::{load_tls_config, ChildConfig, Secrets};
 use crate::cuda::{CUevent, CUresult, GpuContext, LoadedModule, PinnedBuf, SetupError, CUDA_ERROR_NOT_READY};
 use crate::ptx::validate_ptx;
 use crate::tls_io::{deadline_from_now, FrameStep, IoError, TlsConn};
 use regraft_proto::{code, timeout, Domain, Message, MAX_DATA, SEQ_UNKNOWN, VERSION};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::io::Write;
-use std::os::fd::RawFd;
-use std::sync::Arc;
+use std::io::{Read, Write};
+use std::os::fd::{FromRawFd, RawFd};
+use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant};
+use zeroize::Zeroize;
 
 pub const SOCKET_FD: RawFd = 3;
-pub const STATUS_PIPE_FD: RawFd = 4;
-pub const STATUS_OK: u8 = b'O';
-pub const STATUS_RETRY: u8 = b'R';
-pub const MAX_ADDRESS_ATTEMPTS: u32 = 5;
+/// A socket pair to the parent. The child asks for a session slot, and the parent answers.
+pub const CONTROL_FD: RawFd = 4;
+pub const ASK_SLOT: u8 = b'A';
+pub const SLOT_YOURS: u8 = b'Y';
+pub const SLOT_BUSY: u8 = b'B';
+
+const MAX_ADDRESS_ATTEMPTS: u32 = 5;
 
 const POLL_SLEEP: Duration = Duration::from_millis(1);
 const FRAME_POLL_SLICE: Duration = Duration::from_millis(200);
@@ -27,6 +31,12 @@ const MAX_PINNED_BUFFERS: usize = 16;
 /// Reclaim completed CUDA events periodically even when no read or sync arrives.
 const REAP_EVERY_OPS: u64 = 256;
 const MAX_POOLED_EVENTS: usize = 1024;
+/// GPU operations that may be queued at once. Then the server reads no more until some finish.
+const MAX_PENDING_OPS: usize = 4096;
+/// Modules in one session, and their PTX in total. The server never unloads one, because a queued kernel may need it.
+const MAX_MODULES: usize = 4096;
+const MAX_MODULES_PTX: usize = 256 << 20;
+const CUDA_ERROR_OUT_OF_MEMORY: CUresult = 2;
 
 /// Ensure this child dies immediately if its parent dies (PROTOCOL.md section 7).
 fn bind_to_parent(expected_ppid: u32) {
@@ -35,13 +45,6 @@ fn bind_to_parent(expected_ppid: u32) {
         if libc::getppid() as u32 != expected_ppid {
             std::process::exit(1);
         }
-    }
-}
-
-fn write_status_and_close(byte: u8) {
-    unsafe {
-        let _ = libc::write(STATUS_PIPE_FD, &byte as *const u8 as *const libc::c_void, 1);
-        libc::close(STATUS_PIPE_FD);
     }
 }
 
@@ -79,15 +82,10 @@ impl FatalError {
     }
 }
 
-enum PreTlsResult {
-    Ready(GpuContext),
-    NoGpu(String),
-    NoAddress(String),
-    Busy,
-}
-
 pub fn run_child(cfg: ChildConfig) -> i32 {
     bind_to_parent(cfg.parent_pid);
+    // SAFETY: the parent put this descriptor here for us, and nothing else uses it.
+    let mut control = unsafe { UnixStream::from_raw_fd(CONTROL_FD) };
 
     let tls = match load_tls_config(&cfg.cert, &cfg.key) {
         Ok(c) => c,
@@ -104,49 +102,6 @@ pub fn run_child(cfg: ChildConfig) -> i32 {
         }
     };
 
-    // Reserve and clear the arena BEFORE the TLS handshake (PROTOCOL.md section 7).
-    let pre = match GpuContext::setup_and_reserve() {
-        Ok(gpu) => PreTlsResult::Ready(gpu),
-        Err(SetupError::WrongAddress(detail)) => {
-            if cfg.attempt < MAX_ADDRESS_ATTEMPTS {
-                eprintln!(
-                    "regraft-server: attempt {}/{} got wrong address ({detail}); retrying in new process",
-                    cfg.attempt, MAX_ADDRESS_ATTEMPTS
-                );
-                write_status_and_close(STATUS_RETRY);
-                return 0;
-            }
-            PreTlsResult::NoAddress(detail)
-        }
-        Err(SetupError::NoGpu(detail)) => PreTlsResult::NoGpu(detail),
-    };
-
-    write_status_and_close(STATUS_OK);
-    handle_session(tls, secrets, pre, cfg.attempt)
-}
-
-pub fn run_busy_child(cfg: BusyConfig) -> i32 {
-    bind_to_parent(cfg.parent_pid);
-
-    let tls = match load_tls_config(&cfg.cert, &cfg.key) {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("regraft-server busy child: {e}");
-            return 1;
-        }
-    };
-    let secrets = match Secrets::load(&cfg.secrets) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("regraft-server busy child: {e}");
-            return 1;
-        }
-    };
-
-    handle_session(tls, secrets, PreTlsResult::Busy, 0)
-}
-
-fn handle_session(tls: Arc<rustls::ServerConfig>, secrets: Secrets, pre: PreTlsResult, attempt: u32) -> i32 {
     // 10 s total for TLS handshake + full HELLO frame (PROTOCOL.md section 6).
     let hello_deadline = deadline_from_now(timeout::HELLO);
     let mut conn = match TlsConn::accept(SOCKET_FD, tls, hello_deadline) {
@@ -184,7 +139,7 @@ fn handle_session(tls: Arc<rustls::ServerConfig>, secrets: Secrets, pre: PreTlsR
         return 1;
     }
 
-    let (version, secret, wanted_base, wanted_len) = match msg {
+    let (version, mut secret, wanted_base, wanted_len) = match msg {
         Message::Hello { version, secret, base, arena_len } => (version, secret, base, arena_len),
         _ => {
             send_regraft_error(&mut conn, hdr.seq, hdr.seq, 0, code::BAD_FRAME, "first message must be HELLO".into());
@@ -204,23 +159,137 @@ fn handle_session(tls: Arc<rustls::ServerConfig>, secrets: Secrets, pre: PreTlsR
         return 1;
     }
 
-    if !secrets.verify(&secret) {
+    // The process that runs clients' GPU code starts as a copy of this one, and has no use for any secret.
+    let known = secrets.verify(&secret);
+    secret.zeroize();
+    conn.wipe_received();
+    drop(secrets);
+    if !known {
         send_regraft_error(&mut conn, 0, 0, chain, code::BAD_SECRET, "authentication failed".into());
         return 1;
     }
 
-    let gpu = match pre {
-        PreTlsResult::Ready(g) => g,
-        PreTlsResult::Busy => {
-            send_regraft_error(&mut conn, 0, 0, chain, code::BUSY, "too many active sessions".into());
-            return 0;
+    // Only a client that knows a secret takes a session slot and GPU memory.
+    let mut slot = [0u8];
+    if control.write_all(&[ASK_SLOT]).and_then(|()| control.read_exact(&mut slot)).is_err() {
+        return 1;
+    }
+    drop(control);
+    if slot[0] != SLOT_YOURS {
+        send_regraft_error(&mut conn, 0, 0, chain, code::BUSY, "too many active sessions".into());
+        return 0;
+    }
+    for attempt in 1..=MAX_ADDRESS_ATTEMPTS {
+        match fork_session(conn, (wanted_base, wanted_len), attempt) {
+            Forked::Retry(unused) => conn = unused,
+            Forked::Ended(code) => return code,
         }
-        PreTlsResult::NoGpu(detail) => {
-            send_regraft_error(&mut conn, 0, 0, chain, code::NO_GPU, detail);
-            return 0;
+    }
+    1
+}
+
+enum Forked {
+    /// The new process got another GPU address. It sent and read nothing, so the connection is as it was.
+    Retry(TlsConn),
+    Ended(i32),
+}
+
+/// Set up the GPU and serve the session in a new process, and wait until it ends. It inherits the connection, with
+/// everything already received. A GPU address that was missed cannot be tried again in the same process.
+fn fork_session(conn: TlsConn, wanted: (u64, u64), attempt: u32) -> Forked {
+    let (mut ready, tell) = match std::io::pipe() {
+        Ok(ends) => ends,
+        Err(e) => {
+            eprintln!("regraft-server: cannot make a pipe: {e}");
+            return Forked::Ended(1);
         }
-        PreTlsResult::NoAddress(detail) => {
-            send_regraft_error(&mut conn, 0, 0, chain, code::NO_ADDRESS, detail);
+    };
+    let this = std::process::id();
+    // SAFETY: this process has one thread and has not loaded CUDA, so the copy can go on as if nothing happened.
+    let pid = unsafe { libc::fork() };
+    if pid < 0 {
+        eprintln!("regraft-server: cannot fork: {}", std::io::Error::last_os_error());
+        return Forked::Ended(1);
+    }
+    if pid == 0 {
+        drop(ready);
+        bind_to_parent(this);
+        if attempt > 1 {
+            move_later_mappings();
+        }
+        let gpu = GpuContext::setup_and_reserve();
+        if let Err(SetupError::WrongAddress(detail)) = &gpu {
+            if attempt < MAX_ADDRESS_ATTEMPTS {
+                eprintln!(
+                    "regraft-server: attempt {attempt}/{MAX_ADDRESS_ATTEMPTS} got wrong address ({detail}); retrying in new process"
+                );
+                std::process::exit(1);
+            }
+        }
+        // From here on, only this process uses the connection.
+        let _ = (&tell).write_all(b"R");
+        drop(tell);
+        std::process::exit(start_session(conn, gpu, wanted, attempt));
+    }
+    drop(tell);
+    let taken = matches!(ready.read(&mut [0u8]), Ok(1));
+    if taken {
+        // Closed without a word. Otherwise the client would not notice at once when the session's process dies.
+        drop(conn);
+        return Forked::Ended(wait_for(pid));
+    }
+    match wait_for(pid) {
+        1 if attempt < MAX_ADDRESS_ATTEMPTS => Forked::Retry(conn),
+        // Killed, or crashed in the driver.
+        code => Forked::Ended(code),
+    }
+}
+
+/// Returns the exit code, or 128 plus the signal.
+fn wait_for(pid: libc::pid_t) -> i32 {
+    let mut status = 0;
+    // SAFETY: `status` is a valid place for the result.
+    while unsafe { libc::waitpid(pid, &mut status, 0) } < 0 {
+        if std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted {
+            return 1;
+        }
+    }
+    if libc::WIFEXITED(status) {
+        libc::WEXITSTATUS(status)
+    } else {
+        128 + libc::WTERMSIG(status)
+    }
+}
+
+/// A forked process has the memory layout of the one before it, and would miss the GPU address in the same way. An
+/// unused mapping of random size, up to 1 TiB, moves what comes after it, as the kernel does for a new program.
+fn move_later_mappings() {
+    let mut random = [0u8; 8];
+    if getrandom::getrandom(&mut random).is_ok() {
+        let len = (u64::from_ne_bytes(random) % (1 << 28) + 1) << 12;
+        let flags = libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_NORESERVE;
+        // SAFETY: a new mapping that nothing reads or writes. If it fails, the layout stays as it is.
+        unsafe { libc::mmap(std::ptr::null_mut(), len as usize, libc::PROT_NONE, flags, -1, 0) };
+    }
+}
+
+/// Answer `HELLO`, then serve the session.
+fn start_session(
+    mut conn: TlsConn,
+    gpu: Result<GpuContext, SetupError>,
+    (wanted_base, wanted_len): (u64, u64),
+    attempt: u32,
+) -> i32 {
+    let chain = conn.chain_value();
+
+    let gpu = match gpu {
+        Ok(g) => g,
+        Err(e) => {
+            let (code, detail) = match e {
+                SetupError::NoGpu(detail) => (code::NO_GPU, detail),
+                SetupError::WrongAddress(detail) => (code::NO_ADDRESS, detail),
+            };
+            send_regraft_error(&mut conn, 0, 0, chain, code, detail);
             return 0;
         }
     };
@@ -284,6 +353,7 @@ struct SessionState {
     last_completed_seq: u64,
     seen_module_ids: HashSet<u32>,
     modules: HashMap<u32, LoadedModule>,
+    modules_ptx: usize,
     fatal: Option<FatalError>,
     /// In-order queue of GPU ops with a recorded `CUevent` each, so we reset the 60 s
     /// stuck-GPU timer whenever any single op finishes and recycle pinned upload buffers.
@@ -303,6 +373,7 @@ impl SessionState {
             last_completed_seq: 0,
             seen_module_ids: HashSet::new(),
             modules: HashMap::new(),
+            modules_ptx: 0,
             fatal: None,
             pending_ops: VecDeque::new(),
             event_pool: Vec::new(),
@@ -493,6 +564,30 @@ fn acquire_pinned_buf(
     }
 }
 
+/// Wait until fewer than `MAX_PENDING_OPS` are queued.
+fn wait_for_room(
+    gpu: &GpuContext,
+    conn: &mut TlsConn,
+    state: &mut SessionState,
+) -> Result<Result<(), (u64, CUresult)>, PollAbort> {
+    loop {
+        if let Err(pair) = state.poll_progress(gpu) {
+            return Ok(Err(pair));
+        }
+        if state.pending_ops.len() < MAX_PENDING_OPS {
+            return Ok(Ok(()));
+        }
+        if state.is_stuck() {
+            eprintln!("regraft-server: no GPU work finished for 60 s while the queue is full; closing session");
+            return Err(PollAbort::StuckGpu);
+        }
+        if maybe_send_alive(conn, state).is_err() {
+            return Err(PollAbort::Io);
+        }
+        std::thread::sleep(POLL_SLEEP);
+    }
+}
+
 fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
     let mut state = SessionState::new();
 
@@ -592,6 +687,22 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
             continue;
         }
 
+        if !has_reply && state.pending_ops.len() >= MAX_PENDING_OPS {
+            match wait_for_room(gpu, conn, &mut state) {
+                Ok(Ok(())) => {}
+                Ok(Err((failed_seq, rc))) => {
+                    state.set_fatal(FatalError {
+                        failed_seq,
+                        domain: Domain::Cuda,
+                        code: rc,
+                        message: format!("CUDA stream error {rc}"),
+                    });
+                    continue;
+                }
+                Err(PollAbort::StuckGpu | PollAbort::Io) => return 0,
+            }
+        }
+
         match msg {
             Message::Load { module, ptx } => {
                 if module == 0 || !state.seen_module_ids.insert(module) {
@@ -651,6 +762,21 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                     continue;
                 }
 
+                if state.modules.len() >= MAX_MODULES || state.modules_ptx + ptx.len() > MAX_MODULES_PTX {
+                    let reply = Message::Error {
+                        failed_seq: req_seq,
+                        domain: Domain::Cuda,
+                        fatal: false,
+                        code: CUDA_ERROR_OUT_OF_MEMORY,
+                        message: "this session has loaded too many modules".into(),
+                    };
+                    if conn.send_frame(&reply, req_seq, chain, Some(deadline_from_now(timeout::DEAD_SERVER))).is_err() {
+                        return 0;
+                    }
+                    state.last_completed_seq = req_seq;
+                    continue;
+                }
+
                 match gpu.load_module(&ptx) {
                     Ok((loaded_mod, kernels)) => {
                         // Also check if the context entered a fatal error state during/after load.
@@ -675,6 +801,7 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                             }
                         }
                         state.modules.insert(module, loaded_mod);
+                        state.modules_ptx += ptx.len();
                         let reply = Message::Loaded { module, kernels };
                         if conn
                             .send_frame(&reply, req_seq, chain, Some(deadline_from_now(timeout::DEAD_SERVER)))

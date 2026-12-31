@@ -3,14 +3,17 @@
 use rustls::pki_types::{pem::PemObject, CertificateDer};
 use std::fmt::Write as _;
 use std::io::Write as _;
+use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
+use zeroize::Zeroizing;
 
 pub struct Config {
     pub servers: Vec<String>,
     pub tls: Arc<rustls::ClientConfig>,
-    pub secret: [u8; 32],
+    /// Stays in memory, because every rebuild needs it.
+    pub secret: Zeroizing<[u8; 32]>,
     pub log_limit: usize,
     pub log_on: bool,
     /// Checkpoint once the oldest log entry is this old. `None` leaves only the size limit.
@@ -88,11 +91,18 @@ fn tls_config(ca_file: &str) -> Result<rustls::ClientConfig, String> {
 }
 
 /// Errors never quote the file's contents.
-fn read_secret(path: &str) -> Result<[u8; 32], String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read the secret file {path}: {e}"))?;
+fn read_secret(path: &str) -> Result<Zeroizing<[u8; 32]>, String> {
+    let bad = |e| format!("cannot read the secret file {path}: {e}");
+    if std::fs::metadata(path).map_err(bad)?.permissions().mode() & 0o077 != 0 {
+        crate::say(&format!("warning: other users may read the secret in {path}. Run: chmod 600"));
+    }
+    let text = Zeroizing::new(std::fs::read_to_string(path).map_err(bad)?);
     let digits: Option<Vec<u8>> = text.trim().chars().map(|c| c.to_digit(16).map(|d| d as u8)).collect();
-    let digits = digits.filter(|d| d.len() == 64).ok_or_else(|| format!("{path} does not hold 64 hex digits"))?;
-    Ok(std::array::from_fn(|i| digits[2 * i] << 4 | digits[2 * i + 1]))
+    let digits = digits
+        .map(Zeroizing::new)
+        .filter(|d| d.len() == 64)
+        .ok_or_else(|| format!("{path} does not hold 64 hex digits"))?;
+    Ok(Zeroizing::new(std::array::from_fn(|i| digits[2 * i] << 4 | digits[2 * i + 1])))
 }
 
 /// Writes `REGRAFT_STATS`. A failed write never disturbs the program. Clones write to the same file.

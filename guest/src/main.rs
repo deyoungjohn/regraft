@@ -7,7 +7,7 @@ mod shims;
 mod virtax;
 
 use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tonic::{Request, Response, Status};
@@ -22,10 +22,11 @@ impl Service {
     /// One line on stderr and in `guest.log`. A failed write never stops a hook.
     fn log(&self, line: &str) {
         let t = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or(Duration::ZERO);
+        // Names in it come from outside, and must not look like more lines.
+        let line = line.replace(char::is_control, " ");
         let line = format!("{}.{:03} regraft-guest: {line}\n", t.as_secs(), t.subsec_millis());
         let _ = std::io::stderr().write_all(line.as_bytes());
-        let file = std::fs::OpenOptions::new().create(true).append(true).open(self.run_dir.join("guest.log"));
-        let _ = file.and_then(|mut f| f.write_all(line.as_bytes()));
+        let _ = open_log(&self.run_dir).and_then(|mut f| f.write_all(line.as_bytes()));
     }
 }
 
@@ -49,6 +50,11 @@ impl Guest for Service {
         let outcome = shims::tell(&self.run_dir, line, shims::WAIT)
             .await
             .map_err(|e| Status::internal(format!("cannot read {}: {e}", self.run_dir.display())));
+        if let Ok(o) = &outcome {
+            if !o.ignored.is_empty() {
+                self.log(&format!("hook {line}: went on without {}", o.ignored.join(", ")));
+            }
+        }
         let result = outcome.and_then(|o| match o.failed.is_empty() {
             true => Ok(o.answered),
             false => Err(Status::deadline_exceeded(format!("{} answered, {}", o.answered, o.failed.join(", ")))),
@@ -67,9 +73,16 @@ impl Guest for Service {
     }
 }
 
+fn open_log(run_dir: &Path) -> std::io::Result<std::fs::File> {
+    let mut options = std::fs::OpenOptions::new();
+    options.create(true).append(true).mode(0o644).custom_flags(libc::O_NOFOLLOW).open(run_dir.join("guest.log"))
+}
+
 /// Programs that do not run as root put their sockets here too.
 fn make_run_dir(dir: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
+    // While only root can write here, so that nobody else can own the log. The sticky bit then protects it.
+    let _ = open_log(dir);
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o1777))
 }
 
@@ -90,6 +103,9 @@ fn run() -> Result<(), String> {
         // Virtax starts this service again if it ends, and the old socket file is still there then.
         let _ = std::fs::remove_file(socket);
         let listener = tokio::net::UnixListener::bind(socket).map_err(|e| format!("cannot listen on {socket}: {e}"))?;
+        // Virtax's init runs as root. Nobody else may call hooks.
+        std::fs::set_permissions(socket, std::fs::Permissions::from_mode(0o600))
+            .map_err(|e| format!("cannot protect {socket}: {e}"))?;
         tonic::transport::Server::builder()
             .add_service(GuestServer::new(Service { run_dir }))
             .serve_with_incoming(tokio_stream::wrappers::UnixListenerStream::new(listener))
