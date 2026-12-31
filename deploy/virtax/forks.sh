@@ -57,22 +57,24 @@ kept_connection() { in_machine "$1" sh -c '! grep server_lost /tmp/stats'; }
 on_server_3() { in_machine "$1" grep '"rebuilt"' /tmp/stats | tail -n 1 | grep -F "\"${addresses[2]}\""; }
 # The machine notes its TCP segment counts and connections five times a second. A fork has the same notes up to the
 # point, then a pause until it started. Its copied connection is the one before the pause. While that is still open
-# after it, the fork may not send or receive a single segment, and nothing else in the machine uses TCP.
+# after it, the fork may not receive a single segment, and nothing else in the machine uses TCP. The number sent is
+# only printed: the kernel also counts segments that it then cannot send, because the fork has another address.
+# copied.sh shows that none of them reaches the server.
 copied_connection_unused() {
     in_machine "$1" cat /tmp/connections | awk '
         /^[0-9]+\.[0-9]+$/ { n++; time[n] = $1; if (n > 1 && $1 - time[n - 1] > pause) { pause = $1 - time[n - 1]; at = n } }
-        /^Tcp: [0-9]/ { count[n] = "sent " $12 ", received " $11 }
+        /^Tcp: [0-9]/ { received[n] = $11; sent[n] = $12 }
         $1 ~ /^[0-9]+:$/ && $4 == "01" { open[n] = open[n] " " $2 "-" $3 }
         END {
             # The pause can fall within one note, so the note before may be needed.
             before = open[at - 1] == "" ? open[at - 2] : open[at - 1]
             if (at < 2 || pause < 0.5 || split(before, old, " ") != 1) { print "cannot tell: pause " pause " s, connections before it:" before; exit 1 }
             for (i = at; i <= n; i++) if (index(open[i] " ", " " old[1] " ")) {
-                if (seen++ && count[i] != first) { print "USED: segments " first ", then " count[i]; exit 1 }
-                if (seen == 1) { first = count[i]; since = time[i] }
-                until = time[i]
+                if (!first) first = i
+                last = i
+                if (received[i] != received[first]) { print "USED: received " received[i] - received[first] " segments"; exit 1 }
             }
-            if (seen) printf "open for %.1f s after the start, without one segment sent or received\n", until - since
+            if (first) printf "open for %.1f s after the start: received nothing, counted %d segments as sent\n", time[last] - time[first], sent[last] - sent[first]
             else print "not open in the fork"
         }'
 }

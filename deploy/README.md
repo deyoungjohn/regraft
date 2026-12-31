@@ -114,9 +114,10 @@ source ~/virtax/env.sh
 deploy/virtax/check.sh               # all three hooks reach the shim, and a program carries on through them
 deploy/virtax/forks.sh --stand-in    # forks after the servers they used are gone, with the hooks and without
 deploy/virtax/gpu.sh --stand-in      # training with a point and one fork
+deploy/virtax/copied.sh              # packets that a fork sends on a copied connection do not reach the server
 ```
 
-All three run `regraft-server` on the CPU driver from `tests/standin/`, so they show how points and forks behave, not that a real GPU works.
+The first three run `regraft-server` on the CPU driver from `tests/standin/`, so they show how points and forks behave, not that a real GPU works.
 
 `install.sh` keeps the images in a registry without a password. Only the server itself can reach it, and the script stops if port 5000 answers on the server's own address.
 
