@@ -1,0 +1,35 @@
+== 002-step-time
+== 003-step-time
+{"event":"checkpoint_begin","t_ms":1495606237,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":1495609181,"bytes":37594112,"ms":2942}
+== 005-step-time
+== 006-step-time
+{"event":"checkpoint_begin","t_ms":1495680949,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":1495683887,"bytes":37594112,"ms":2936}
+== 008-step-time
+== 009-step-time
+{"event":"checkpoint_begin","t_ms":1495755749,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":1495758674,"bytes":37594112,"ms":2924}
+== 010-checkpoints
+{"event":"checkpoint_begin","t_ms":1495783571,"bytes":15218688}
+{"event":"checkpoint_end","t_ms":1495785338,"bytes":15218688,"ms":1766}
+== 011-checkpoints
+{"event":"checkpoint_begin","t_ms":1495815144,"bytes":25177088}
+{"event":"checkpoint_end","t_ms":1495817457,"bytes":25177088,"ms":2312}
+== 012-checkpoints
+{"event":"checkpoint_begin","t_ms":1495856998,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":1495860007,"bytes":37594112,"ms":3007}
+== 014-recovery
+{"event":"server_lost","t_ms":1495893295,"reason":"Connection reset by peer (os error 104)"}
+{"event":"rebuilt","t_ms":1495894434,"server":"127.0.0.1:7443","connect_ms":206,"restore_ms":0,"replay_ms":931,"entries":8275}
+== 016-recovery
+{"event":"server_lost","t_ms":1495905215,"reason":"Connection reset by peer (os error 104)"}
+{"event":"rebuilt","t_ms":1495908183,"server":"127.0.0.1:7443","connect_ms":221,"restore_ms":0,"replay_ms":2744,"entries":24809}
+== 018-recovery
+{"event":"server_lost","t_ms":1495930211,"reason":"Connection reset by peer (os error 104)"}
+{"event":"rebuilt","t_ms":1495937079,"server":"127.0.0.1:7443","connect_ms":239,"restore_ms":0,"replay_ms":6627,"entries":60239}
+== 020-recovery
+{"event":"checkpoint_begin","t_ms":1495952702,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":1495955781,"bytes":37594112,"ms":3078}
+{"event":"server_lost","t_ms":1495955950,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":1495956387,"server":"127.0.0.1:7443","connect_ms":217,"restore_ms":75,"replay_ms":144,"entries":1181}

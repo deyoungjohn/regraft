@@ -8,6 +8,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - run: rustup toolchain install && rustup component add rustfmt
       - run: cargo fmt --all --check
       - run: cargo build --release --locked
       - run: cargo test --locked

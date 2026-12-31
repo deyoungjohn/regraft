@@ -27,7 +27,7 @@ counts() {
 
 echo "== A GPU server on the stand-in driver"
 prepare_servers
-start_server 7443
+must server-starts start_server 7443
 
 echo "== Start a machine"
 start_original "$out/keys/ca.pem" "$out/keys/machine.secret" "$gpu:7443" --service regraft-guest -- regraft-probe

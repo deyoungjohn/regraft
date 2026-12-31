@@ -1,0 +1,2 @@
+regraft: stopped: REPLAY_DIVERGED: the read in log entry 2 differs from what the program saw
+vary.c:31: CUDA error 999 from cuMemcpyDtoH(&value, state, 8)

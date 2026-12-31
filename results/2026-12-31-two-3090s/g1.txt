@@ -1,0 +1,6 @@
+seed 1372390899, results in /opt/regraft/results/20261231-034337
+PASS  direct run repeats: 25.9 s
+PASS  G1 test 2: transformer through libcuda.so.1 over TLS: match, 1 session(s), 27.4 s
+PASS  G1 test 3: random kills: match, 10 of 10 kills hit, 10 moves between servers, 7 finished rebuilds, 322.7 s
+PASS  G1 test 4: varying kernel is caught: 5 of 5 stopped with REPLAY_DIVERGED. Endings: ['stopped: REPLAY_DIVERGED']
+PASS  Control: the same program with a steady kernel goes on: 5 of 5. Endings: ['finished']

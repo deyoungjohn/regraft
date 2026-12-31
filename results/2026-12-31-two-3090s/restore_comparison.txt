@@ -1,0 +1,5 @@
+round 1: plain TCP 4.8 s, Regraft [('QUEBEC_IP', 5737, 337, 1181)] finished
+round 2: plain TCP 3.7 s, Regraft [('QUEBEC_IP', 6497, 327, 1181)] finished
+round 3: plain TCP 4.1 s, Regraft [('QUEBEC_IP', 5560, 340, 1181)] finished
+round 4: plain TCP 7.9 s, Regraft [('QUEBEC_IP', 4237, 328, 1181)] finished
+round 5: plain TCP 4.6 s, Regraft [('QUEBEC_IP', 4394, 397, 1181)] finished

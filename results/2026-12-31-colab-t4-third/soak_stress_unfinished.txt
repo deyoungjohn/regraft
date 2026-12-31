@@ -1,0 +1,8 @@
+seed 308837407, results in /content/regraft/tests/work/results/20261231-001814
+  run 1: match, 10 kills hit, 8 during a checkpoint, 39.5 s
+  run 2: match, 10 kills hit, 6 during a checkpoint, 42.1 s
+  run 3: match, 10 kills hit, 7 during a checkpoint, 45.8 s
+  run 4: match, 10 kills hit, 7 during a checkpoint, 41.6 s
+  run 5: match, 10 kills hit, 8 during a checkpoint, 38.3 s
+  run 6: match, 10 kills hit, 5 during a checkpoint, 42.1 s
+  run 7: match, 10 kills hit, 4 during a checkpoint, 38.5 s

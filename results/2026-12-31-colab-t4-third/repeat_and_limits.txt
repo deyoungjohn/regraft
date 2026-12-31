@@ -1,0 +1,29 @@
+gpu: Tesla T4, CUDA 13.0
+model: 4 layers, width 160, 5 heads, 1260960 parameters
+gpu memory: 37.6 MB
+step 1 loss 4.789966
+step 100 loss 2.110012
+step 200 loss 1.653805
+step 300 loss 1.549171
+step 400 loss 1.553746
+step 500 loss 1.516635
+step 600 loss 1.488516
+step 700 loss 1.490608
+step 800 loss 1.419671
+step 900 loss 1.371389
+step 1000 loss 1.327630
+done: 5043840 bytes written
+repeatable: a47323b2615ac1f2d060f45b862c58f6b3a8b30920f4219f943ce435f54a46cf
+step 500 loss 0.260862
+done: 25144 bytes written
+cc55a86bf6b0c9c459c5a367e91b012964913a72fe0a2c61d57d20e119594113  /tmp/t1
+cc55a86bf6b0c9c459c5a367e91b012964913a72fe0a2c61d57d20e119594113  /tmp/t2
+TINYGRAD REPEATS
+demo/transformer/build/transformer
+timing: 1 modules loaded in 196.4 ms, longest 196.4 ms (limit 5000)
+timing: 2300 kernels ran for 743.5 ms, longest 2.9 ms (limit 2000)
+done: 5043840 bytes written
+demo/tinygrad/train
+timing: 127 modules loaded in 2917.4 ms, longest 132.7 ms (limit 5000)
+timing: 1293 kernels ran for 57.1 ms, longest 0.6 ms (limit 2000)
+done: 25144 bytes written

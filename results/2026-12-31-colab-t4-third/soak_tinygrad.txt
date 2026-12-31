@@ -1,0 +1,6 @@
+seed 1817874505, results in /content/regraft/tests/work/results/20261230-235521
+  run 1: match, 10 kills hit, 5 during a checkpoint, 22.1 s
+  run 2: match, 10 kills hit, 4 during a checkpoint, 23.3 s
+  run 3: match, 10 kills hit, 7 during a checkpoint, 21.4 s
+  run 4: match, 10 kills hit, 3 during a checkpoint, 21.4 s
+PASS  Soak with tinygrad: 40 kills hit, 19 during a checkpoint, 4 runs: 4 matched, 0 stopped

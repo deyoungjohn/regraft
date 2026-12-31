@@ -1,0 +1,26 @@
+gpu: Tesla T4, CUDA 13.0
+model: 4 layers, width 160, 5 heads, 1260960 parameters
+gpu memory: 37.6 MB
+step 1 loss 4.789966
+step 100 loss 2.110012
+step 200 loss 1.653805
+step 300 loss 1.549171
+step 400 loss 1.553746
+step 500 loss 1.516635
+step 600 loss 1.488516
+step 700 loss 1.490608
+step 800 loss 1.419671
+step 900 loss 1.371389
+step 1000 loss 1.327630
+done: 5043840 bytes written
+repeatable: a47323b2615ac1f2d060f45b862c58f6b3a8b30920f4219f943ce435f54a46cf
+NVIDIA's library: /usr/lib64-nvidia/libcuda.so.580.82.07
+gpu: Tesla T4, CUDA 13.0
+model: 4 layers, width 160, 5 heads, 1260960 parameters
+gpu memory: 37.6 MB
+step 1 loss 4.789966
+step 10 loss 3.909536
+step 20 loss 3.531059
+done: 5043840 bytes written
+timing: 1 modules loaded in 134.0 ms, longest 134.0 ms (limit 5000)
+timing: 2300 kernels ran for 663.1 ms, longest 1.4 ms (limit 2000)

@@ -27,7 +27,7 @@ echo "== Images"
 # Public registries limit downloads from shared addresses, so try the mirrors too.
 for registry in mirror.gcr.io/library public.ecr.aws/docker/library docker.io/library none; do
     [[ $registry != none ]] || fail "no public registry answered"
-    if docker pull -q "$registry/registry:2" && docker pull -q "$registry/rust:1-bookworm" &&
+    if docker pull -q "$registry/registry:2" && docker pull -q "$registry/rust:1.101.0-bookworm" &&
         docker pull -q "$registry/debian:bookworm-slim"; then break; fi
 done
 docker rm -f regraft-registry > /dev/null 2>&1 || true
