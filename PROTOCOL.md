@@ -264,7 +264,7 @@ When the shim stops, the stderr line is exactly `regraft: stopped: REASON: detai
 | `REPLAY_DIVERGED` | A replayed result differs from what the program already saw |
 | `CHECKPOINT_DAMAGED` | The stored checkpoint no longer matches its SHA-256 |
 | `LOG_DAMAGED` | A log entry is missing or altered |
-| `NO_SERVER` | No usable server was found within the limits in section 6 |
+| `NO_SERVER` | No usable server was found within the limits in section 6, or a setting in section 8 is missing or refused |
 | `PROTOCOL_BUG` | The two sides disagree about this file |
 
 ## 6. Timeouts
@@ -336,7 +336,7 @@ If the server dies during a rebuild, start again at step 1 with the next server.
 | --- | --- |
 | `REGRAFT_SERVERS` | `host:port`, separated by commas, in order of preference |
 | `REGRAFT_CA_FILE` | CA certificate, PEM |
-| `REGRAFT_SECRET_FILE` | This machine's secret, 64 hex digits |
+| `REGRAFT_SECRET_FILE` | This machine's secret, 64 hex digits. Its file mode matters, see below |
 | `REGRAFT_LOG_LIMIT_MIB` | Default 64 |
 | `REGRAFT_CHECKPOINT_SECS` | Default 30. After a read or sync, take a checkpoint if the oldest log entry is at least this old and 20 times as old as the last checkpoint took. 0 leaves only the size limit |
 | `REGRAFT_LOG` | `off` disables the log and recovery, for measurements only |
@@ -345,6 +345,8 @@ If the server dies during a rebuild, start again at step 1 with the next server.
 | `REGRAFT_FAULT` | Only with the Cargo feature `fault-injection`: `drop-log-entry` or `damage-checkpoint`, applied once, at the next rebuild |
 
 The shim connects at the first call that needs a server, not when it is loaded.
+
+**The secret file's mode.** The shim refuses the file, like the server its own, if other users have any access to it or if its group can write to it, as with `0644` or `0660`. The program then gets `CUDA_ERROR_UNKNOWN` (999) from its first call and every later one, and one line on stderr, `regraft: stopped: NO_SERVER: ` and the reason. The shim contacts no server. With `0640` or `0440`, where the group can only read the file, it prints a warning and goes on. `0600` and `0400` are right.
 
 **Stats lines** have `event` and `t_ms` (monotonic clock), plus:
 
