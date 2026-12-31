@@ -118,6 +118,7 @@ Before sending `WELCOME`, the server must have the whole arena mapped at the wan
 
 - Kernels must be sorted by the bytes of their names. A kernel's position in this list, from 0, is its **kernel index**.
 - Names come from `cuModuleGetFunctionCount`, `cuModuleEnumerateFunctions` and `cuFuncGetName`. Offsets and sizes come from `cuFuncGetParamInfo`, called with rising indexes until it returns `CUDA_ERROR_INVALID_VALUE`.
+- The shim compares the sizes with the ones in the PTX, because it copies that many bytes out of the program's memory. If they differ, it stops with `PROTOCOL_BUG`. If it cannot read a kernel's arguments in the PTX, `cuModuleGetFunction` returns `CUDA_ERROR_NOT_SUPPORTED` for that kernel.
 - After a rebuild, the reply must equal the first one byte for byte. If not, the shim stops with `REPLAY_DIVERGED`.
 
 The server must refuse PTX with `UNSUPPORTED_PTX` in these cases, after removing comments:
@@ -293,6 +294,7 @@ There is no limit on how long an idle session may stay open.
 4. If the parent dies, its children must die too (`PR_SET_PDEATHSIG`). Killing the parent then behaves like losing the server.
 5. For each session it prints `session ID pid PID` to stdout, so that tests can kill either process.
 6. It writes no session data to disk.
+7. At most 16 connections over the session limit are open at once to be told `BUSY`. The server closes any more without a word, which the shim treats as a dead server.
 
 ```
 regraft-server --listen 0.0.0.0:7443 --cert FILE --key FILE --secrets FILE [--max-sessions 8]
@@ -349,7 +351,7 @@ The shim connects at the first call that needs a server, not when it is loaded.
 
 ## 9. Points, forks and hibernation
 
-The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. `regraft-guest` connects to every socket there at once, sends one line and waits for the line `ok`. Sockets that refuse the connection belong to dead processes and are skipped.
+The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. `regraft-guest` connects to every socket there at once, sends one line and waits for the line `ok`. Sockets that refuse the connection belong to dead processes and are skipped. So are links, and sockets that another user than the file's owner listens on.
 
 | Line | What the shim does before answering `ok` |
 | --- | --- |
@@ -369,6 +371,9 @@ The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. `regraft-guest` 
 - A replay difference is caught only if it changes a result that the program has read.
 - `cuLaunchKernel` returns before the server has seen the launch. A launch that NVIDIA's driver would reject at once, such as one with too large a block, is reported later and ends the session. The shim catches what it can locally: a zero grid or block size returns `CUDA_ERROR_INVALID_VALUE` and sends nothing.
 - Any client with the secret can run any GPU code on the server.
+- The server reserves GPU memory before it knows who is calling (section 7). Anyone who can reach its port can therefore hold every session for as long as they keep connecting, without the secret. They get no data and cannot run anything, but real clients see `BUSY` or a closed connection. Let only known addresses reach the port where the provider allows it.
+- `deploy/gpu-server/` runs the server as root. A flaw in the server or in NVIDIA's compiler, used by someone with the secret, would give them that machine or container. Use one that holds nothing else.
+- Any user in a machine can delay its hooks or make them fail, with a socket that never answers. The guest service expects that everyone in a machine trusts each other.
 
 ## 11. Changing this file
 

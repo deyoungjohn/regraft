@@ -46,7 +46,8 @@ echo "== Build"
 CARGO_TARGET_DIR=$home/target "$CARGO_HOME/bin/cargo" build --release --locked --quiet \
     --manifest-path "$src/Cargo.toml" -p regraft-server
 
-if [[ ! -s $home/server.pem || ! -s $home/server.key || ! -s $home/ca.pem ]]; then
+if [[ ! -s $home/server.pem || ! -s $home/server.key || ! -s $home/ca.pem ]] ||
+    ! openssl x509 -checkend 86400 -noout -in "$home/server.pem" > /dev/null; then   # or it ends within a day
     echo "== Certificate"
     work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
     # Each server has its own CA, which signs this one certificate. Its key is then deleted, so nobody can

@@ -1,6 +1,7 @@
 //! Tells every shim in the machine about a hook. See PROTOCOL.md section 9.
 
 use std::io::ErrorKind;
+use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -22,9 +23,9 @@ pub struct Outcome {
 /// Send `line` to every shim at once, and wait for each to answer `ok`.
 pub async fn tell(run_dir: &Path, line: &'static str, wait: Duration) -> std::io::Result<Outcome> {
     let mut asked = JoinSet::new();
-    for path in sockets(run_dir)? {
+    for (path, owner) in sockets(run_dir)? {
         asked.spawn(async move {
-            let answer = tokio::time::timeout(wait, ask(&path, line)).await;
+            let answer = tokio::time::timeout(wait, ask(&path, owner, line)).await;
             let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
             match answer {
                 Ok(Ok(answered)) => Ok(answered),
@@ -44,24 +45,34 @@ pub async fn tell(run_dir: &Path, line: &'static str, wait: Duration) -> std::io
     Ok(outcome)
 }
 
-fn sockets(run_dir: &Path) -> std::io::Result<Vec<PathBuf>> {
+/// Every socket with its owner. Any user can write to this folder, so links to other sockets are left out.
+fn sockets(run_dir: &Path) -> std::io::Result<Vec<(PathBuf, u32)>> {
     let mut found = Vec::new();
     for entry in std::fs::read_dir(run_dir)? {
         let path = entry?.path();
-        if path.extension().is_some_and(|e| e == "sock") {
-            found.push(path);
+        if path.extension().is_none_or(|e| e != "sock") {
+            continue;
+        }
+        // This does not follow links. A file that is gone by now belonged to a shim that has ended.
+        if let Ok(file) = std::fs::symlink_metadata(&path) {
+            if file.file_type().is_socket() {
+                found.push((path, file.uid()));
+            }
         }
     }
     Ok(found)
 }
 
-/// False if the socket was left behind by a process that has ended.
-async fn ask(path: &Path, line: &str) -> std::io::Result<bool> {
+/// False if the socket was left behind by a process that has ended, or was swapped for a link to another user's.
+async fn ask(path: &Path, owner: u32, line: &str) -> std::io::Result<bool> {
     let mut stream = match UnixStream::connect(path).await {
         Ok(stream) => stream,
         Err(e) if matches!(e.kind(), ErrorKind::ConnectionRefused | ErrorKind::NotFound) => return Ok(false),
         Err(e) => return Err(e),
     };
+    if stream.peer_cred()?.uid() != owner {
+        return Ok(false);
+    }
     stream.write_all(format!("{line}\n").as_bytes()).await?;
     let mut answer = [0; 3];
     stream.read_exact(&mut answer).await?;
@@ -137,6 +148,18 @@ mod tests {
         assert_eq!(outcome.failed.len(), 3);
         assert_eq!(outcome.failed[0], "2.sock: the answer was not ok");
         assert_eq!(outcome.failed[2], "4.sock: no answer in 200 ms");
+    }
+
+    #[tokio::test]
+    async fn never_follows_a_link() {
+        let (dir, other) = (Dir::new("link"), Dir::new("link-target"));
+        let target = other.0.join("1.sock");
+        let listener = UnixListener::bind(&target).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        std::os::unix::fs::symlink(&target, dir.0.join("1.sock")).unwrap();
+        std::fs::write(dir.0.join("2.sock"), "").unwrap();
+        assert_eq!(tell(&dir.0, "after-wake", WAIT).await.unwrap(), Outcome::default());
+        assert_eq!(listener.accept().unwrap_err().kind(), ErrorKind::WouldBlock);
     }
 
     #[tokio::test]

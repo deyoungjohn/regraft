@@ -8,6 +8,7 @@ mod connection;
 mod gate;
 mod log;
 mod memory;
+mod ptx;
 mod refused;
 mod session;
 
@@ -353,6 +354,9 @@ export! {
         let found = s.session.modules.get(&id).filter(|m| !m.unloaded).ok_or(cu::INVALID_HANDLE)?;
         let name = CStr::from_ptr(name).to_bytes();
         let index = found.kernels.iter().position(|k| k.name.as_bytes() == name).ok_or(cu::NOT_FOUND)?;
+        if !found.checked[index] {
+            return refuse("a kernel whose arguments Regraft cannot read from the PTX");
+        }
         give(function, module + index as u64 + 1)
     })
 
