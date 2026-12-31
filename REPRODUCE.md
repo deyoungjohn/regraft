@@ -121,8 +121,14 @@ The SHA-256 of the transformer's weights, `seed 1`:
 | --- | --- | --- |
 | `--steps 5000 --width 40 --layers 2 --batch 2 --context 32` | `932b5555a5bdc0f68b3cfa71352b0f85d9131c3bbf324072e3bb6cf65dca4727` | RTX 3090, CPU stand-in |
 | `--steps 1000` | `a47323b2615ac1f2d060f45b862c58f6b3a8b30920f4219f943ce435f54a46cf` | Tesla T4, CPU stand-in |
-| `--steps 2000`, the default of `g1.py` | `3a6659af7cdd866bbdf4543f2e97146c842eb5ff68291e72260f6253da8eff4f` | RTX 3090, driver 595.99.02 |
-| `--steps 3000`, as in `forks.sh` | `4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298` | RTX 3090, driver 615.71.09 |
+| `--steps 2000`, the default of `g1.py` | `3a6659af7cdd866bbdf4543f2e97146c842eb5ff68291e72260f6253da8eff4f` | Two RTX 3090s, CPU stand-in |
+| `--steps 3000`, as in `forks.sh` | `4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298` | Three RTX 3090s, CPU stand-in |
+
+So the CPU gives the weights that the kills and forks on real GPUs ended with. You can check that without a GPU, in about 15 minutes for every 1,000 steps on 2 CPU cores. After `tests/reproduce.sh --stand-in`, run:
+
+```
+LD_LIBRARY_PATH=tests/standin/build demo/transformer/build/transformer --out weights.bin --steps 1000 && sha256sum weights.bin
+```
 
 If `tests/reproduce.sh` says `DIFFERENT` but every test passes, Regraft did what it promises, and your GPU or driver rounds in another way than ours. Please tell us which one it is.
 
