@@ -21,3 +21,4 @@ regraft-proto.workspace = true
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 sha2 = "0.11"
 socket2 = "0.6"
+zeroize = "1"

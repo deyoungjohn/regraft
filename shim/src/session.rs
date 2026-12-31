@@ -16,6 +16,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use zeroize::{Zeroize, Zeroizing};
 
 const MAX_ATTEMPTS: u32 = 10;
 /// Digest reads that may wait for a reply at once.
@@ -407,9 +408,14 @@ impl Session {
 
     /// `HELLO`, and step 1 of a rebuild: compare the server with the first one.
     fn greet(&mut self, c: &mut Connection) -> Result<(), Attempt> {
-        let hello =
-            Message::Hello { version: VERSION, secret: self.config.secret, base: ARENA_BASE, arena_len: ARENA_LEN };
-        let reply = c.ask_message(&hello).and_then(|()| c.reply()).map_err(|e| match e {
+        let mut hello =
+            Message::Hello { version: VERSION, secret: *self.config.secret, base: ARENA_BASE, arena_len: ARENA_LEN };
+        // Holds the secret, so it is overwritten afterwards.
+        let mut frame = Zeroizing::new(encode(&hello).map_err(before_replay)?);
+        if let Message::Hello { secret, .. } = &mut hello {
+            secret.zeroize();
+        }
+        let reply = c.ask(&mut frame).and_then(|()| c.reply()).map_err(|e| match e {
             // Every error in reply to HELLO means "try the next server".
             Failure::Refused(r) => Attempt::Unusable(describe(&r)),
             other => before_replay(other),

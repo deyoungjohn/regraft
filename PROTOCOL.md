@@ -48,6 +48,7 @@ Every message is one frame: a 24-byte header, then the payload. All integers are
 | Any payload | 16 MiB + 64 bytes. Check `length` before allocating |
 | Packed kernel arguments | 32,764 bytes |
 | Requests waiting for a reply | 64 digest reads, or 1 of anything else |
+| Modules in one session | 4,096, with 256 MiB of PTX in total. For one more, `LOAD` fails with the non-fatal CUDA error 2, out of memory. The server keeps every module until the session ends |
 
 ## 3. Messages
 
@@ -270,7 +271,7 @@ When the shim stops, the stderr line is exactly `regraft: stopped: REASON: detai
 
 | Timer | Value | Kept by |
 | --- | --- | --- |
-| **Dead server** | **10 s** without receiving a byte while a reply is due, or without the socket accepting a byte while sending | Shim |
+| **Dead server** | **10 s** without receiving a byte while a reply is due, or, while sending, without receiving a byte or the socket accepting one | Shim |
 | `ALIVE` | Send when 1 s has passed since the last frame sent and any request is unfinished | Server |
 | TCP connect | 5 s | Shim |
 | From TCP connected to `WELCOME` | 20 s | Shim |
@@ -286,6 +287,8 @@ One blocking driver call can still delay `ALIVE`. So **no single kernel in the d
 
 There is no limit on how long an idle session may stay open.
 
+**When queues are full.** With 4,096 GPU operations unfinished, or 16 `PUT`s, the server reads no more until one finishes. It keeps sending `ALIVE`, so the shim waits instead of dropping the connection.
+
 ## 7. Server behaviour
 
 1. A parent process accepts connections and starts one child per connection, passing it the socket. It reads nothing from the socket itself.
@@ -297,6 +300,7 @@ There is no limit on how long an idle session may stay open.
 7. For each session it prints `session ID pid PID` to stdout, with the process from step 4, so that tests can kill either that or the parent.
 8. It writes no session data to disk.
 9. At most 64 connections may wait at steps 1 and 2. For one more, the server closes the oldest one of the address that has the most, where all IPv6 addresses of a /64 count as one. No address is refused as such, because forks may share one.
+10. It refuses to start if other users can read the `--key` or `--secrets` file, or if its group can write to it. It overwrites the secrets in memory once `HELLO` is checked, before it runs any GPU code for the client, and issues no TLS session tickets.
 
 ```
 regraft-server --listen 0.0.0.0:7443 --cert FILE --key FILE --secrets FILE [--max-sessions 8]
@@ -353,7 +357,7 @@ The shim connects at the first call that needs a server, not when it is loaded.
 
 ## 9. Points, forks and hibernation
 
-The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. `regraft-guest` connects to every socket there at once, sends one line and waits for the line `ok`. Sockets that refuse the connection belong to dead processes and are skipped. So are links, and sockets that another user than the file's owner listens on.
+The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. `regraft-guest` connects to every socket there at once, sends one line and waits for the line `ok`. Sockets that refuse the connection belong to dead processes and are skipped. So are links of both kinds, and sockets that another user than the file's owner listens on. For users other than root and the one `regraft-guest` runs as, it asks at most 64 sockets each, and one that fails is logged and does not fail the hook.
 
 | Line | What the shim does before answering `ok` |
 | --- | --- |
@@ -375,7 +379,8 @@ The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. `regraft-guest` 
 - Any client with the secret can run any GPU code on the server.
 - Without the secret, nobody gets a session or GPU memory. A flood of new connections can still cost the server's CPU time and slow down or break off new sessions. It takes many addresses, or more connections per second than the server can start processes for. Sessions that already run keep their connections. Let only known addresses reach the port where the provider allows it.
 - `deploy/gpu-server/` runs the server as a user of its own, not as root. A flaw in the server or in NVIDIA's compiler, used by someone with the secret, could still reach the server's key, the other clients' secrets and other sessions, which all belong to that user.
-- Any user in a machine can delay its hooks or make them fail, with a socket that never answers. The guest service expects that everyone in a machine trusts each other.
+- Any user in a machine can delay its hooks by up to 4.5 s, with a socket that never answers, but cannot make them fail. For the same reason, a hook succeeds although a real program of such a user did not answer. That program is still protected as in section 9, under "If a hook is lost".
+- The shim keeps its secret in memory, because every rebuild needs it. So a point of a running machine holds the secret, like the rest of the program's memory.
 
 ## 11. Changing this file
 

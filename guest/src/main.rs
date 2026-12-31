@@ -50,6 +50,11 @@ impl Guest for Service {
         let outcome = shims::tell(&self.run_dir, line, shims::WAIT)
             .await
             .map_err(|e| Status::internal(format!("cannot read {}: {e}", self.run_dir.display())));
+        if let Ok(o) = &outcome {
+            if !o.ignored.is_empty() {
+                self.log(&format!("hook {line}: went on without {}", o.ignored.join(", ")));
+            }
+        }
         let result = outcome.and_then(|o| match o.failed.is_empty() {
             true => Ok(o.answered),
             false => Err(Status::deadline_exceeded(format!("{} answered, {}", o.answered, o.failed.join(", ")))),

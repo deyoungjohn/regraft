@@ -13,6 +13,7 @@ use std::io::{Read, Write};
 use std::os::fd::{FromRawFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant};
+use zeroize::Zeroize;
 
 pub const SOCKET_FD: RawFd = 3;
 /// A socket pair to the parent. The child asks for a session slot, and the parent answers.
@@ -30,6 +31,12 @@ const MAX_PINNED_BUFFERS: usize = 16;
 /// Reclaim completed CUDA events periodically even when no read or sync arrives.
 const REAP_EVERY_OPS: u64 = 256;
 const MAX_POOLED_EVENTS: usize = 1024;
+/// GPU operations that may be queued at once. Then the server reads no more until some finish.
+const MAX_PENDING_OPS: usize = 4096;
+/// Modules in one session, and their PTX in total. The server never unloads one, because a queued kernel may need it.
+const MAX_MODULES: usize = 4096;
+const MAX_MODULES_PTX: usize = 256 << 20;
+const CUDA_ERROR_OUT_OF_MEMORY: CUresult = 2;
 
 /// Ensure this child dies immediately if its parent dies (PROTOCOL.md section 7).
 fn bind_to_parent(expected_ppid: u32) {
@@ -132,7 +139,7 @@ pub fn run_child(cfg: ChildConfig) -> i32 {
         return 1;
     }
 
-    let (version, secret, wanted_base, wanted_len) = match msg {
+    let (version, mut secret, wanted_base, wanted_len) = match msg {
         Message::Hello { version, secret, base, arena_len } => (version, secret, base, arena_len),
         _ => {
             send_regraft_error(&mut conn, hdr.seq, hdr.seq, 0, code::BAD_FRAME, "first message must be HELLO".into());
@@ -152,11 +159,15 @@ pub fn run_child(cfg: ChildConfig) -> i32 {
         return 1;
     }
 
-    if !secrets.verify(&secret) {
+    // The process that runs clients' GPU code starts as a copy of this one, and has no use for any secret.
+    let known = secrets.verify(&secret);
+    secret.zeroize();
+    conn.wipe_received();
+    drop(secrets);
+    if !known {
         send_regraft_error(&mut conn, 0, 0, chain, code::BAD_SECRET, "authentication failed".into());
         return 1;
     }
-    drop(secrets);
 
     // Only a client that knows a secret takes a session slot and GPU memory.
     let mut slot = [0u8];
@@ -342,6 +353,7 @@ struct SessionState {
     last_completed_seq: u64,
     seen_module_ids: HashSet<u32>,
     modules: HashMap<u32, LoadedModule>,
+    modules_ptx: usize,
     fatal: Option<FatalError>,
     /// In-order queue of GPU ops with a recorded `CUevent` each, so we reset the 60 s
     /// stuck-GPU timer whenever any single op finishes and recycle pinned upload buffers.
@@ -361,6 +373,7 @@ impl SessionState {
             last_completed_seq: 0,
             seen_module_ids: HashSet::new(),
             modules: HashMap::new(),
+            modules_ptx: 0,
             fatal: None,
             pending_ops: VecDeque::new(),
             event_pool: Vec::new(),
@@ -551,6 +564,30 @@ fn acquire_pinned_buf(
     }
 }
 
+/// Wait until fewer than `MAX_PENDING_OPS` are queued.
+fn wait_for_room(
+    gpu: &GpuContext,
+    conn: &mut TlsConn,
+    state: &mut SessionState,
+) -> Result<Result<(), (u64, CUresult)>, PollAbort> {
+    loop {
+        if let Err(pair) = state.poll_progress(gpu) {
+            return Ok(Err(pair));
+        }
+        if state.pending_ops.len() < MAX_PENDING_OPS {
+            return Ok(Ok(()));
+        }
+        if state.is_stuck() {
+            eprintln!("regraft-server: no GPU work finished for 60 s while the queue is full; closing session");
+            return Err(PollAbort::StuckGpu);
+        }
+        if maybe_send_alive(conn, state).is_err() {
+            return Err(PollAbort::Io);
+        }
+        std::thread::sleep(POLL_SLEEP);
+    }
+}
+
 fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
     let mut state = SessionState::new();
 
@@ -650,6 +687,22 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
             continue;
         }
 
+        if !has_reply && state.pending_ops.len() >= MAX_PENDING_OPS {
+            match wait_for_room(gpu, conn, &mut state) {
+                Ok(Ok(())) => {}
+                Ok(Err((failed_seq, rc))) => {
+                    state.set_fatal(FatalError {
+                        failed_seq,
+                        domain: Domain::Cuda,
+                        code: rc,
+                        message: format!("CUDA stream error {rc}"),
+                    });
+                    continue;
+                }
+                Err(PollAbort::StuckGpu | PollAbort::Io) => return 0,
+            }
+        }
+
         match msg {
             Message::Load { module, ptx } => {
                 if module == 0 || !state.seen_module_ids.insert(module) {
@@ -709,6 +762,21 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                     continue;
                 }
 
+                if state.modules.len() >= MAX_MODULES || state.modules_ptx + ptx.len() > MAX_MODULES_PTX {
+                    let reply = Message::Error {
+                        failed_seq: req_seq,
+                        domain: Domain::Cuda,
+                        fatal: false,
+                        code: CUDA_ERROR_OUT_OF_MEMORY,
+                        message: "this session has loaded too many modules".into(),
+                    };
+                    if conn.send_frame(&reply, req_seq, chain, Some(deadline_from_now(timeout::DEAD_SERVER))).is_err() {
+                        return 0;
+                    }
+                    state.last_completed_seq = req_seq;
+                    continue;
+                }
+
                 match gpu.load_module(&ptx) {
                     Ok((loaded_mod, kernels)) => {
                         // Also check if the context entered a fatal error state during/after load.
@@ -733,6 +801,7 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                             }
                         }
                         state.modules.insert(module, loaded_mod);
+                        state.modules_ptx += ptx.len();
                         let reply = Message::Loaded { module, kernels };
                         if conn
                             .send_frame(&reply, req_seq, chain, Some(deadline_from_now(timeout::DEAD_SERVER)))

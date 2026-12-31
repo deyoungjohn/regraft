@@ -1,9 +1,11 @@
 //! Command-line arguments, TLS 1.3 setup and secret verification. See PROTOCOL.md sections 1 and 7.
 
 use rustls::pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer};
-use std::path::PathBuf;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use subtle::ConstantTimeEq;
+use zeroize::Zeroizing;
 
 pub const DEFAULT_LISTEN: &str = "0.0.0.0:7443";
 pub const DEFAULT_MAX_SESSIONS: usize = 8;
@@ -109,31 +111,48 @@ pub fn load_tls_config(cert_path: &PathBuf, key_path: &PathBuf) -> Result<Arc<ru
         return Err(format!("certificate file {} contains no certificates", cert_path.display()));
     }
 
+    check_private(key_path)?;
     let key = PrivateKeyDer::from_pem_file(key_path)
         .map_err(|e| format!("cannot read private key file {}: {e}", key_path.display()))?;
 
     // ring asks the OS for randomness on every handshake (PROTOCOL.md section 1).
     #[allow(deprecated)]
     let provider = rustls::crypto::ring::default_provider();
-    let config = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
+    let mut config = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
         .with_protocol_versions(&[&rustls::version::TLS13])
         .map_err(|e| format!("cannot configure TLS 1.3: {e}"))?
         .with_no_client_auth()
         .with_single_cert(certs, key)
         .map_err(|e| format!("invalid certificate or key: {e}"))?;
 
+    // Every connection has its own process, so a ticket could never be used.
+    config.send_tls13_tickets = 0;
+
     Ok(Arc::new(config))
 }
 
-/// Set of valid 32-byte secrets loaded from `--secrets`.
-pub struct Secrets(Vec<[u8; 32]>);
+/// Refuse a key or secrets file that others can read, or that the group can change. The group may read it, so that
+/// root can own the file while the server runs as another user.
+fn check_private(path: &Path) -> Result<(), String> {
+    let mode =
+        std::fs::metadata(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?.permissions().mode();
+    match mode & 0o027 {
+        0 => Ok(()),
+        _ => Err(format!("{} is open to other users (mode {:o}). Run: chmod 600", path.display(), mode & 0o777)),
+    }
+}
+
+/// Set of valid 32-byte secrets loaded from `--secrets`. Overwritten in memory when dropped.
+pub struct Secrets(Vec<Zeroizing<[u8; 32]>>);
 
 impl Secrets {
     /// Load secrets from file: one 64-hex-digit secret per line; blank lines and `#` comments ignored.
     /// Error messages never quote any secret bytes.
     pub fn load(path: &PathBuf) -> Result<Self, String> {
-        let text =
-            std::fs::read_to_string(path).map_err(|e| format!("cannot read secrets file {}: {e}", path.display()))?;
+        check_private(path)?;
+        let text = std::fs::read_to_string(path)
+            .map(Zeroizing::new)
+            .map_err(|e| format!("cannot read secrets file {}: {e}", path.display()))?;
         let mut list = Vec::new();
         for (idx, raw_line) in text.lines().enumerate() {
             let line = raw_line.trim();
@@ -142,7 +161,7 @@ impl Secrets {
             }
             let secret = parse_hex_secret(line)
                 .ok_or_else(|| format!("invalid secret on line {} of {}", idx + 1, path.display()))?;
-            list.push(secret);
+            list.push(Zeroizing::new(secret));
         }
         Ok(Self(list))
     }
@@ -151,7 +170,7 @@ impl Secrets {
     pub fn verify(&self, candidate: &[u8; 32]) -> bool {
         let mut matched = subtle::Choice::from(0u8);
         for s in &self.0 {
-            matched |= s.ct_eq(candidate);
+            matched |= s.as_slice().ct_eq(candidate);
         }
         bool::from(matched)
     }
@@ -198,11 +217,24 @@ mod tests {
     }
 
     #[test]
+    fn files_open_to_others_are_refused() {
+        let path = std::env::temp_dir().join(format!("regraft-server-{}-secrets", std::process::id()));
+        std::fs::write(&path, "ab".repeat(32)).unwrap();
+        for (mode, fine) in
+            [(0o600, true), (0o400, true), (0o640, true), (0o644, false), (0o660, false), (0o604, false)]
+        {
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode)).unwrap();
+            assert_eq!(Secrets::load(&path).is_ok(), fine, "mode {mode:o}");
+        }
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
     fn constant_time_secret_check() {
         let s1 = [0xAA; 32];
         let s2 = [0xBB; 32];
         let wrong = [0xCC; 32];
-        let secrets = Secrets(vec![s1, s2]);
+        let secrets = Secrets(vec![s1.into(), s2.into()]);
         assert!(secrets.verify(&s1));
         assert!(secrets.verify(&s2));
         assert!(!secrets.verify(&wrong));

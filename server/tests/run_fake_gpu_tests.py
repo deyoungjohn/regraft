@@ -11,6 +11,9 @@ Tests:
   7f. Clients without a secret hold no session and no GPU, and cannot keep real clients out, idle or in a flood
   7g. A wrong GPU address is tried again up to 5 times, and what the client sent after HELLO survives that
   7h. Killing the parent, the child or the session's process during GPU setup ends the connection at once
+  7i. A session holds at most 4,096 modules and 256 MiB of PTX; one more fails as out of memory, and it goes on
+  7j. 10,000 operations behind a slow kernel: the server stops reading, keeps saying ALIVE, and then runs them all
+  7k. A server with a secrets file or key that others can read does not start
   7. Wrong secret (BAD_SECRET), child kill, parent kill (PR_SET_PDEATHSIG)
   8. (--long) 66 kernels of 1 s each followed by SYNC -> stays open past 60 s and completes
 
@@ -157,6 +160,8 @@ def setup_tls_and_driver(tmp: Path, repo_root: Path) -> tuple[Path, Path, Path, 
 
     secrets = tmp / "secrets.txt"
     secrets.write_text(SECRET_HEX + "\n", encoding="utf-8")
+    secrets.chmod(0o600)  # the server refuses a file that others can read
+    srv_key.chmod(0o600)
     wrong_secret = tmp / "wrong_secret.txt"
     wrong_secret.write_text(WRONG_SECRET_HEX + "\n", encoding="utf-8")
     return ca_pem, srv_pem, srv_key, secrets, wrong_secret
@@ -322,6 +327,74 @@ def kills_during_setup(bin_path, tmp, ca_pem, cert, key, secrets, secret) -> Non
             for f in files:
                 f.close()
     print("PASS 7h: Killing the session, the child or the parent during GPU setup ends the connection at once")
+
+
+def load(c: Client, module: int, ptx: bytes) -> tuple[int, bytes]:
+    kind, payload, _, _ = c.recv_reply(*c.send(0x02, struct.pack("<I", module) + ptx))
+    return kind, payload
+
+
+def unread(port: int) -> int:
+    """Bytes that wait in the sockets of the server on `port`."""
+    rows = [line.split() for line in Path("/proc/net/tcp").read_text().splitlines()[1:]]
+    return sum(int(r[4].split(":")[1], 16) for r in rows if r[1].endswith(f":{port:04X}") and r[3] == "01")
+
+
+def sessions_have_limits(port: int, ca_pem: str, secret: bytes) -> None:
+    ptx = b".version 8.0\n.visible .entry alpha_add(.param .u64 .ptr .global a){}\n"
+
+    def refused(answer: tuple[int, bytes]) -> bool:
+        return answer[0] == 0x8F and struct.unpack_from("<QHHI", answer[1], 0)[1:] == (1, 0, 2)
+
+    c, _, _ = open_session(port, ca_pem, secret)
+    for module in range(1, 4097):
+        assert load(c, module, ptx)[0] == 0x82, f"module {module}"
+    assert refused(load(c, 4097, ptx))
+    c.send(0x03, struct.pack("<QQII", ARENA_BASE, 1, 10, 4))
+    c.send(0x06, struct.pack("<II3I3III", 4096, 0, 1, 1, 1, 1, 1, 1, 0, 16) + struct.pack("<QII", ARENA_BASE, 5, 1))
+    seq, chain = c.send(0x07, struct.pack("<QQII", ARENA_BASE, 4, 0, 0))
+    assert c.recv_reply(seq, chain)[1][8:] == struct.pack("<I", 15)
+    c.recv_reply(seq, chain)
+    c.close()
+
+    c, _, _ = open_session(port, ca_pem, secret)
+    big = ptx + b"/" * ((16 << 20) - len(ptx))
+    for module in range(1, 17):
+        assert load(c, module, big)[0] == 0x82, f"16 MiB module {module}"
+    assert refused(load(c, 17, ptx))
+    c.close()
+    print("PASS 7i: Module 4,097, and PTX over 256 MiB, fail as out of memory, and the session goes on")
+
+    c, _, _ = open_session(port, ca_pem, secret)
+    assert load(c, 1, ptx)[0] == 0x82
+    c.send(0x03, struct.pack("<QQII", ARENA_BASE, 1, 0, 4))
+    c.send(0x06, struct.pack("<II3I3III", 1, 2, 1, 1, 1, 1, 1, 1, 0, 4) + struct.pack("<I", 4000))
+    for _ in range(10_000):
+        c.send(0x06, struct.pack("<II3I3III", 1, 0, 1, 1, 1, 1, 1, 1, 0, 16) + struct.pack("<QII", ARENA_BASE, 1, 1))
+    seq, chain = c.send(0x07, struct.pack("<QQII", ARENA_BASE, 4, 0, 0))
+    time.sleep(1)
+    assert unread(port) > 100_000, f"the server left only {unread(port)} bytes unread"
+    kind, payload, alives, gap = c.recv_reply(seq, chain)
+    assert (kind, payload[8:]) == (0x87, struct.pack("<I", 10_000)), f"{kind:#x} {payload[:64]!r}"
+    assert alives >= 2 and gap < 2.0, f"alives={alives} gap={gap:.2f}"
+    c.recv_reply(seq, chain)
+    c.close()
+    print(f"PASS 7j: 10,000 operations behind a 4 s kernel all ran (alives={alives}, max_gap={gap:.2f}s)")
+
+
+def open_files_are_refused(bin_path, tmp, cert, key, secrets) -> None:
+    for path in (secrets, key):
+        path.chmod(0o644)
+        err = tmp / "open.err"
+        proc, *files = start_server(bin_path, tmp, find_free_port(), cert, key, secrets, tmp / "open.out", err)
+        try:
+            assert proc.wait(timeout=5) != 0 and "open to other users" in err.read_text()
+        finally:
+            proc.kill()
+            path.chmod(0o600)
+            for f in files:
+                f.close()
+    print("PASS 7k: A server with a secrets file or key that others can read does not start")
 
 
 def main() -> int:
@@ -537,6 +610,8 @@ def main() -> int:
             strangers_cannot_keep_clients_out(proc.pid, port, str(ca_pem), secret)
             wrong_addresses_are_tried_again(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secrets, secret)
             kills_during_setup(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secrets, secret)
+            sessions_have_limits(port, str(ca_pem), secret)
+            open_files_are_refused(bin_path, tmp, srv_pem, srv_key, secrets)
 
             # 8. Kill child directly (parent survives), then kill parent (active child dies)
             c = Client(port, str(ca_pem))
