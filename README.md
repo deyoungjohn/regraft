@@ -13,6 +13,8 @@ Virtax machine, no GPU                          GPU server A (dies)
   regraft-guest (Virtax guest service)     \--->  GPU server B (rebuilds, carries on)
 ```
 
+**Check it yourself:** [REPRODUCE.md](REPRODUCE.md) repeats these results without a GPU, on one free GPU, or on three rented ones. [`results/`](results/README.md) has the raw logs and shows which one is behind each number here.
+
 ## What has been shown, and where
 
 | | On real GPUs | On a CPU stand-in for the GPU |
@@ -25,7 +27,7 @@ Virtax machine, no GPU                          GPU server A (dies)
 | The same with Virtax's hooks turned off | **Passed** | Passed |
 | Hooks off, and the original still uses the connection that two forks copied | All three finished with the right weights. The log says `FAILED` because [a check gave a false alarm](#a-false-alarm-in-the-log) | Passed |
 
-The last four rows ran on three rented RTX 3090s, from Virtax machines on a GitHub runner ([log](https://github.com/deyoungjohn/regraft/actions/runs/52925301753)).
+The last four rows ran on three rented RTX 3090s, from Virtax machines on a GitHub runner ([log](results/2026-12-31-virtax-three-3090s/run-52925301753.log)).
 
 The stand-in runs the same shim, server and Virtax, with a driver that computes on the CPU. It shows how points and forks behave. It does not show that a real GPU does the same.
 
@@ -49,17 +51,13 @@ The stand-in runs the same shim, server and Virtax, with a driver that computes 
 
 ## Try it without a GPU
 
-This runs the kill tests on the CPU stand-in. It needs Linux on x86_64, stable Rust, a C compiler, `make`, `curl`, `openssl` and Python 3.10 or later.
+This runs the kill and fault tests on the CPU stand-in, in about 5 to 10 minutes. It needs Linux on x86_64, `rustup`, a C compiler, `make`, `curl`, `openssl`, `patch` and Python 3.10 or later.
 
 ```
-deploy/virtax/cuda-header.sh /tmp/cuda && export CUDA_INCLUDE=/tmp/cuda
-cargo build --release --locked
-make -C demo/transformer && make -C tests/programs && make -C tests/standin
-SERVER_LIB=$PWD/tests/standin/build tests/setup_local.sh tests/work "$PWD/target/release/regraft-server"
-python3 tests/g1.py --config tests/work/config.json --steps 300 --log-every 1 -- --width 40 --layers 2 --batch 2 --context 32
+tests/reproduce.sh --stand-in
 ```
 
-It trains a small transformer directly, then through Regraft, then through Regraft with 10 random server kills, and compares the weights. Then it checks that a kernel with varying results is caught.
+It trains a small transformer directly, then through Regraft, then through Regraft with 10 random server kills, and compares the weights. Then it checks that a kernel with varying results, a missing log entry and a damaged checkpoint are all caught. [REPRODUCE.md](REPRODUCE.md#1-without-a-gpu) has the install commands and the expected output.
 
 ## Run it with GPUs
 
@@ -71,7 +69,7 @@ It trains a small transformer directly, then through Regraft, then through Regra
 
 2. **Start a Virtax machine** with the shim and the guest service. [`deploy/README.md`](deploy/README.md) has the images, the options for `vx machine create`, and a GitHub workflow that trains on your GPU server from a Virtax machine on a GitHub runner.
 
-3. **Run your program.** It needs no changes if it uses only the [supported calls](#supported-calls). Outside Virtax, install `target/release/libcuda.so` in a folder as `libcuda.so.1` and point `LD_LIBRARY_PATH` at it.
+3. **Run your program.** It needs no changes if it uses only the [supported calls](#supported-calls). Outside Virtax, run `cargo build --release --locked`, install `target/release/libcuda.so` in a folder as `libcuda.so.1` and point `LD_LIBRARY_PATH` at it.
 
 Choose servers close to the machine. [The measurements](#over-the-internet) show why.
 
@@ -108,6 +106,8 @@ Measured on 30 and 31 December 2026.
 | A log entry removed, or a checkpoint damaged, on purpose | One Tesla T4 | Each caught 20 of 20 times |
 
 On the single T4, both servers shared one GPU.
+
+The transformer's weights also came out the same on the T4, the RTX 3090s and the CPU stand-in, wherever we compared the same options ([table](REPRODUCE.md#what-should-be-the-same-and-what-will-not)). Its GPU code uses only operations that round in one way. Regraft does not promise this for other programs.
 
 ## Measurements
 
@@ -179,7 +179,7 @@ Recoveries over a longer distance, with a round trip of 125 ms. These are all si
 
 In the case `shared`, the hooks are off and no server is killed, so two forks start with a copy of a connection that the original still uses. All three machines finished with the right weights, and the original kept its connection. The run was still marked as failed, because the kernel of each fork had counted at least one sent TCP segment on the copied connection. Neither fork received anything on it.
 
-A [separate test](https://github.com/deyoungjohn/regraft/actions/runs/52930284092) with four forks and a program that never stops sending showed what happens to such packets. Each fork got two packets out in its first moments, and Virtax's host dropped them, so they did not reach the server. After that, the fork's own kernel refused to send, but still counted each try.
+A [separate test](results/2026-12-31-virtax-three-3090s/copied-connection.txt) with four forks and a program that never stops sending showed what happens to such packets. Each fork got two packets out in its first moments, and Virtax's host dropped them, so they did not reach the server. After that, the fork's own kernel refused to send, but still counted each try. The check is corrected since, and `deploy/virtax/copied.sh` repeats the separate test.
 
 This protection comes from Virtax, not from Regraft. We tested it with Virtax 0.1.27 on one Virtax server, and not with a fork that starts on another one.
 
@@ -222,6 +222,7 @@ Regraft did not invent GPU failover, and it is not the first GPU support for Vir
 | `guest/` | `regraft-guest`, the Virtax guest service |
 | `demo/` | Demo programs |
 | `tests/` | Kill, replay and fault tests |
+| [`results/`](results/README.md) | Raw logs of the runs on real GPUs |
 | `deploy/` | Machine image, GPU server setup, CI |
 
 ## Licence
