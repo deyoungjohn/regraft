@@ -8,6 +8,7 @@ Tests:
   4. 1 MiB PUT behind a >10 s kernel queue with ALIVE heartbeats (no silence > 2 s)
   5. Half-frame mid-queue: ALIVE keeps arriving before the second half of the frame is sent
   6. Faulting kernel followed by LOAD -> fatal CUDA error 700 (not harmless load error), sticky on later calls
+  7f. Idle connections over the session limit start only a limited number of children
   7. Wrong secret (BAD_SECRET), child kill, parent kill (PR_SET_PDEATHSIG)
   8. (--long) 66 kernels of 1 s each followed by SYNC -> stays open past 60 s and completes
 
@@ -383,6 +384,36 @@ def main() -> int:
             assert (fseq, dom, fatal, err_code) == (bad_seq, 1, 1, 1), f"7e got {(fseq, dom, fatal, err_code)}"
             c.close()
             print("PASS 7b-7e: Fault blame attribution (SEQ_UNKNOWN for multi-op/PUT/RUN, self-blame for bad launch)")
+
+            # 7f: 60 idle connections: 8 sessions and 16 children that answer BUSY, and the rest are closed at once
+            def children() -> int:
+                return len(subprocess.run(["pgrep", "-P", str(proc.pid)], capture_output=True, text=True).stdout.split())
+
+            def closed(sock: socket.socket) -> bool:
+                sock.settimeout(0.05)
+                try:
+                    return sock.recv(1) == b""
+                except TimeoutError:
+                    return False
+                except ConnectionResetError:
+                    return True
+
+            def wait_for_children_to_end() -> None:
+                deadline = time.monotonic() + 5
+                while children():
+                    assert time.monotonic() < deadline, "children of closed connections did not end"
+                    time.sleep(0.1)
+
+            wait_for_children_to_end()  # those of the sessions above
+            idle = [socket.create_connection(("127.0.0.1", port), timeout=10) for _ in range(60)]
+            time.sleep(1.5)
+            count = children()
+            shed = sum(closed(sock) for sock in idle)
+            assert count == 24 and shed == 36, f"{count} children, {shed} connections closed"
+            for sock in idle:
+                sock.close()
+            wait_for_children_to_end()
+            print(f"PASS 7f: 60 idle connections started {count} children, and {shed} were closed at once")
 
             # 8. Kill child directly (parent survives), then kill parent (active child dies)
             c = Client(port, str(ca_pem))

@@ -17,6 +17,10 @@ use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
+/// Connections over the session limit that are told `BUSY` at the same time. Any more are closed at once, so that
+/// strangers cannot make this process start children without end.
+const MAX_BUSY: usize = 16;
+
 fn main() {
     let mode = match parse_args(std::env::args()) {
         Ok(m) => m,
@@ -65,6 +69,7 @@ fn run_parent(cfg: ParentConfig) -> i32 {
     eprintln!("regraft-server: listening on {local_addr} (max sessions {})", cfg.max_sessions);
 
     let active = Arc::new(AtomicUsize::new(0));
+    let busy = Arc::new(AtomicUsize::new(0));
     let cfg = Arc::new(cfg);
     let exe = Arc::new(exe);
     let parent_pid = std::process::id();
@@ -92,9 +97,11 @@ fn run_parent(cfg: ParentConfig) -> i32 {
                 serve_connection(stream, &exe_clone, &cfg_clone, parent_pid);
                 active_clone.fetch_sub(1, Ordering::SeqCst);
             });
-        } else {
+        } else if try_acquire_slot(&busy, MAX_BUSY) {
+            let busy_clone = Arc::clone(&busy);
             std::thread::spawn(move || {
                 spawn_busy_child(stream, &exe_clone, &cfg_clone, parent_pid);
+                busy_clone.fetch_sub(1, Ordering::SeqCst);
             });
         }
     }
@@ -228,7 +235,8 @@ fn spawn_busy_child(stream: TcpStream, exe: &PathBuf, cfg: &ParentConfig, parent
 /// without clobbering either if they overlap with 3 or 4.
 unsafe fn dup_for_child(mut sock_fd: RawFd, mut pipe_fd: RawFd) -> std::io::Result<()> {
     if pipe_fd == SOCKET_FD {
-        let moved = libc::dup(pipe_fd);
+        // Above both targets, and closed when the child's program starts.
+        let moved = libc::fcntl(pipe_fd, libc::F_DUPFD_CLOEXEC, STATUS_PIPE_FD + 1);
         if moved < 0 {
             return Err(std::io::Error::last_os_error());
         }
