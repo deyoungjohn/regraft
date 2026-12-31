@@ -1,0 +1,4 @@
+seed 3350563558, results in /content/regraft/tests/work/results/20261230-232104
+PASS  drop-log-entry: 20 of 20 ended with `stopped: LOG_DAMAGED`. Endings: ['stopped: LOG_DAMAGED']
+PASS  damage-checkpoint: 20 of 20 ended with `stopped: CHECKPOINT_DAMAGED`. Endings: ['stopped: CHECKPOINT_DAMAGED']
+PASS  Control: the same library without a fault: 20 of 20 ended with `match`. Endings: ['match']

@@ -1,0 +1,28 @@
+{
+  "gpus": [
+    [
+      "GPU-373c69ad-5707-a51f-3b0e-f87af2924eb1"
+    ],
+    [
+      "GPU-fe3e498b-242d-5065-7fdd-f94fa9358f9a"
+    ]
+  ],
+  "results": [
+    {
+      "test": "direct run repeats",
+      "passed": true,
+      "detail": "25.9 s"
+    },
+    {
+      "test": "G1 test 2: transformer through libcuda.so.1 over TLS",
+      "passed": true,
+      "detail": "match, 1 session(s), 26.7 s"
+    },
+    {
+      "test": "G1 test 3: random kills",
+      "passed": true,
+      "detail": "match, 10 of 10 kills hit, 10 moves between servers, 7 finished rebuilds, 140.1 s"
+    }
+  ],
+  "seed": 1372390899
+}

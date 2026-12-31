@@ -1,0 +1,115 @@
+{
+  "gpus": [
+    [
+      "GPU-22f6c66f-97cc-49f7-6099-3a1d0f27d563"
+    ],
+    [
+      "GPU-22f6c66f-97cc-49f7-6099-3a1d0f27d563"
+    ]
+  ],
+  "tables": [
+    {
+      "title": "Time per training step, 3 runs of 1000 steps each, one read every 10 steps",
+      "head": [
+        "Run",
+        "Median ms",
+        "90% below, ms",
+        "Against direct"
+      ],
+      "rows": [
+        [
+          "Direct GPU",
+          "32.61",
+          "32.73",
+          "1.00x"
+        ],
+        [
+          "Remote, log off",
+          "32.63",
+          "32.80",
+          "1.00x"
+        ],
+        [
+          "Remote, log and checkpoints",
+          "32.57",
+          "32.76",
+          "1.00x"
+        ]
+      ]
+    },
+    {
+      "title": "Checkpoint transfer",
+      "head": [
+        "Size, MB",
+        "Checkpoints",
+        "Median ms",
+        "Mbit/s"
+      ],
+      "rows": [
+        [
+          "15.2",
+          3,
+          "178",
+          "684"
+        ],
+        [
+          "25.2",
+          3,
+          "453",
+          "445"
+        ],
+        [
+          "37.6",
+          3,
+          "629",
+          "478"
+        ]
+      ]
+    },
+    {
+      "title": "Recovery from a killed server",
+      "head": [
+        "Checkpoint restored",
+        "Log entries replayed",
+        "Connect ms",
+        "Restore ms",
+        "Replay ms",
+        "From loss noticed to rebuilt, ms"
+      ],
+      "rows": [
+        [
+          "None",
+          7094,
+          "218",
+          "1",
+          "1957",
+          "2177"
+        ],
+        [
+          "None",
+          24809,
+          "232",
+          "1",
+          "6826",
+          "7060"
+        ],
+        [
+          "None",
+          60239,
+          "238",
+          "1",
+          "16597",
+          "16837"
+        ],
+        [
+          "37.6 MB",
+          1181,
+          "259",
+          "806",
+          "322",
+          "1387"
+        ]
+      ]
+    }
+  ]
+}

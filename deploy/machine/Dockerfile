@@ -3,7 +3,7 @@
 # No certificate or secret belongs in an image. deploy/README.md says how a machine gets them.
 ARG REGISTRY=docker.io/library
 
-FROM ${REGISTRY}/rust:1-bookworm AS build
+FROM ${REGISTRY}/rust:1.101.0-bookworm AS build
 WORKDIR /src
 COPY . .
 RUN cargo build --release --locked -p regraft-shim

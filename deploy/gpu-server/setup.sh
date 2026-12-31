@@ -37,7 +37,8 @@ if [[ ! -x $CARGO_HOME/bin/cargo ]]; then
     sum=$(curl -fsS --retry 3 "$url.sha256" | cut -d' ' -f1)
     echo "$sum  $home/rustup-init" | sha256sum -c --quiet || fail "the Rust installer did not download correctly"
     chmod +x "$home/rustup-init"
-    "$home/rustup-init" -y --quiet --profile minimal --default-toolchain stable --no-modify-path > /dev/null
+    version=$(sed -n 's/^channel = "\(.*\)"/\1/p' "$src/rust-toolchain.toml")
+    "$home/rustup-init" -y --quiet --profile minimal --default-toolchain "$version" --no-modify-path > /dev/null
     rm "$home/rustup-init"
 fi
 

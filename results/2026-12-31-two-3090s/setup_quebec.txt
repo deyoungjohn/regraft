@@ -1,0 +1,20 @@
+== GPU
+NVIDIA GeForce RTX 3090, 595.99.02, 24576 MiB
+== Tools
+== Build
+== Certificate
+== Start
+regraft-server is listening on port 7443
+== GPU address test, on this server
+session  1/10: OK   address=0x300000000000 tries=1 gpu='NVIDIA GeForce RTX 3090' driver=595.99.02 cuda=13020
+session  2/10: OK   address=0x300000000000 tries=1 gpu='NVIDIA GeForce RTX 3090' driver=595.99.02 cuda=13020
+session  3/10: OK   address=0x300000000000 tries=1 gpu='NVIDIA GeForce RTX 3090' driver=595.99.02 cuda=13020
+session  4/10: OK   address=0x300000000000 tries=1 gpu='NVIDIA GeForce RTX 3090' driver=595.99.02 cuda=13020
+session  5/10: OK   address=0x300000000000 tries=1 gpu='NVIDIA GeForce RTX 3090' driver=595.99.02 cuda=13020
+session  6/10: OK   address=0x300000000000 tries=1 gpu='NVIDIA GeForce RTX 3090' driver=595.99.02 cuda=13020
+session  7/10: OK   address=0x300000000000 tries=1 gpu='NVIDIA GeForce RTX 3090' driver=595.99.02 cuda=13020
+session  8/10: OK   address=0x300000000000 tries=1 gpu='NVIDIA GeForce RTX 3090' driver=595.99.02 cuda=13020
+session  9/10: OK   address=0x300000000000 tries=1 gpu='NVIDIA GeForce RTX 3090' driver=595.99.02 cuda=13020
+session 10/10: OK   address=0x300000000000 tries=1 gpu='NVIDIA GeForce RTX 3090' driver=595.99.02 cuda=13020
+
+Summary: 10/10 sessions received 0x300000000000

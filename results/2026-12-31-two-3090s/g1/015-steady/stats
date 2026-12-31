@@ -1,0 +1,2 @@
+{"event":"server_lost","t_ms":1493674371,"reason":"Connection reset by peer (os error 104)"}
+{"event":"rebuilt","t_ms":1493675448,"server":"QUEBEC_IP:31289","connect_ms":550,"restore_ms":127,"replay_ms":398,"entries":39}
