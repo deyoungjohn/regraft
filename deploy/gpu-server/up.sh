@@ -4,9 +4,9 @@
 #   deploy/gpu-server/up.sh [--github] [--address HOST:PORT] SSH_DESTINATION [SSH_OPTIONS...]
 #   deploy/gpu-server/up.sh root@203.0.113.7 -p 22011 -i ~/.ssh/id_ed25519
 #
-# --address is how clients reach port 7443 of the server. Without it, the script uses the mapping RunPod
-# publishes, or else the SSH host and port 7443. --github also lets a GitHub run stop and start regraft-server there,
-# with a key that can do nothing else. See deploy/README.md.
+# --address is how clients reach port 7443 of the server. Without it, the script uses the mapping that
+# RunPod or Vast.ai publishes, or else the SSH host and port 7443. --github also lets a GitHub run stop and start
+# regraft-server there, with a key that can do nothing else. See deploy/README.md.
 set -euo pipefail
 umask 077
 

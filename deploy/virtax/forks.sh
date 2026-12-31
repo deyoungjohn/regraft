@@ -10,12 +10,12 @@
 #
 #   recovery  Not a test: measures how long a machine needs to recover, against the length of its log.
 #
-# In each case but the last, every copy must end with the weights of a run that nothing disturbed, and no fork may get a single byte
-# through the connection it copied.
+# In each case but the last, every copy must end with the weights of a run that nothing disturbed, and no fork may get
+# a single byte through the connection it copied.
 #
 # It needs three servers with the same GPU model, driver and CUDA version, and the variables that read_settings in
-# lib.sh explains. Without REGRAFT_CONTROL it says when to stop and start a server, and waits for that. A person needs
-# time for it, so set TRAINING="--steps 6000 --log-every 10" then.
+# lib.sh explains. Without REGRAFT_CONTROL it says when to stop and start a server, and waits for that. It then also
+# trains for longer, because a person needs time to do it before the training ends.
 #
 # --check     only sees whether this computer reaches and controls every server, which needs no Virtax
 # --stand-in  uses servers that run here on the CPU driver from tests/standin/. That says nothing about a real GPU
@@ -31,9 +31,11 @@ cases=("$@")
 for name in "${cases[@]}"; do
     case $name in hooks | no-hooks | shared | recovery) ;; *) echo "unknown case or option: $name" >&2; exit 2 ;; esac
 done
-training=${TRAINING:---steps 3000 --log-every 10}
-[[ $option != --stand-in ]] || training="--steps 2000 --log-every 10 --width 40 --layers 2 --batch 2 --context 32"
 read_settings "$option"
+steps=3000
+[[ -s $out/control ]] || steps=8000
+training=${TRAINING:---steps $steps --log-every 10}
+[[ ! $stand_in ]] || training="--steps 2000 --log-every 10 --width 40 --layers 2 --batch 2 --context 32"
 
 echo "== Reach every server from here"
 [[ ${#addresses[@]} == 3 ]] || { echo "REGRAFT_SERVERS must name three servers, not ${#addresses[@]}" >&2; exit 2; }
@@ -45,20 +47,11 @@ kinds=$(sed -n 's/.*\(gpu=.*\)/\1/p' "$out"/server-answers-[123] | sort -u)
 # shellcheck disable=SC2317,SC2329  # these are called through check
 {
 ended() {
-    for _ in {1..600}; do
-        if in_machine "$1" grep '^ended' /tmp/train.log; then break; fi
-        sleep 0.5
-    done
+    within "$patience" in_machine "$1" grep '^ended' /tmp/train.log
     in_machine "$1" grep -q '^ended 0' /tmp/train.log
 }
-# stats_have MACHINE TEXT: whether the shim reports that within a minute
-stats_have() {
-    for _ in {1..120}; do
-        if in_machine "$1" grep "$2" /tmp/stats 2> /dev/null; then return 0; fi
-        sleep 0.5
-    done
-    return 1
-}
+# stats_have MACHINE TEXT: whether the shim reports that
+stats_have() { within "$patience" in_machine "$1" grep -s "$2" /tmp/stats; }
 kept_connection() { in_machine "$1" sh -c '! grep server_lost /tmp/stats'; }
 # Whether the last server the copy moved to is server 3
 on_server_3() { in_machine "$1" grep '"rebuilt"' /tmp/stats | tail -n 1 | grep -F "\"${addresses[2]}\""; }
@@ -85,7 +78,19 @@ copied_connection_unused() {
 }
 }
 
-# original_with SERVERS SCRIPT [OPTIONS...]: a new machine that runs SCRIPT
+# recoveries MACHINE: for each one, the log entries, the milliseconds to connect, restore, replay and altogether, and why
+recoveries() {
+    in_machine "$1" cat /tmp/stats | awk -F'[:,}]' '
+        { for (i = 1; i < NF; i++) if ($i ~ /_ms"|entries"/) value[$i] = $(i + 1) }
+        /server_lost/ { lost = value["\"t_ms\""]; why = $0; sub(/.*"reason":"/, "", why); sub(/"}.*/, "", why) }
+        /"rebuilt"/ { print value["\"entries\""], value["\"connect_ms\""], value["\"restore_ms\""], value["\"replay_ms\""], value["\"t_ms\""] - lost, why }'
+}
+show_recoveries() {
+    recoveries "$1" | awk '{ why = $6; for (i = 7; i <= NF; i++) why = why " " $i
+        printf "recovered in %.1f s: connect %.1f, restore %.1f, replay %.1f for %d entries (%s)\n", $5 / 1000, $2 / 1000, $3 / 1000, $4 / 1000, $1, why }'
+}
+
+# original_with SCRIPT [OPTIONS...]: a new machine that runs SCRIPT
 original_with() {
     local script=$1; shift
     start_original "$out/client-ca.pem" "$out/client-secret" "$servers" "$@" --env REGRAFT_STATS=/tmp/stats \
@@ -120,7 +125,7 @@ run() (
         echo "== Kill server 1"
         must kill-1 control 1 stop
         must goes-on-on-server-2 stats_have "$original" '"rebuilt"'
-        grep rebuilt "$out/goes-on-on-server-2"
+        show_recoveries "$original"
         must trains-there reaches "$original" 500
     fi
     echo "== Take a point$([[ $name == shared ]] || echo ", and kill server 2")"
@@ -139,7 +144,7 @@ run() (
         copy=$([[ $i == 0 ]] && echo original || echo "fork-$i")
         check "$copy-has-the-same-weights" matches "${copies[i]}"
         tail -n 1 "$out/$copy-has-the-same-weights"
-        in_machine "${copies[i]}" grep -E '"(server_lost|rebuilt)"' /tmp/stats
+        show_recoveries "${copies[i]}"
         [[ $name == shared ]] || check "$copy-on-server-3" on_server_3 "${copies[i]}"
         if [[ $i == 0 ]]; then
             [[ $name != shared ]] || check original-kept-its-connection kept_connection "${copies[i]}"
@@ -174,10 +179,7 @@ recovery() (
         else must "step-$steps" reaches "$original" "$steps"; fi
         must kill-1 control 1 stop
         must recovers stats_have "$original" '"rebuilt"'
-        rows+="$steps $(in_machine "$original" cat /tmp/stats | awk -F'[:,}]' '
-            { for (i = 1; i < NF; i++) if ($i ~ /_ms"|entries"/) value[$i] = $(i + 1) }
-            /server_lost/ { lost = value["\"t_ms\""] }
-            /"rebuilt"/ { print value["\"entries\""], value["\"connect_ms\""], value["\"restore_ms\""], value["\"replay_ms\""], value["\"t_ms\""] - lost; exit }')"$'\n'
+        rows+="$steps $(recoveries "$original" | head -n 1 | cut -d' ' -f1-5)"$'\n'
         # shellcheck disable=SC2016  # the machine's shell expands this
         in_machine "$original" sh -c 'kill "$(cat /tmp/pid)"'
     done

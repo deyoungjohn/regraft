@@ -27,6 +27,15 @@ must() {
 id() { grep -oE "$1_[0-9a-f]+" "$out/$2" | head -n 1; }
 in_machine() { local machine=$1; shift; vx machine exec "$machine" -- "$@"; }
 
+# within SECONDS COMMAND...: runs it until it succeeds, and gives up after that time
+within() {
+    local end=$((SECONDS + $1)); shift
+    until "$@"; do
+        (( SECONDS < end )) || return 1
+        sleep 0.5
+    done
+}
+
 # told MACHINE PATTERN: whether regraft-guest's log gets a matching line within 10 s
 told() {
     local log
@@ -71,23 +80,18 @@ fork() {
     fork=$(id mch "$1")
 }
 
-# These three read what the transformer in a machine writes. gpu.sh and forks.sh start it.
+# These read what the transformer in a machine writes. gpu.sh and forks.sh start it. They wait long, because over the
+# internet a correct recovery once took 112 seconds. Each recovery's time is printed, so that a slow one shows.
+patience=600
 step() { in_machine "$1" tail -n 1 /tmp/train.log | grep -oE 'step [0-9]+' | cut -d' ' -f2; }
-reaches() {
-    for _ in {1..120}; do
-        if (( $(step "$1" || echo 0) >= $2 )); then return 0; fi
-        sleep 0.5
-    done
-    in_machine "$1" tail /tmp/train.log; return 1
-}
-# matches MACHINE: whether its weights have the SHA-256 in $want, within 5 minutes
+at_step() { (( $(step "$1" || echo 0) >= $2 )); }
+reaches() { within "$patience" at_step "$@" || { in_machine "$1" tail /tmp/train.log; return 1; }; }
+# matches MACHINE: whether its weights have the SHA-256 in $want once it ends. Twice the time, because in forks.sh five
+# machines may recover and train on one GPU at once.
 matches() {
     local log sum
-    for _ in {1..150}; do
-        log=$(in_machine "$1" tail -n 5 /tmp/train.log 2>&1)
-        if grep '^ended' <<< "$log"; then break; fi
-        sleep 2
-    done
+    within $((2 * patience)) in_machine "$1" grep '^ended' /tmp/train.log
+    log=$(in_machine "$1" tail -n 5 /tmp/train.log 2>&1)
     echo "$log"
     sum=$(in_machine "$1" sha256sum /tmp/weights | cut -d' ' -f1)
     echo "weights: $sum, expected: $want"
@@ -174,7 +178,7 @@ reach_servers() {
     local i
     for (( i = 1; i <= ${#addresses[@]}; i++ )); do
         # An earlier run may have stopped it.
-        [[ ! -s $out/control ]] || must "control-$i" control "$i" start
+        [[ $stand_in ]] || must "control-$i" control "$i" start
         must "server-answers-$i" answers "$i"
         head -n 1 "$out/server-answers-$i"
     done
@@ -194,12 +198,13 @@ control() {
         ssh -i "$out/control-key" -p "$port" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
             -o "UserKnownHostsFile=$out/control-hosts" "$to" "$2" < /dev/null
     elif [[ $2 != status ]]; then
+        [[ $2 != start ]] || ! answers "$1" || return 0
         echo "NOW ${2^^} SERVER $1: /opt/regraft/regraft-ctl $2" >&3
         for _ in {1..150}; do
             if answers "$1" > /dev/null 2>&1; then [[ $2 != start ]] || return 0
             elif [[ $2 == stop ]]; then return 0; fi
             sleep 2
         done
-        return 1
+        echo "It did not ${2} within 5 minutes."; return 1
     fi
 }
