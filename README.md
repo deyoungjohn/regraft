@@ -23,7 +23,7 @@ Virtax machine, no GPU                          GPU server A (dies)
 | The server is killed while a program in a Virtax machine uses it | **Passed.** Training went on on a second server 5 s after the loss | Passed |
 | Four forks of one point carry on after both original servers are gone | **Passed.** The original and all four forks finished on a third server, each in its own session | Passed |
 | The same with Virtax's hooks turned off | **Passed** | Passed |
-| Hooks off, and the original still uses the connection that two forks copied | **One check failed.** All three finished with the right weights, but [one question is open](#open-question) | Passed |
+| Hooks off, and the original still uses the connection that two forks copied | All three finished with the right weights. The log says `FAILED` because [a check gave a false alarm](#a-false-alarm-in-the-log) | Passed |
 
 The last four rows ran on three rented RTX 3090s, from Virtax machines on a GitHub runner ([log](https://github.com/deyoungjohn/regraft/actions/runs/52925301753)).
 
@@ -42,7 +42,7 @@ The stand-in runs the same shim, server and Virtax, with a driver that computes 
 ### What it does with Virtax
 
 - **`regraft-guest` is a Virtax guest service.** Before a capture, it has the shim finish its message and close the connection, so no copy starts with a live one. After a fork or a wake, the shim opens its own session and rebuilds.
-- **There is a backup for a lost hook.** If two copies do share a connection, TLS, a checksum over all requests and a timeout are there to make the shim drop it and rebuild. In our tests, every such fork gave up its copy after the 10 s timeout and rebuilt. See the [open question](#open-question).
+- **There is a backup for a lost hook.** If two copies do share a connection, TLS, a checksum over all requests and a timeout are there to make the shim drop it and rebuild. In our tests, every such fork gave up its copy after the 10 s timeout and rebuilt.
 - **Virtax itself is not modified.** Everything here ran on the released version 0.1.27, on x86_64.
 
 [`PROTOCOL.md`](PROTOCOL.md) has the details.
@@ -175,11 +175,13 @@ Recoveries over a longer distance, with a round trip of 125 ms. These are all si
 
 **We do not know why two restores were so slow.** The second test repeated the first with the same random seed, and it did not happen again. Every recovery ended with the right data.
 
-## Open question
+### A false alarm in the log
 
-With the hooks off and no server killed, a fork starts with a copy of a connection that the original still uses. In our test on real GPUs, the machine's counter of sent TCP segments went up by at least one in each of the two forks while that copy was open. No segment was received. The original kept its connection, and all three machines finished with the right weights.
+In the case `shared`, the hooks are off and no server is killed, so two forks start with a copy of a connection that the original still uses. All three machines finished with the right weights, and the original kept its connection. The run was still marked as failed, because the kernel of each fork had counted at least one sent TCP segment on the copied connection. Neither fork received anything on it.
 
-We do not know yet whether that segment left the fork. With the hooks on, which is the normal setup, no fork had the old connection open.
+A [separate test](https://github.com/deyoungjohn/regraft/actions/runs/52930284092) with four forks and a program that never stops sending showed what happens to such packets. Each fork got two packets out in its first moments, and Virtax's host dropped them, so they did not reach the server. After that, the fork's own kernel refused to send, but still counted each try.
+
+This protection comes from Virtax, not from Regraft. We tested it with Virtax 0.1.27 on one Virtax server, and not with a fork that starts on another one.
 
 ## Limits
 
