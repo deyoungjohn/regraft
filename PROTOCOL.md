@@ -215,7 +215,7 @@ All three have an empty payload. For `GET`, `CHECKPOINT` and `SYNC`, the server 
 
 | ID | Chosen by | Rule |
 | --- | --- | --- |
-| Module ID | Shim | Counts up from 1. Never reused in the program's life, even after a failed load. The same after every rebuild |
+| Module ID | Shim | Counts up from 1. Never reused in the program's life, even after a failed load. The same after every rebuild, which leaves out modules that are gone. The server refuses an ID that is not higher than the last one with `BAD_ARGUMENT` |
 | Kernel index | Server | Position in the sorted `LOADED` list |
 | GPU address | Shim | Absolute, inside the arena, aligned to at least 256 bytes. `cuMemAlloc` and `cuMemFree` send nothing |
 | Log index | Shim | Counts up from 0 and never restarts. Not sent |
