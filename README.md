@@ -186,6 +186,9 @@ This protection comes from Virtax, not from Regraft. We tested it with Virtax 0.
 ## Limits
 
 - GPU servers run whatever GPU code they are sent. Regraft is for one trusted user.
+- Anyone who can reach a GPU server's port can keep it busy without the secret, because GPU memory is reserved before the login. They cannot read data or run anything. Let only known addresses reach port 7443 if your provider allows it.
+- The setup script runs the GPU server as root. Rent a machine or container that holds nothing else.
+- Everyone inside one Virtax machine must trust each other. Another user there can delay Regraft's hooks or make them fail.
 - It protects against losing the GPU server. If the machine dies, work since its last point is lost.
 - Replay differences are caught only if they change something the program has already read.
 - Matching results are promised only on the same GPU model and driver version.
