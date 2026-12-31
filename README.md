@@ -27,7 +27,7 @@ Virtax machine, no GPU                          GPU server A (dies)
 | The same with Virtax's hooks turned off | **Passed** | Passed |
 | Hooks off, and the original still uses the connection that two forks copied | All three finished with the right weights. The log says `FAILED` because [a check gave a false alarm](#a-false-alarm-in-the-log) | Passed |
 
-The last four rows ran on three rented RTX 3090s, from Virtax machines on a GitHub runner ([log](results/2026-12-31-virtax-three-3090s/run-52925301753.log)).
+The results on real GPUs are from [before the final security changes](#test-results). The last four rows ran on three rented RTX 3090s, from Virtax machines on a GitHub runner ([log](results/2026-12-31-virtax-three-3090s/run-52925301753.log)).
 
 The stand-in runs the same shim, server and Virtax, with a driver that computes on the CPU. It shows how points and forks behave. It does not show that a real GPU does the same.
 
@@ -93,7 +93,7 @@ Choose servers close to the machine. [The measurements](#over-the-internet) show
 
 ## Test results
 
-Measured on 30 and 31 December 2026.
+Measured on 30 and 31 December 2026, before the final security changes, at the commits listed in [`results/README.md`](results/README.md). Since then, sessions start in another way and the GPU server runs as its own user. The kill, fork and fault tests passed again on the CPU stand-in at `f128126`. The tests on real GPUs have not been repeated yet.
 
 | Test | GPUs | Result |
 | --- | --- | --- |
@@ -111,7 +111,7 @@ The transformer's weights also came out the same on the T4, the RTX 3090s and th
 
 ## Measurements
 
-All with the transformer above. It reads one result from the GPU every 10 steps.
+All with the transformer above, which reads one result from the GPU every 10 steps. They too are from before the security changes. "Connect" under [Recovery](#recovery) includes the start of a session, which has changed since.
 
 ### Time per training step
 
@@ -185,10 +185,11 @@ This protection comes from Virtax, not from Regraft. We tested it with Virtax 0.
 
 ## Limits
 
-- GPU servers run whatever GPU code they are sent. Regraft is for one trusted user.
-- Anyone who can reach a GPU server's port can keep it busy without the secret, because GPU memory is reserved before the login. They cannot read data or run anything. Let only known addresses reach port 7443 if your provider allows it.
-- The setup script runs the GPU server as root. Rent a machine or container that holds nothing else.
-- Everyone inside one Virtax machine must trust each other. Another user there can delay Regraft's hooks or make them fail.
+- Regraft is for one trusted user. GPU servers run whatever GPU code they are sent, so everyone who has the secret must be trusted. The server runs as its own user, not as root, but a flaw in it or in NVIDIA's compiler could still reach its key, the secrets and other sessions.
+- Without the secret, nobody gets a session or GPU memory. A flood of connections can still slow down or break off new sessions. Let only known addresses reach port 7443 if your provider allows it.
+- One session holds at most 4,096 modules and 256 MiB of PTX. One more fails with CUDA's "out of memory".
+- Another user in a Virtax machine can delay Regraft's hooks by up to 4.5 seconds, but cannot make them fail.
+- A point of a running machine contains Regraft's secret, like everything else in its memory. Share points only with people who may use your GPU servers.
 - It protects against losing the GPU server. If the machine dies, work since its last point is lost.
 - Replay differences are caught only if they change something the program has already read.
 - Matching results are promised only on the same GPU model and driver version.
