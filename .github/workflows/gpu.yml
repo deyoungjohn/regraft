@@ -1,13 +1,21 @@
 name: Rented GPU
-# Runs kernels on a rented GPU from a Virtax machine on this runner. Starts only by hand, from the Actions tab.
-# deploy/README.md says how to set the three secrets. Only the steps that need them get them.
-on: workflow_dispatch
+# Runs a test on rented GPU servers from Virtax machines on this runner. Starts only by hand, from the Actions tab.
+# deploy/README.md says how to set the secrets. Only the steps that need them get them.
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "forks: forks after two of three servers are gone. gpu: kernels and a hook, on one server"
+        type: choice
+        options: [forks, gpu]
 permissions: { contents: read }
 concurrency: { group: "${{ github.workflow }}" }
 jobs:
   gpu:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      TEST: ${{ inputs.test }}
     steps:
       - uses: actions/checkout@v5
       - name: Reach the GPU servers
@@ -15,13 +23,14 @@ jobs:
           REGRAFT_SERVERS: ${{ secrets.REGRAFT_SERVERS }}
           REGRAFT_CA: ${{ secrets.REGRAFT_CA }}
           REGRAFT_SECRET: ${{ secrets.REGRAFT_SECRET }}
-        run: deploy/virtax/gpu.sh --check
+          REGRAFT_CONTROL: ${{ secrets.REGRAFT_CONTROL }}
+        run: deploy/virtax/"$TEST".sh --check
       - name: Free disk space, because Virtax wants 20 GiB
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - name: Install Virtax and build the images
         run: deploy/virtax/install.sh "$RUNNER_TEMP/virtax"
-      - name: Train on the rented GPU, take a point, one fork
+      - name: Run the test
         env: *servers
         run: |
           source "$RUNNER_TEMP/virtax/env.sh"
-          deploy/virtax/gpu.sh
+          deploy/virtax/"$TEST".sh

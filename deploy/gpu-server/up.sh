@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
 # Set up and start regraft-server on a rented GPU server, from your own computer.
 #
-#   deploy/gpu-server/up.sh [--address HOST:PORT] SSH_DESTINATION [SSH_OPTIONS...]
+#   deploy/gpu-server/up.sh [--github] [--address HOST:PORT] SSH_DESTINATION [SSH_OPTIONS...]
 #   deploy/gpu-server/up.sh root@203.0.113.7 -p 22011 -i ~/.ssh/id_ed25519
 #
 # --address is how clients reach port 7443 of the server. Without it, the script uses the mapping RunPod
-# publishes, or else the SSH host and port 7443. See deploy/README.md.
+# publishes, or else the SSH host and port 7443. --github also lets a GitHub run stop and start regraft-server there,
+# with a key that can do nothing else. See deploy/README.md.
 set -euo pipefail
 umask 077
 
-usage() { sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2; }
-address=
-if [[ ${1-} == --address ]]; then
-    [[ $# -ge 2 ]] || usage
-    address=$2; shift 2
-fi
+usage() { sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 2; }
+address='' github=''
+while [[ ${1-} == --* ]]; do
+    case $1 in
+    --github) github=1; shift ;;
+    --address) [[ $# -ge 2 ]] || usage; address=$2; shift 2 ;;
+    *) usage ;;
+    esac
+done
 [[ $# -ge 1 && $1 != -* ]] || usage
 dest=$1; shift
 remote() { ssh -o ServerAliveInterval=15 "$@"; }   # options must come before the destination
@@ -55,6 +59,25 @@ fi
 entry=$state/servers/${address//[^A-Za-z0-9.-]/_}
 mkdir -p "$entry"
 cp "$new/address" "$new/ca.pem" "$entry/"
+
+if [[ $github ]]; then
+    echo "== Letting GitHub runs stop and start it"
+    [[ -s $state/control-key ]] || ssh-keygen -q -t ed25519 -N '' -C regraft-control -f "$state/control-key"
+    # SSH runs only this command for the key, and regraft-ctl refuses any word but its own.
+    # shellcheck disable=SC2016  # the server's shell expands the variable
+    { printf 'restrict,command="/opt/regraft/regraft-ctl \\"$SSH_ORIGINAL_COMMAND\\"" '; cat "$state/control-key.pub"; } |
+        on_server 'umask 077; mkdir -p ~/.ssh; cd ~/.ssh; touch authorized_keys
+            { grep -v " regraft-control$" authorized_keys; cat; } > regraft-new; cat regraft-new > authorized_keys; rm regraft-new'
+    host_key=$(on_server 'cat /etc/ssh/ssh_host_ed25519_key.pub || cat /etc/ssh/ssh_host_*_key.pub' < /dev/null | awk '{ print $1, $2; exit }')
+    ssh -G "${ssh_options[@]+"${ssh_options[@]}"}" "$dest" | awk -v address="$address" -v key="$host_key" '
+        $1 == "user" { user = $2 } $1 == "hostname" { host = $2 } $1 == "port" { port = $2 }
+        END { print "server", address, user "@" host, port, key }' > "$entry/control"
+    echo "$host_key" | awk -v host="$(cut -d' ' -f3 "$entry/control" | sed 's/.*@//')" -v port="$(cut -d' ' -f4 "$entry/control")" \
+        '{ print host ",[" host "]:" port, $0 }' > "$new/hosts"
+    ssh -i "$state/control-key" -p "$(cut -d' ' -f4 "$entry/control")" -o IdentitiesOnly=yes -o BatchMode=yes \
+        -o "UserKnownHostsFile=$new/hosts" "$(cut -d' ' -f3 "$entry/control")" status < /dev/null ||
+        { echo "The server runs, but the key for GitHub does not work there." >&2; exit 1; }
+fi
 cat "$state"/servers/*/ca.pem > "$state/ca.pem"
 
 cat <<END

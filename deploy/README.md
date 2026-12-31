@@ -95,33 +95,50 @@ These need a throwaway Ubuntu 24.04 server with `/dev/kvm`, Docker, Rust, a C co
 deploy/virtax/install.sh ~/virtax    # Virtax, both images and the firewall rules machines need
 source ~/virtax/env.sh
 deploy/virtax/check.sh               # all three hooks reach the shim, and a program carries on through them
-deploy/virtax/train.sh 4             # train, take a point, lose both servers, continue in the machine and 4 forks
-deploy/virtax/train.sh --no-hooks    # the same without the guest service
-deploy/virtax/train.sh --no-hooks --keep-servers    # copies start with one connection that still works
+deploy/virtax/forks.sh --stand-in    # forks after the servers they used are gone, with the hooks and without
+deploy/virtax/gpu.sh --stand-in      # training with a point and one fork
 ```
 
-`check.sh` and `train.sh` run `regraft-server` on the CPU driver from `tests/standin/`, so they show how points and forks behave, not that a real GPU works.
+All three run `regraft-server` on the CPU driver from `tests/standin/`, so they show how points and forks behave, not that a real GPU works.
 
 `install.sh` keeps the images in a registry without a password. Only the server itself can reach it, and the script stops if port 5000 answers on the server's own address.
 
-### On a rented GPU
+### On rented GPUs
 
-The **Rented GPU** workflow starts a Virtax machine on a GitHub runner and trains on your GPU server from it. It takes a point in the middle of the training and starts a fork, and both must end with the same weights as a run without a point. It starts only by hand.
+The **Rented GPU** workflow runs one of two tests from Virtax machines on a GitHub runner. It starts only by hand.
 
-1. Set up the server with `deploy/gpu-server/up.sh`, as above. TCP port 7443 must be open to every address, because each GitHub runner has another one.
-2. On the computer where you ran it, print the three values:
+| Test | Servers | What it does |
+| --- | --- | --- |
+| `forks` | 3 | Trains on server 1 and kills it, carries on on server 2, takes a point, kills server 2, and carries on on server 3 in the machine and in four forks. Then the same without the hooks, and once more without the hooks while the copied connection still works for the original. Last, it measures recovery time against the length of the log |
+| `gpu` | 1 or more | Trains, takes a point and starts one fork |
+
+Every copy must end with the weights of an undisturbed run. For `forks`, the three servers need the same GPU model, driver and CUDA version, and the test stops early if they differ.
+
+1. Set up each server with `up.sh`, as above, and with `--github`:
 
    ```
-   cat ~/.regraft/servers/*/address | paste -sd, -    # REGRAFT_SERVERS
-   cat ~/.regraft/ca.pem                              # REGRAFT_CA, with its BEGIN and END lines
-   cat ~/.regraft/secret                              # REGRAFT_SECRET
+   deploy/gpu-server/up.sh --github root@203.0.113.7 -p 22011 -i ~/.ssh/id_ed25519
    ```
 
-   If a server in that list is gone, delete its folder in `~/.regraft/servers/` and run `up.sh` for a remaining one again. That also ends the remaining server's sessions.
-3. On GitHub, open the repository's **Settings > Secrets and variables > Actions**. For each value, choose **New repository secret**, enter the name shown behind the `#`, paste the value, and save. Do not put these values anywhere else, such as a commit, an issue or a chat.
-4. Open **Actions > Rented GPU > Run workflow**, keep the branch `main`, and choose **Run workflow**. The run takes about 10 minutes. Its second step stops it early if a secret is missing or the server cannot be reached.
-5. Afterwards, delete the three secrets on the same settings page. When you no longer rent any server that knows it, also delete `~/.regraft/secret`, so that `up.sh` makes a new one for the next.
+   TCP port 7443 and SSH must be open to every address, because each GitHub runner has another one. Use the SSH command for the server's own IP address, not one through a provider's SSH proxy. If `~/.regraft/servers/` still has the folder of a server that is gone, delete it.
+2. Give the settings to GitHub, with [`gh`](https://cli.github.com) signed in as you:
 
-GitHub encrypts these secrets, does not give them to pull requests from forks, and hides them in logs. The script also hides each server's address on its own, passes the secret to the machine through a Virtax secret store, and keeps it out of the images. Anyone who can push to the repository can still write a workflow that uses the secrets, which is the reason for step 5. The secret only lets someone run GPU work on servers that know it. It does not give access to the server itself.
+   ```
+   deploy/gpu-server/github.sh set
+   ```
 
-`deploy/virtax/gpu.sh --stand-in` tries the same steps without a GPU.
+   Without `gh`, `github.sh files` writes one file for each secret. Paste each into **Settings > Secrets and variables > Actions > New repository secret**, under the file's name. Do not put these values anywhere else.
+3. Open **Actions > Rented GPU > Run workflow**, keep the branch `main`, and choose the test. The second step stops the run early if a server cannot be reached or controlled.
+4. Afterwards, run `deploy/gpu-server/github.sh delete`, or delete the secrets on the same settings page. When you no longer rent any server that knows them, also delete `~/.regraft/`, so that `up.sh` makes a new secret and key for the next.
+
+GitHub encrypts these secrets, does not give them to pull requests from forks, and hides them in logs. The scripts also hide each server's address on its own. Anyone who can push to the repository can still write a workflow that uses the secrets, which is the reason for step 4. They let someone run GPU work on servers that know them, and start and stop `regraft-server` there. The SSH key from `--github` can do nothing else: the server runs only `regraft-ctl` for it.
+
+**To stop the servers by hand,** for example to show it, run the test on an Ubuntu server of your own as under [Tests](#tests), without `REGRAFT_CONTROL`:
+
+```
+cd ~/.regraft/github    # from github.sh files
+export REGRAFT_SERVERS="$(<REGRAFT_SERVERS)" REGRAFT_CA="$(<REGRAFT_CA)" REGRAFT_SECRET="$(<REGRAFT_SECRET)"
+TRAINING="--steps 6000 --log-every 10" ~/regraft/deploy/virtax/forks.sh hooks
+```
+
+It prints `NOW STOP SERVER 1` and waits until that server no longer answers. It also prints the losses as they happen.

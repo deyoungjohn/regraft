@@ -21,21 +21,11 @@ jobs:
         run: |
           source "$RUNNER_TEMP/virtax/env.sh"
           deploy/virtax/check.sh
-      - name: Train on the stand-in driver, lose both servers, four forks
+      - name: Forks after the servers are gone, tried on the stand-in driver
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           source "$RUNNER_TEMP/virtax/env.sh"
-          deploy/virtax/train.sh 4
-      - name: The same with hooks off
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          source "$RUNNER_TEMP/virtax/env.sh"
-          deploy/virtax/train.sh --no-hooks 2
-      - name: Hooks off, and the old servers still there
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: |
-          source "$RUNNER_TEMP/virtax/env.sh"
-          deploy/virtax/train.sh --no-hooks --keep-servers 2
+          deploy/virtax/forks.sh --stand-in
       - name: The rented GPU test, tried on the stand-in driver
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
