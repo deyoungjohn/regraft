@@ -127,7 +127,7 @@ start_server() {
     before=$(grep -c 'listening on' "$log")
     # setpriv, because sudo looks up this computer's name first. No DNS server answers in the network namespace, so on
     # a computer whose name is not in /etc/hosts that takes 20 s.
-    sudo ip netns exec regraft-gpu setpriv --reuid="$(id -u)" --regid="$(id -g)" --init-groups \
+    sudo ip netns exec regraft-gpu setpriv --reuid="$UID" --regid="$(command id -g)" --init-groups \
         env LD_LIBRARY_PATH="$repo/tests/standin/build" \
         "$repo/target/release/regraft-server" --listen "$gpu:$1" --cert "$out/keys/server.pem" \
         --key "$out/keys/server.key" --secrets "$out/keys/machine.secret" >> "$log" 2>&1 &
