@@ -371,6 +371,8 @@ CUresult cuMemGetAllocationGranularity(size_t* granularity, const void* prop, un
 }
 
 CUresult cuMemAddressReserve(CUdeviceptr* ptr, size_t size, size_t alignment, CUdeviceptr addr, unsigned long long flags) {
+    const char* slow = getenv("MOCK_SETUP_MS");
+    if (slow) usleep(atoi(slow) * 1000);
     (void)size; (void)alignment; (void)flags;
     const char* fail_file = getenv("MOCK_WRONG_ADDR_FILE");
     if (fail_file) {

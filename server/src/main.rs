@@ -4,22 +4,21 @@ mod config;
 mod cuda;
 mod ptx;
 mod session;
+mod strangers;
 mod tls_io;
 
 use config::{load_tls_config, parse_args, Mode, ParentConfig, Secrets};
-use session::{MAX_ADDRESS_ATTEMPTS, SOCKET_FD, STATUS_OK, STATUS_PIPE_FD, STATUS_RETRY};
-use std::io::Read;
+use session::{ASK_SLOT, CONTROL_FD, SLOT_BUSY, SLOT_YOURS, SOCKET_FD};
+use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::os::fd::{AsRawFd, FromRawFd, RawFd};
+use std::os::fd::{AsRawFd, RawFd};
+use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
-use std::path::PathBuf;
+use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-
-/// Connections over the session limit that are told `BUSY` at the same time. Any more are closed at once, so that
-/// strangers cannot make this process start children without end.
-const MAX_BUSY: usize = 16;
+use strangers::Strangers;
 
 fn main() {
     let mode = match parse_args(std::env::args()) {
@@ -33,9 +32,17 @@ fn main() {
     let code = match mode {
         Mode::Parent(cfg) => run_parent(cfg),
         Mode::Child(cfg) => session::run_child(cfg),
-        Mode::Busy(cfg) => session::run_busy_child(cfg),
     };
     std::process::exit(code);
+}
+
+/// What the threads that look after the children share.
+struct Shared {
+    cfg: ParentConfig,
+    exe: std::path::PathBuf,
+    /// Sessions whose client has shown a secret.
+    active: AtomicUsize,
+    strangers: Strangers,
 }
 
 fn run_parent(cfg: ParentConfig) -> i32 {
@@ -68,41 +75,31 @@ fn run_parent(cfg: ParentConfig) -> i32 {
     let local_addr = listener.local_addr().map(|a| a.to_string()).unwrap_or_else(|_| cfg.listen.clone());
     eprintln!("regraft-server: listening on {local_addr} (max sessions {})", cfg.max_sessions);
 
-    let active = Arc::new(AtomicUsize::new(0));
-    let busy = Arc::new(AtomicUsize::new(0));
-    let cfg = Arc::new(cfg);
-    let exe = Arc::new(exe);
-    let parent_pid = std::process::id();
+    let shared = Arc::new(Shared { cfg, exe, active: AtomicUsize::new(0), strangers: Strangers::default() });
 
     for incoming in listener.incoming() {
         let stream = match incoming {
             Ok(s) => s,
             Err(e) => {
                 eprintln!("regraft-server: accept error: {e}");
+                // Such as too many open files. Trying again at once would only fill the log.
+                std::thread::sleep(std::time::Duration::from_millis(50));
                 continue;
             }
         };
         let _ = stream.set_nodelay(true);
-
-        // Reserve a session slot atomically; if full, hand off to a lightweight --internal-busy child.
-        let got_slot = try_acquire_slot(&active, cfg.max_sessions);
-        let cfg_clone = Arc::clone(&cfg);
-        let exe_clone = Arc::clone(&exe);
-        let active_clone = Arc::clone(&active);
-
-        if got_slot {
-            std::thread::spawn(move || {
-                // Keep this parent thread alive until the child exits so PR_SET_PDEATHSIG
-                // only fires if the parent process itself dies.
-                serve_connection(stream, &exe_clone, &cfg_clone, parent_pid);
-                active_clone.fetch_sub(1, Ordering::SeqCst);
-            });
-        } else if try_acquire_slot(&busy, MAX_BUSY) {
-            let busy_clone = Arc::clone(&busy);
-            std::thread::spawn(move || {
-                spawn_busy_child(stream, &exe_clone, &cfg_clone, parent_pid);
-                busy_clone.fetch_sub(1, Ordering::SeqCst);
-            });
+        let Some(ticket) = shared.strangers.admit(&stream) else { continue };
+        let for_thread = Arc::clone(&shared);
+        // The thread lives as long as the child, because PR_SET_PDEATHSIG fires when the thread that made it ends.
+        let started = std::thread::Builder::new().spawn(move || {
+            if let Err(e) = serve_connection(stream, ticket, &for_thread) {
+                eprintln!("regraft-server: cannot serve a connection: {e}");
+            }
+            for_thread.strangers.ended(ticket);
+        });
+        if let Err(e) = started {
+            eprintln!("regraft-server: cannot start a thread: {e}");
+            shared.strangers.ended(ticket);
         }
     }
     0
@@ -121,126 +118,54 @@ fn try_acquire_slot(active: &AtomicUsize, max_sessions: usize) -> bool {
     }
 }
 
-fn make_pipe() -> std::io::Result<(std::fs::File, std::fs::File)> {
-    let mut fds = [0 as RawFd; 2];
-    let rc = unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) };
-    if rc != 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    unsafe { Ok((std::fs::File::from_raw_fd(fds[0]), std::fs::File::from_raw_fd(fds[1]))) }
-}
+/// Start a child for the connection, and give it a session slot once it says that its client knows a secret.
+fn serve_connection(stream: TcpStream, ticket: u64, shared: &Shared) -> std::io::Result<()> {
+    let (mut control, childs_end) = UnixStream::pair()?;
+    let mut child = spawn_child(&stream, &childs_end, &shared.exe, &shared.cfg)?;
+    // The child has its own copies. Ours would keep the connection open after its death.
+    drop((stream, childs_end));
 
-fn serve_connection(stream: TcpStream, exe: &PathBuf, cfg: &ParentConfig, parent_pid: u32) {
-    let sock_fd = stream.as_raw_fd();
-
-    for attempt in 1..=MAX_ADDRESS_ATTEMPTS {
-        let (mut pipe_read, pipe_write) = match make_pipe() {
-            Ok(p) => p,
-            Err(e) => {
-                eprintln!("regraft-server: pipe2 failed: {e}");
-                return;
-            }
-        };
-        let pipe_write_fd = pipe_write.as_raw_fd();
-
-        let mut cmd = Command::new(exe);
-        cmd.arg("--internal-child")
-            .arg("--parent-pid")
-            .arg(parent_pid.to_string())
-            .arg("--attempt")
-            .arg(attempt.to_string())
-            .arg("--cert")
-            .arg(&cfg.cert)
-            .arg("--key")
-            .arg(&cfg.key)
-            .arg("--secrets")
-            .arg(&cfg.secrets);
-
-        unsafe {
-            cmd.pre_exec(move || {
-                // Place accepted socket at fd 3 and status pipe write end at fd 4,
-                // clearing FD_CLOEXEC on both so the exec'd child inherits them.
-                dup_for_child(sock_fd, pipe_write_fd)?;
-                Ok(())
-            });
-        }
-
-        let mut child = match cmd.spawn() {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("regraft-server: failed to spawn child: {e}");
-                return;
-            }
-        };
-        // Close parent's copy of write end so EOF is observed if child dies early.
-        drop(pipe_write);
-
-        let mut status = [0u8; 1];
-        let read_res = pipe_read.read(&mut status);
-        drop(pipe_read);
-
-        match read_res {
-            Ok(1) if status[0] == STATUS_RETRY => {
-                let _ = child.wait();
-                continue;
-            }
-            Ok(1) if status[0] == STATUS_OK => {
-                // Child now owns the socket; close parent's copy and wait for child to finish.
-                drop(stream);
-                let _ = child.wait();
-                return;
-            }
-            _ => {
-                let _ = child.wait();
-                return;
-            }
-        }
-    }
-}
-
-fn spawn_busy_child(stream: TcpStream, exe: &PathBuf, cfg: &ParentConfig, parent_pid: u32) {
-    let sock_fd = stream.as_raw_fd();
-    let mut cmd = Command::new(exe);
-    cmd.arg("--internal-busy")
-        .arg("--parent-pid")
-        .arg(parent_pid.to_string())
-        .arg("--cert")
-        .arg(&cfg.cert)
-        .arg("--key")
-        .arg(&cfg.key)
-        .arg("--secrets")
-        .arg(&cfg.secrets);
-
-    unsafe {
-        cmd.pre_exec(move || {
-            if sock_fd != SOCKET_FD {
-                if libc::dup2(sock_fd, SOCKET_FD) < 0 {
-                    return Err(std::io::Error::last_os_error());
-                }
-            }
-            if libc::fcntl(SOCKET_FD, libc::F_SETFD, 0) < 0 {
-                return Err(std::io::Error::last_os_error());
-            }
-            Ok(())
-        });
-    }
-
-    if let Ok(mut child) = cmd.spawn() {
-        drop(stream);
+    let mut asked = [0u8];
+    let known = matches!(control.read(&mut asked), Ok(1)) && asked[0] == ASK_SLOT;
+    if !known {
         let _ = child.wait();
+        return Ok(());
     }
+    shared.strangers.ended(ticket);
+    let got_slot = try_acquire_slot(&shared.active, shared.cfg.max_sessions);
+    let _ = control.write_all(&[if got_slot { SLOT_YOURS } else { SLOT_BUSY }]);
+    let _ = child.wait();
+    if got_slot {
+        shared.active.fetch_sub(1, Ordering::SeqCst);
+    }
+    Ok(())
 }
 
-/// Safely move `sock_fd` to `SOCKET_FD` (3) and `pipe_fd` to `STATUS_PIPE_FD` (4)
-/// without clobbering either if they overlap with 3 or 4.
-unsafe fn dup_for_child(mut sock_fd: RawFd, mut pipe_fd: RawFd) -> std::io::Result<()> {
-    if pipe_fd == SOCKET_FD {
+fn spawn_child(
+    stream: &TcpStream,
+    control: &UnixStream,
+    exe: &Path,
+    cfg: &ParentConfig,
+) -> std::io::Result<std::process::Child> {
+    let (socket_fd, control_fd) = (stream.as_raw_fd(), control.as_raw_fd());
+    let mut cmd = Command::new(exe);
+    cmd.arg("--internal-child").arg("--parent-pid").arg(std::process::id().to_string());
+    cmd.arg("--cert").arg(&cfg.cert).arg("--key").arg(&cfg.key).arg("--secrets").arg(&cfg.secrets);
+    // SAFETY: `dup_for_child` makes only system calls, which are allowed between fork and exec.
+    unsafe { cmd.pre_exec(move || dup_for_child(socket_fd, control_fd)) };
+    cmd.spawn()
+}
+
+/// Safely move `sock_fd` to `SOCKET_FD` (3) and `control_fd` to `CONTROL_FD` (4)
+/// so that the child inherits both, without clobbering either if they overlap with 3 or 4.
+unsafe fn dup_for_child(mut sock_fd: RawFd, mut control_fd: RawFd) -> std::io::Result<()> {
+    if control_fd == SOCKET_FD {
         // Above both targets, and closed when the child's program starts.
-        let moved = libc::fcntl(pipe_fd, libc::F_DUPFD_CLOEXEC, STATUS_PIPE_FD + 1);
+        let moved = libc::fcntl(control_fd, libc::F_DUPFD_CLOEXEC, CONTROL_FD + 1);
         if moved < 0 {
             return Err(std::io::Error::last_os_error());
         }
-        pipe_fd = moved;
+        control_fd = moved;
     }
     if sock_fd != SOCKET_FD {
         if libc::dup2(sock_fd, SOCKET_FD) < 0 {
@@ -248,15 +173,15 @@ unsafe fn dup_for_child(mut sock_fd: RawFd, mut pipe_fd: RawFd) -> std::io::Resu
         }
         sock_fd = SOCKET_FD;
     }
-    if pipe_fd != STATUS_PIPE_FD {
-        if libc::dup2(pipe_fd, STATUS_PIPE_FD) < 0 {
+    if control_fd != CONTROL_FD {
+        if libc::dup2(control_fd, CONTROL_FD) < 0 {
             return Err(std::io::Error::last_os_error());
         }
     }
     if libc::fcntl(sock_fd, libc::F_SETFD, 0) < 0 {
         return Err(std::io::Error::last_os_error());
     }
-    if libc::fcntl(STATUS_PIPE_FD, libc::F_SETFD, 0) < 0 {
+    if libc::fcntl(CONTROL_FD, libc::F_SETFD, 0) < 0 {
         return Err(std::io::Error::last_os_error());
     }
     Ok(())

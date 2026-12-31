@@ -274,7 +274,7 @@ When the shim stops, the stderr line is exactly `regraft: stopped: REASON: detai
 | `ALIVE` | Send when 1 s has passed since the last frame sent and any request is unfinished | Server |
 | TCP connect | 5 s | Shim |
 | From TCP connected to `WELCOME` | 20 s | Shim |
-| From TCP accepted to a full `HELLO` | 10 s after the server is ready to read it | Server |
+| From TCP accepted to a full `HELLO` | 10 s | Server |
 | Stuck GPU | 60 s with no GPU work finishing, then close the connection | Server |
 | Rebuild attempts | 10 in a row without completing one, then `NO_SERVER`. Pause 1 s after each pass through the server list | Shim |
 
@@ -289,12 +289,14 @@ There is no limit on how long an idle session may stay open.
 ## 7. Server behaviour
 
 1. A parent process accepts connections and starts one child per connection, passing it the socket. It reads nothing from the socket itself.
-2. The child sets up CUDA, reserves the arena with `cuMemAddressReserve`, maps it with `cuMemCreate`, `cuMemMap` and `cuMemSetAccess`, and clears it. **It does this before the TLS handshake.**
-3. If it was given another address, it exits and the parent starts a new child with the same untouched socket, up to five in total. The fifth completes the handshake and answers `HELLO` with `NO_ADDRESS`.
-4. If the parent dies, its children must die too (`PR_SET_PDEATHSIG`). Killing the parent then behaves like losing the server.
-5. For each session it prints `session ID pid PID` to stdout, so that tests can kill either process.
-6. It writes no session data to disk.
-7. At most 16 connections over the session limit are open at once to be told `BUSY`. The server closes any more without a word, which the shim treats as a dead server.
+2. The child does the TLS handshake and checks `HELLO`, with the secret. **Until then it uses no GPU and no session.**
+3. It then asks the parent for a session. If all are taken, it answers `BUSY`.
+4. It forks a process that sets up CUDA, reserves the arena with `cuMemAddressReserve`, maps it with `cuMemCreate`, `cuMemMap` and `cuMemSetAccess`, and clears it. That process inherits the connection, sends `WELCOME` and serves the session. The child closes its own copy of the connection and waits.
+5. If the new process was given another address, it exits without having used the connection, and the child forks again, up to five times in total. The fifth answers `NO_ADDRESS`. Before each new try, a mapping of random size moves the process's other memory.
+6. If the parent or the child dies, the processes below it must die too (`PR_SET_PDEATHSIG`). Killing the parent then behaves like losing the server.
+7. For each session it prints `session ID pid PID` to stdout, with the process from step 4, so that tests can kill either that or the parent.
+8. It writes no session data to disk.
+9. At most 64 connections may wait at steps 1 and 2. For one more, the server closes the oldest one of the address that has the most, where all IPv6 addresses of a /64 count as one. No address is refused as such, because forks may share one.
 
 ```
 regraft-server --listen 0.0.0.0:7443 --cert FILE --key FILE --secrets FILE [--max-sessions 8]
@@ -371,7 +373,7 @@ The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. `regraft-guest` 
 - A replay difference is caught only if it changes a result that the program has read.
 - `cuLaunchKernel` returns before the server has seen the launch. A launch that NVIDIA's driver would reject at once, such as one with too large a block, is reported later and ends the session. The shim catches what it can locally: a zero grid or block size returns `CUDA_ERROR_INVALID_VALUE` and sends nothing.
 - Any client with the secret can run any GPU code on the server.
-- The server reserves GPU memory before it knows who is calling (section 7). Anyone who can reach its port can therefore hold every session for as long as they keep connecting, without the secret. They get no data and cannot run anything, but real clients see `BUSY` or a closed connection. Let only known addresses reach the port where the provider allows it.
+- Without the secret, nobody gets a session or GPU memory. A flood of new connections can still cost the server's CPU time and slow down or break off new sessions. It takes many addresses, or more connections per second than the server can start processes for. Sessions that already run keep their connections. Let only known addresses reach the port where the provider allows it.
 - `deploy/gpu-server/` runs the server as root. A flaw in the server or in NVIDIA's compiler, used by someone with the secret, would give them that machine or container. Use one that holds nothing else.
 - Any user in a machine can delay its hooks or make them fail, with a socket that never answers. The guest service expects that everyone in a machine trusts each other.
 
