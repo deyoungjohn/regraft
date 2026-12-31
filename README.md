@@ -20,9 +20,12 @@ Virtax machine, no GPU                          GPU server A (dies)
 | Random server kills, moving between two servers | **Passed** on two physical GPUs. The program ran directly on one of the two servers, not in a Virtax machine | Passed |
 | A program in a Virtax machine trains on a remote GPU | **Passed** | Passed |
 | A point is taken during training, and the original and a fork both finish with the right weights | **Passed**, with the GPU server still running | Passed |
-| The server is killed while a program in a Virtax machine uses it | Not run yet | Passed |
-| Four forks of one point carry on after both original servers are gone | Not run yet | Passed |
-| The same with Virtax's hooks turned off | Not run yet | Passed, with two forks |
+| The server is killed while a program in a Virtax machine uses it | **Passed.** Training went on on a second server 5 s after the loss | Passed |
+| Four forks of one point carry on after both original servers are gone | **Passed.** The original and all four forks finished on a third server, each in its own session | Passed |
+| The same with Virtax's hooks turned off | **Passed** | Passed |
+| Hooks off, and the original still uses the connection that two forks copied | **One check failed.** All three finished with the right weights, but [one question is open](#open-question) | Passed |
+
+The last four rows ran on three rented RTX 3090s, from Virtax machines on a GitHub runner ([log](https://github.com/deyoungjohn/regraft/actions/runs/52925301753)).
 
 The stand-in runs the same shim, server and Virtax, with a driver that computes on the CPU. It shows how points and forks behave. It does not show that a real GPU does the same.
 
@@ -39,7 +42,7 @@ The stand-in runs the same shim, server and Virtax, with a driver that computes 
 ### What it does with Virtax
 
 - **`regraft-guest` is a Virtax guest service.** Before a capture, it has the shim finish its message and close the connection, so no copy starts with a live one. After a fork or a wake, the shim opens its own session and rebuilds.
-- **A lost hook is covered too.** If two copies do share a connection, TLS, a checksum over all requests and a timeout make the shim drop it and rebuild.
+- **There is a backup for a lost hook.** If two copies do share a connection, TLS, a checksum over all requests and a timeout are there to make the shim drop it and rebuild. In our tests, every such fork gave up its copy after the 10 s timeout and rebuilt. See the [open question](#open-question).
 - **Virtax itself is not modified.** Everything here ran on the released version 0.1.27, on x86_64.
 
 [`PROTOCOL.md`](PROTOCOL.md) has the details.
@@ -65,8 +68,6 @@ It trains a small transformer directly, then through Regraft, then through Regra
    ```
    deploy/gpu-server/up.sh root@203.0.113.7 -p 22011 -i ~/.ssh/id_ed25519
    ```
-
-   So far, `up.sh` itself has run only against containers. On our rented servers we started the script it uses there, `setup.sh`, by hand.
 
 2. **Start a Virtax machine** with the shim and the guest service. [`deploy/README.md`](deploy/README.md) has the images, the options for `vx machine create`, and a GitHub workflow that trains on your GPU server from a Virtax machine on a GitHub runner.
 
@@ -99,6 +100,7 @@ Measured on 30 and 31 December 2026.
 | Test | GPUs | Result |
 | --- | --- | --- |
 | Transformer on one server, 10 random kills, sessions moving between that server and one in another country | Two RTX 3090s | Same weights. A second run gave the same result |
+| Transformer in a Virtax machine, two kills and a point between them, then the original and four forks. Once with the hooks and once without | Three RTX 3090s | All 10 copies had the same weights |
 | Transformer, 100 random kills, 50 of them during a checkpoint | One Tesla T4 | 10 of 10 runs had the same weights |
 | Patched tinygrad, 40 random kills, 19 during a checkpoint | One Tesla T4 | 4 of 4 runs had the same weights |
 | Random valid calls, 100 kills, 62 during a checkpoint | One Tesla T4 | 10 of 10 runs had the same output |
@@ -134,7 +136,20 @@ Medians of three checkpoints on the same computer. Over the internet, each size 
 
 ### Recovery
 
-From a killed server to one on the program's own computer (RTX 3090). One recovery for each row. "Restore" includes loading the GPU program again.
+"Restore" includes loading the GPU program again.
+
+**From a Virtax machine,** over the internet, between rented RTX 3090s. Medians of three recoveries for each row:
+
+| Checkpoint restored | Log entries replayed | Connect | Restore | Replay | In all |
+| --- | --- | --- | --- | --- | --- |
+| 37.6 MB | 4,606 to 7,086 | 0.43 s | 0.66 s | 0.69 s | 1.8 s |
+| None | 14,180 to 15,361 | 0.44 s | 0.06 s | 1.8 s | 2.3 s |
+| None | 33,076 to 34,257 | 0.45 s | 0.06 s | 3.8 s | 4.4 s |
+| None | 67,325 to 69,687 | 0.44 s | 0.06 s | 7.7 s | 8.2 s |
+
+**Many forks at once are slower.** When the original and four forks all rebuilt on one GPU at the same time, each needed 26 to 41 s for 55,507 log entries.
+
+**To a server on the program's own computer** (RTX 3090). One recovery for each row:
 
 | Checkpoint restored | Log entries replayed | Connect | Restore | Replay | In all |
 | --- | --- | --- | --- | --- | --- |
@@ -147,7 +162,7 @@ Replay takes longer on a slower computer. With a Tesla T4 in Colab, the first ro
 
 ### Over the internet
 
-All six recoveries to the distant server in the two kill tests with RTX 3090s:
+Recoveries over a longer distance, with a round trip of 125 ms. These are all six to the distant server in the two kill tests with RTX 3090s:
 
 | Checkpoint restored | Log entries replayed | Connect | Restore | Replay |
 | --- | --- | --- | --- | --- |
@@ -160,7 +175,11 @@ All six recoveries to the distant server in the two kill tests with RTX 3090s:
 
 **We do not know why two restores were so slow.** The second test repeated the first with the same random seed, and it did not happen again. Every recovery ended with the right data.
 
-**Not measured:** recovery time against log length over the internet under controlled conditions. The rows above come from random kills.
+## Open question
+
+With the hooks off and no server killed, a fork starts with a copy of a connection that the original still uses. In our test on real GPUs, the machine's counter of sent TCP segments went up by at least one in each of the two forks while that copy was open. No segment was received. The original kept its connection, and all three machines finished with the right weights.
+
+We do not know yet whether that segment left the fork. With the hooks on, which is the normal setup, no fork had the old connection open.
 
 ## Limits
 
@@ -174,7 +193,7 @@ All six recoveries to the distant server in the two kill tests with RTX 3090s:
 
 ## What is new
 
-An unmodified Virtax machine continues on another GPU server, using only what the machine itself holds. We found no other entry in the Virtax Holiday Hackathon that recovers from sudden GPU server loss. [The first table](#what-has-been-shown-and-where) says which parts have run on real GPUs.
+An unmodified Virtax machine continues on another GPU server, using only what the machine itself holds. We found no other entry in the Virtax Holiday Hackathon that recovers from sudden GPU server loss. [The first table](#what-has-been-shown-and-where) says what has run on real GPUs.
 
 Everything in this repository was built during the hackathon, from 30 December 2026. tinygrad is not part of it: a script downloads it and applies our patch.
 
