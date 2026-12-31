@@ -294,7 +294,8 @@ impl Connection {
                 Ok(0) => return lost("connection closed"),
                 Ok(_) => last = Instant::now(),
                 Err(e) if e.kind() == ErrorKind::WouldBlock => {
-                    let limit = self.setup_deadline.unwrap_or(last + timeout::DEAD_SERVER);
+                    // A server that says ALIVE may read nothing for a while, when its queues are full.
+                    let limit = self.setup_deadline.unwrap_or(last.max(self.last_byte) + timeout::DEAD_SERVER);
                     // Once the server has closed its side, its end of file would wake this forever.
                     let events = if self.closed { libc::POLLOUT } else { libc::POLLOUT | libc::POLLIN };
                     self.poll(events, limit)?;
