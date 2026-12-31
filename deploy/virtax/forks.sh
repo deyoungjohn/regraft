@@ -55,25 +55,29 @@ stats_have() { within "$patience" in_machine "$1" grep -s "$2" /tmp/stats; }
 kept_connection() { in_machine "$1" sh -c '! grep server_lost /tmp/stats'; }
 # Whether the last server the copy moved to is server 3
 on_server_3() { in_machine "$1" grep '"rebuilt"' /tmp/stats | tail -n 1 | grep -F "\"${addresses[2]}\""; }
-# The machine notes its TCP segment counts and connections five times a second. A fork has the same notes up to the
-# point, then a pause until it started. Its copied connection is the one before the pause. While that is still open
-# after it, the fork may not receive a single segment, and nothing else in the machine uses TCP. The number sent is
-# only printed: the kernel also counts segments that it then cannot send, because the fork has another address.
-# copied.sh shows that none of them reaches the server.
+# The machine notes its TCP segment counts and connections ten times a second. A fork has the same notes up to the
+# point, then a pause until it started, which must be clearly the longest between two notes. Its copied connection is
+# the one before the pause. While that is still open after it, the fork may not receive a single segment, and nothing
+# else in the machine uses TCP. The number sent is only printed: the kernel also counts segments that it then cannot
+# send, because the fork has another address. copied.sh shows that none of them reaches the server.
 copied_connection_unused() {
     in_machine "$1" cat /tmp/connections | awk '
-        /^[0-9]+\.[0-9]+$/ { n++; time[n] = $1; if (n > 1 && $1 - time[n - 1] > pause) { pause = $1 - time[n - 1]; at = n } }
+        /^[0-9]+\.[0-9]+$/ { n++; time[n] = $1; gap = n > 1 ? $1 - time[n - 1] : 0
+            if (gap > pause) { other = pause; pause = gap; at = n } else if (gap > other) other = gap }
         /^Tcp: [0-9]/ { received[n] = $11; sent[n] = $12 }
         $1 ~ /^[0-9]+:$/ && $4 == "01" { open[n] = open[n] " " $2 "-" $3 }
         END {
             # The pause can fall within one note, so the note before may be needed.
             before = open[at - 1] == "" ? open[at - 2] : open[at - 1]
-            if (at < 2 || pause < 0.5 || split(before, old, " ") != 1) { print "cannot tell: pause " pause " s, connections before it:" before; exit 1 }
+            if (at < 2 || pause < 0.3 || pause < 1.5 * other || split(before, old, " ") != 1) {
+                print "cannot tell: pause " pause " s, next longest " other " s, connections before it:" before; exit 1
+            }
             for (i = at; i <= n; i++) if (index(open[i] " ", " " old[1] " ")) {
                 if (!first) first = i
                 last = i
                 if (received[i] != received[first]) { print "USED: received " received[i] - received[first] " segments"; exit 1 }
             }
+            printf "pause %.2f s, next longest %.2f s, ", pause, other
             if (first) printf "open for %.1f s after the start: received nothing, counted %d segments as sent\n", time[last] - time[first], sent[last] - sent[first]
             else print "not open in the fork"
         }'
@@ -99,7 +103,7 @@ original_with() {
         --env REGRAFT_CHECKPOINT_SECS=3 -- sh -c "$script"
 }
 train="transformer --out /tmp/weights $training > /tmp/train.log 2>&1; echo \"ended \$?\" >> /tmp/train.log; sleep infinity"
-notes="while :; do date +%s.%N; cat /proc/net/snmp /proc/net/tcp; sleep 0.2; done > /tmp/connections &"
+notes="while :; do date +%s.%N; cat /proc/net/snmp /proc/net/tcp; sleep 0.1; done > /tmp/connections &"
 
 # follow MACHINE: prints the losses, and each loss of a server, as they happen
 follow() {

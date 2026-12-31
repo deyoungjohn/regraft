@@ -16,19 +16,24 @@ mkdir -p "$1"; cd "$1"; work=$PWD
 
 echo "== Virtax $version"
 base=https://storage.googleapis.com/virtax-releases/releases/$version
-for file in SHA256SUMS vx-linux-x86_64.tar.gz virtax-install-linux-x86_64; do
-    curl -fsS --retry 3 -O "$base/$file"
-done
-sha256sum -c --ignore-missing --quiet SHA256SUMS
+for file in vx-linux-x86_64.tar.gz virtax-install-linux-x86_64; do curl -fsS --retry 3 -O "$base/$file"; done
+# From SHA256SUMS of that release. They are kept here so that whoever changes the files there cannot change them too.
+sha256sum -c --quiet <<END
+ca399501fcf9b8364fad522534290d08935079ad369d5fa97fb0ba3e8ff4679a  vx-linux-x86_64.tar.gz
+8effa1890d49fe3a1490805761eccfdb0b20040fc9b2c67538a7976b8d211bdd  virtax-install-linux-x86_64
+END
 tar -xzf vx-linux-x86_64.tar.gz vx
 chmod +x vx virtax-install-linux-x86_64
 
 echo "== Images"
+store_image=registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+base_images=$(sed -n 's|^FROM ${REGISTRY}/\([^ ]*\) .*|\1|p' "$repo/deploy/machine/Dockerfile")
 # Public registries limit downloads from shared addresses, so try the mirrors too.
 for registry in mirror.gcr.io/library public.ecr.aws/docker/library docker.io/library none; do
     [[ $registry != none ]] || fail "no public registry answered"
-    if docker pull -q "$registry/registry:2" && docker pull -q "$registry/rust:1.101.0-bookworm" &&
-        docker pull -q "$registry/debian:bookworm-slim"; then break; fi
+    pulled=1
+    for image in "$store_image" $base_images; do docker pull -q "$registry/$image" || { pulled=''; break; }; done
+    [[ ! $pulled ]] || break
 done
 docker rm -f regraft-registry > /dev/null 2>&1 || true
 # This registry has no password, so no other computer may reach it. Docker's published ports go around ufw, so
@@ -37,7 +42,7 @@ store=172.31.98.2
 docker network inspect regraft-registry > /dev/null 2>&1 ||
     docker network create --subnet 172.31.98.0/24 regraft-registry > /dev/null
 docker run -d --name regraft-registry --network regraft-registry --ip "$store" -p 127.0.0.1:5000:5000 \
-    "$registry/registry:2" > /dev/null
+    "$registry/$store_image" > /dev/null
 for image in machine guest; do
     git -C "$repo" archive HEAD | docker build -q --build-arg "REGISTRY=$registry" --target "$image" \
         -t "localhost:5000/regraft-$image:latest" -f deploy/machine/Dockerfile -
