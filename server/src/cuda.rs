@@ -56,7 +56,7 @@ struct CUmemAccessDesc {
     flags: c_uint,
 }
 
-/// Errors that can happen while setting up the GPU and arena before the TLS handshake.
+/// Errors that can happen while setting up the GPU and arena, before `WELCOME`.
 #[derive(Debug)]
 pub enum SetupError {
     /// No usable GPU, missing driver/NVML, or CUDA older than 12.4.

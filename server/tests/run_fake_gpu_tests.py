@@ -8,7 +8,9 @@ Tests:
   4. 1 MiB PUT behind a >10 s kernel queue with ALIVE heartbeats (no silence > 2 s)
   5. Half-frame mid-queue: ALIVE keeps arriving before the second half of the frame is sent
   6. Faulting kernel followed by LOAD -> fatal CUDA error 700 (not harmless load error), sticky on later calls
-  7f. Idle connections over the session limit start only a limited number of children
+  7f. Clients without a secret hold no session and no GPU, and cannot keep real clients out, idle or in a flood
+  7g. A wrong GPU address is tried again up to 5 times, and what the client sent after HELLO survives that
+  7h. Killing the parent, the child or the session's process during GPU setup ends the connection at once
   7. Wrong secret (BAD_SECRET), child kill, parent kill (PR_SET_PDEATHSIG)
   8. (--long) 66 kernels of 1 s each followed by SYNC -> stays open past 60 s and completes
 
@@ -160,8 +162,8 @@ def setup_tls_and_driver(tmp: Path, repo_root: Path) -> tuple[Path, Path, Path, 
     return ca_pem, srv_pem, srv_key, secrets, wrong_secret
 
 
-def start_server(bin_path: Path, lib_dir: Path, port: int, cert: Path, key: Path, secrets: Path, out_path: Path, err_path: Path):
-    env = os.environ.copy()
+def start_server(bin_path: Path, lib_dir: Path, port: int, cert: Path, key: Path, secrets: Path, out_path: Path, err_path: Path, **mock):
+    env = os.environ.copy() | mock
     env["LD_LIBRARY_PATH"] = str(lib_dir)
     out_f = open(out_path, "w", encoding="utf-8")
     err_f = open(err_path, "w", encoding="utf-8")
@@ -173,6 +175,153 @@ def start_server(bin_path: Path, lib_dir: Path, port: int, cert: Path, key: Path
     )
     time.sleep(0.25)
     return proc, out_f, err_f
+
+
+def hello(secret: bytes) -> bytes:
+    return struct.pack("<8sII32sQQ", b"REGRAFT\x00", 1, 0, secret, ARENA_BASE, ARENA_LEN)
+
+
+def open_session(port: int, ca_pem: str, secret: bytes) -> tuple[Client, int, bytes]:
+    c = Client(port, ca_pem)
+    kind, payload, _, _ = c.recv_reply(*c.send(0x01, hello(secret)))
+    return c, kind, payload
+
+
+def descendants(pid: int) -> list[int]:
+    out = subprocess.run(["pgrep", "-P", str(pid)], capture_output=True, text=True).stdout
+    return [p for child in map(int, out.split()) for p in (child, *descendants(child))]
+
+
+def wait_until(what: str, condition, seconds: float = 5.0) -> None:
+    deadline = time.monotonic() + seconds
+    while not condition():
+        assert time.monotonic() < deadline, f"not within {seconds} s: {what}"
+        time.sleep(0.02)
+
+
+def has_cuda(pid: int) -> bool:
+    try:
+        return "libcuda" in Path(f"/proc/{pid}/maps").read_text()
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+
+
+def strangers_cannot_keep_clients_out(server: int, port: int, ca_pem: str, secret: bytes) -> None:
+    def welcomed() -> float:
+        start = time.monotonic()
+        c, kind, _ = open_session(port, ca_pem, secret)
+        assert kind == 0x81, f"expected WELCOME, got {kind:#x}"
+        c.close()
+        return time.monotonic() - start
+
+    wait_until("earlier sessions end", lambda: not descendants(server))
+    idle = [socket.create_connection(("127.0.0.1", port), timeout=10) for _ in range(200)]
+    wait_until("only 64 are left", lambda: len(descendants(server)) == 64)
+    assert not any(map(has_cuda, descendants(server))), "a stranger's process loaded CUDA"
+    slowest = max(welcomed() for _ in range(5))
+    for sock in idle:
+        sock.close()
+    wait_until("their children end", lambda: not descendants(server))
+    print(f"PASS 7f: 200 idle strangers leave 64 children without CUDA, a client gets WELCOME in {slowest:.2f} s")
+
+    # All sessions taken by clients with the secret. The next one is told so.
+    clients = [open_session(port, ca_pem, secret) for _ in range(9)]
+    codes = [struct.unpack_from("<I", p, 12)[0] for _, kind, p in clients if kind == 0x8F]
+    assert codes == [6], f"expected one BUSY, got {codes}"
+    for c, _, _ in clients:
+        c.close()
+    wait_until("the sessions end", lambda: not descendants(server))
+
+    # A flood in processes of its own, from another address and then from the client's own.
+    flood = """
+import socket, sys, time
+held, count, end = [], 0, time.monotonic() + 6
+while time.monotonic() < end:
+    try:
+        held.append(socket.create_connection(("127.0.0.1", int(sys.argv[1])), 1, (sys.argv[2], 0)))
+        count += 1
+    except OSError:
+        pass
+    if len(held) > 300:
+        held.pop(0).close()
+print(count)
+"""
+    for source in ("127.0.0.2", "127.0.0.1"):
+        attacker = subprocess.Popen([sys.executable, "-c", flood, str(port), source], stdout=subprocess.PIPE, text=True)
+        time.sleep(1)
+        took, failed = [], 0
+        while attacker.poll() is None and len(took) + failed < 10:
+            try:
+                took.append(welcomed())
+            except (OSError, EOFError):
+                failed += 1
+        most = len(descendants(server))
+        count = int(attacker.communicate()[0])
+        line = f"flood of {count // 6}/s from {source}: {len(took)} of {len(took) + failed} clients got WELCOME"
+        assert took and most <= 140, f"{line}, {most} children"
+        assert source == "127.0.0.1" or not failed, line
+        print(f"PASS 7f: {line}, slowest {max(took):.2f} s, {most} children")
+        wait_until("its children end", lambda: not descendants(server), 15)
+
+
+def wrong_addresses_are_tried_again(bin_path, tmp, ca_pem, cert, key, secrets, secret) -> None:
+    left = tmp / "wrong_addresses"
+    port = find_free_port()
+    log = tmp / "retry.err"
+    proc, *files = start_server(
+        bin_path, tmp, port, cert, key, secrets, tmp / "retry.out", log, MOCK_WRONG_ADDR_FILE=str(left)
+    )
+    try:
+        for wrong in (0, 1, 4, 5):
+            left.write_text(f"{wrong}\n")
+            c = Client(port, ca_pem)
+            first, seq, chain = c.build_frame(0x01, hello(secret))
+            second, seq2, chain2 = c.build_frame(0x09)
+            c.tls.sendall(first + second)  # SYNC arrives together with HELLO, before the processes are forked
+            kind, payload, _, _ = c.recv_reply(seq, chain)
+            if wrong == 5:
+                assert kind == 0x8F and struct.unpack_from("<I", payload, 12)[0] == 4, "expected NO_ADDRESS"
+            else:
+                assert kind == 0x81
+                assert c.recv_reply(seq2, chain2)[0] == 0x89, "the SYNC sent with HELLO was lost"
+                assert log.read_text().rstrip().endswith(f"tries {wrong + 1}")
+            c.close()
+        print("PASS 7g: Wrong GPU address 0, 1 and 4 times -> WELCOME and early SYNC answered, 5 times -> NO_ADDRESS")
+    finally:
+        proc.kill()
+        proc.wait()
+        for f in files:
+            f.close()
+
+
+def kills_during_setup(bin_path, tmp, ca_pem, cert, key, secrets, secret) -> None:
+    for victim in ("session", "child", "parent"):
+        port = find_free_port()
+        proc, *files = start_server(
+            bin_path, tmp, port, cert, key, secrets, tmp / "k.out", tmp / "k.err", MOCK_SETUP_MS="3000"
+        )
+        try:
+            c = Client(port, ca_pem)
+            c.send(0x01, hello(secret))
+            wait_until("setup begins", lambda: any(map(has_cuda, descendants(proc.pid))))
+            child, session = descendants(proc.pid)
+            os.kill({"session": session, "child": child, "parent": proc.pid}[victim], signal.SIGKILL)
+            start = time.monotonic()
+            try:
+                c.recv_exact(1)
+                raise AssertionError("the server answered")
+            except (OSError, EOFError):
+                took = time.monotonic() - start
+            assert took < 0.5, f"{took:.2f} s until the connection ended after killing the {victim}"
+            if victim == "parent":
+                proc.wait()
+            wait_until("all its processes end", lambda: not is_pid_alive(child) and not is_pid_alive(session))
+        finally:
+            proc.kill()
+            proc.wait()
+            for f in files:
+                f.close()
+    print("PASS 7h: Killing the session, the child or the parent during GPU setup ends the connection at once")
 
 
 def main() -> int:
@@ -385,35 +534,9 @@ def main() -> int:
             c.close()
             print("PASS 7b-7e: Fault blame attribution (SEQ_UNKNOWN for multi-op/PUT/RUN, self-blame for bad launch)")
 
-            # 7f: 60 idle connections: 8 sessions and 16 children that answer BUSY, and the rest are closed at once
-            def children() -> int:
-                return len(subprocess.run(["pgrep", "-P", str(proc.pid)], capture_output=True, text=True).stdout.split())
-
-            def closed(sock: socket.socket) -> bool:
-                sock.settimeout(0.05)
-                try:
-                    return sock.recv(1) == b""
-                except TimeoutError:
-                    return False
-                except ConnectionResetError:
-                    return True
-
-            def wait_for_children_to_end() -> None:
-                deadline = time.monotonic() + 5
-                while children():
-                    assert time.monotonic() < deadline, "children of closed connections did not end"
-                    time.sleep(0.1)
-
-            wait_for_children_to_end()  # those of the sessions above
-            idle = [socket.create_connection(("127.0.0.1", port), timeout=10) for _ in range(60)]
-            time.sleep(1.5)
-            count = children()
-            shed = sum(closed(sock) for sock in idle)
-            assert count == 24 and shed == 36, f"{count} children, {shed} connections closed"
-            for sock in idle:
-                sock.close()
-            wait_for_children_to_end()
-            print(f"PASS 7f: 60 idle connections started {count} children, and {shed} were closed at once")
+            strangers_cannot_keep_clients_out(proc.pid, port, str(ca_pem), secret)
+            wrong_addresses_are_tried_again(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secrets, secret)
+            kills_during_setup(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secrets, secret)
 
             # 8. Kill child directly (parent survives), then kill parent (active child dies)
             c = Client(port, str(ca_pem))

@@ -12,7 +12,6 @@ pub const DEFAULT_MAX_SESSIONS: usize = 8;
 pub enum Mode {
     Parent(ParentConfig),
     Child(ChildConfig),
-    Busy(BusyConfig),
 }
 
 #[derive(Clone)]
@@ -25,14 +24,6 @@ pub struct ParentConfig {
 }
 
 pub struct ChildConfig {
-    pub parent_pid: u32,
-    pub attempt: u32,
-    pub cert: PathBuf,
-    pub key: PathBuf,
-    pub secrets: PathBuf,
-}
-
-pub struct BusyConfig {
     pub parent_pid: u32,
     pub cert: PathBuf,
     pub key: PathBuf,
@@ -48,9 +39,7 @@ pub fn parse_args(args: impl Iterator<Item = String>) -> Result<Mode, String> {
     let mut max_sessions: usize = DEFAULT_MAX_SESSIONS;
 
     let mut is_child = false;
-    let mut is_busy = false;
     let mut parent_pid: Option<u32> = None;
-    let mut attempt: Option<u32> = None;
 
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -75,14 +64,9 @@ pub fn parse_args(args: impl Iterator<Item = String>) -> Result<Mode, String> {
                 max_sessions = parsed;
             }
             "--internal-child" => is_child = true,
-            "--internal-busy" => is_busy = true,
             "--parent-pid" => {
                 let raw = args.next().ok_or("--parent-pid requires a PID")?;
                 parent_pid = Some(raw.parse().map_err(|_| "--parent-pid must be a number")?);
-            }
-            "--attempt" => {
-                let raw = args.next().ok_or("--attempt requires a number")?;
-                attempt = Some(raw.parse().map_err(|_| "--attempt must be a number")?);
             }
             "-h" | "--help" => {
                 return Err(usage());
@@ -99,12 +83,7 @@ pub fn parse_args(args: impl Iterator<Item = String>) -> Result<Mode, String> {
 
     if is_child {
         let parent_pid = parent_pid.ok_or("missing --parent-pid for internal child")?;
-        let attempt = attempt.ok_or("missing --attempt for internal child")?;
-        return Ok(Mode::Child(ChildConfig { parent_pid, attempt, cert, key, secrets }));
-    }
-    if is_busy {
-        let parent_pid = parent_pid.ok_or("missing --parent-pid for internal busy child")?;
-        return Ok(Mode::Busy(BusyConfig { parent_pid, cert, key, secrets }));
+        return Ok(Mode::Child(ChildConfig { parent_pid, cert, key, secrets }));
     }
 
     Ok(Mode::Parent(ParentConfig {

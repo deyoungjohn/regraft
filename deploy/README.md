@@ -70,7 +70,7 @@ Without `--address`, the script tries to read the address from the instance. `up
 
 Each server makes its own CA, signs one certificate valid for 30 days, and deletes the CA key. No private key leaves the machine that made it. To forget a server, delete its folder in `~/.regraft/servers/`.
 
-Anyone who can reach port 7443 can use up sessions for a few seconds at a time without a secret, so limit the port to known addresses if your provider has a firewall.
+Without a secret, nobody who reaches port 7443 gets a session or GPU memory. A flood of connections can still slow the server down, so limit the port to known addresses if your provider has a firewall.
 
 ### Stopping and killing it
 
