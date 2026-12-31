@@ -27,4 +27,5 @@ name = "worker-0"
 
 [worker.storage.pools.local]
 file = "/var/lib/virtax/pool.img"
-size = "8GiB"
+# With under 2 GiB free, a new machine waits for ever. Machines and points that the tests are done with keep their room.
+size = "12GiB"
