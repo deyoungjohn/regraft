@@ -106,7 +106,7 @@ vx machine create DISK --service regraft-guest \
 
 ### Tests
 
-These need a throwaway Ubuntu 24.04 server with `/dev/kvm`, Docker, Rust, a C compiler, 20 GB of free disk and `sudo` without a password. The **Virtax** workflow runs them on a GitHub runner. None of them uses a GPU.
+These need a throwaway Ubuntu 24.04 server with `/dev/kvm`, Linux 6.17 or later (`linux-generic-hwe-24.04`), Docker, Rust, a C compiler, 20 GB of free disk and `sudo` without a password. WSL cannot run them, because Virtax builds a kernel module and WSL's kernels are too old for it or lack an option it needs. The **Virtax** workflow runs them on a GitHub runner. None of them uses a GPU.
 
 ```
 deploy/virtax/install.sh ~/virtax    # Virtax, both images and the firewall rules machines need
