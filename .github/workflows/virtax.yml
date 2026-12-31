@@ -26,6 +26,11 @@ jobs:
         run: |
           source "$RUNNER_TEMP/virtax/env.sh"
           deploy/virtax/forks.sh --stand-in
+      - name: Forks that go on sending on a copied connection
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          source "$RUNNER_TEMP/virtax/env.sh"
+          deploy/virtax/copied.sh
       - name: The rented GPU test, tried on the stand-in driver
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
