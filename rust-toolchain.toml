@@ -1,0 +1,4 @@
+# The version that the tests were last run with. rustup installs it when cargo first runs in this folder.
+[toolchain]
+channel = "1.101.0"
+profile = "minimal"

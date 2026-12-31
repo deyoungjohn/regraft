@@ -1,0 +1,26 @@
+results in /content/regraft/tests/work/results/20261230-225133. GPUs behind the servers: [['GPU-ebf1cb47-4944-dfc8-0d70-72687fc259ce'], ['GPU-ebf1cb47-4944-dfc8-0d70-72687fc259ce']]
+
+### Time per training step, 3 runs of 1000 steps each, one read every 10 steps
+
+| Run | Median ms | 90% below, ms | Against direct |
+| --- | --- | --- | --- |
+| Direct GPU | 32.83 | 33.28 | 1.00x |
+| Remote, log off | 33.28 | 33.55 | 1.01x |
+| Remote, log and checkpoints | 33.24 | 33.48 | 1.01x |
+
+### Checkpoint transfer
+
+| Size, MB | Checkpoints | Median ms | Mbit/s |
+| --- | --- | --- | --- |
+| 15.2 | 3 | 177 | 688 |
+| 25.2 | 3 | 300 | 671 |
+| 37.6 | 3 | 462 | 651 |
+
+### Recovery from a killed server
+
+| Checkpoint restored | Log entries replayed | Connect ms | Restore ms | Replay ms | From loss noticed to rebuilt, ms |
+| --- | --- | --- | --- | --- | --- |
+| None | 7094 | 239 | 1 | 2001 | 2241 |
+| None | 24809 | 250 | 1 | 7017 | 7269 |
+| None | 60239 | 217 | 1 | 16993 | 17213 |
+| 37.6 MB | 1181 | 221 | 471 | 329 | 1022 |

@@ -1,0 +1,26 @@
+Run 52930284092, a temporary test on a GitHub runner with Virtax 0.1.27: a program sends without a pause over one TCP connection, and two forks of its machine do the same on their copies. Made shorter.
+
+One fork: time, IP packets out, sends without a route, TCP segments in and out. The first line is the first note after the fork started.
+1798705504.077740703  IpOut=357 NoRoute=0 In=354 Out=357
+1798705504.190696880  IpOut=357 NoRoute=4 In=354 Out=377
+1798705504.298339529  IpOut=357 NoRoute=12 In=354 Out=409
+1798705504.382596133  IpOut=357 NoRoute=18 In=354 Out=415
+1798705504.444782725  IpOut=357 NoRoute=23 In=354 Out=420
+1798705504.505404316  IpOut=357 NoRoute=28 In=354 Out=425
+
+Packets by interface in round 1 (count, interface, direction, source > destination, first and last time). virtax-x9004eeb is the original's interface, and virtax-x203deb0 and virtax-x5888aeb are the forks'.
+1496 t0 In 172.31.99.2.9000 > 172.31.99.1.57490: 1798705499.515342 1798705517.059991
+1499 t0 Out 172.31.99.1.57490 > 172.31.99.2.9000: 1798705499.515316 1798705517.059924
+1499 virtax-net0 In 10.64.0.2.57490 > 172.31.99.2.9000: 1798705499.515189 1798705517.059893
+2 virtax-x203deb0 In 10.64.0.2.57490 > 172.31.99.2.9000: 1798705504.086367 1798705504.112979
+2 virtax-x5888aeb In 10.64.0.2.57490 > 172.31.99.2.9000: 1798705504.419723 1798705504.457324
+1499 virtax-x9004eeb In 10.64.0.2.57490 > 172.31.99.2.9000: 1798705499.515189 1798705517.059893
+1496 virtax-x9004eeb Out 172.31.99.2.9000 > 10.64.0.2.57490: 1798705499.515355 1798705517.060003
+
+The 2 packets on each fork's interface are not in its own IpOut count. The reason is not known.
+
+Run 52931564373, deploy/virtax/copied.sh in the Virtax workflow:
+PASS fork-1-goes-on-sending (1077 ms)
+PASS fork-2-goes-on-sending (1061 ms)
+PASS only-the-original-reaches-the-server (4 ms)
+from the original: 990, from the forks: 4, forwarded: 990, given to the forks: 0

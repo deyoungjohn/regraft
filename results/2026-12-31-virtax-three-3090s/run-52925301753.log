@@ -1,0 +1,820 @@
+gpu	Set up job	﻿2026-12-31T07:41:25.6623389Z Current runner version: '2.338.2'
+gpu	Set up job	2026-12-31T07:41:25.6653657Z ##[group]Runner Image Provisioner
+gpu	Set up job	2026-12-31T07:41:25.6654967Z Hosted Compute Agent
+gpu	Set up job	2026-12-31T07:41:25.6656379Z Version: 20261111.635
+gpu	Set up job	2026-12-31T07:41:25.6657476Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+gpu	Set up job	2026-12-31T07:41:25.6658697Z Build Date: 2026-11-11T01:49:01Z
+gpu	Set up job	2026-12-31T07:41:25.6659778Z Worker ID: {0f671636-ca83-4c1d-a837-059690c2b88a}
+gpu	Set up job	2026-12-31T07:41:25.6660887Z Region: us-west-2
+gpu	Set up job	2026-12-31T07:41:25.6661818Z Cloud: AWS
+gpu	Set up job	2026-12-31T07:41:25.6662656Z ##[endgroup]
+gpu	Set up job	2026-12-31T07:41:25.6664740Z ##[group]Operating System
+gpu	Set up job	2026-12-31T07:41:25.6666082Z Ubuntu
+gpu	Set up job	2026-12-31T07:41:25.6667042Z 24.04.5
+gpu	Set up job	2026-12-31T07:41:25.6667943Z LTS
+gpu	Set up job	2026-12-31T07:41:25.6668848Z ##[endgroup]
+gpu	Set up job	2026-12-31T07:41:25.6669761Z ##[group]Runner Image
+gpu	Set up job	2026-12-31T07:41:25.6670760Z Image: ubuntu-24.04
+gpu	Set up job	2026-12-31T07:41:25.6671681Z Version: 20261129.29.1
+gpu	Set up job	2026-12-31T07:41:25.6673249Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+gpu	Set up job	2026-12-31T07:41:25.6675810Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+gpu	Set up job	2026-12-31T07:41:25.6677311Z ##[endgroup]
+gpu	Set up job	2026-12-31T07:41:25.6679000Z ##[group]GITHUB_TOKEN Permissions
+gpu	Set up job	2026-12-31T07:41:25.6681742Z Contents: read
+gpu	Set up job	2026-12-31T07:41:25.6682745Z Metadata: read
+gpu	Set up job	2026-12-31T07:41:25.6683628Z ##[endgroup]
+gpu	Set up job	2026-12-31T07:41:25.6686736Z Secret source: Actions
+gpu	Set up job	2026-12-31T07:41:25.6688234Z Cache mode: write
+gpu	Set up job	2026-12-31T07:41:25.6689419Z Prepare workflow directory
+gpu	Set up job	2026-12-31T07:41:25.7247249Z Prepare all required actions
+gpu	Set up job	2026-12-31T07:41:25.7326316Z Getting action download info
+gpu	Set up job	2026-12-31T07:41:26.1892780Z Download action repository 'actions/checkout@v5' (SHA:fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09)
+gpu	Set up job	2026-12-31T07:41:27.2360443Z Complete job name: gpu
+gpu	Run actions/checkout@v5	﻿2026-12-31T07:41:27.2997265Z ##[group]Run actions/checkout@v5
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.2998387Z with:
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.2999199Z   repository: deyoungjohn/regraft
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3003102Z   token: ***
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3003907Z   ssh-strict: true
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3004657Z   ssh-user: git
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3005698Z   persist-credentials: true
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3006555Z   clean: true
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3007333Z   sparse-checkout-cone-mode: true
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3008162Z   fetch-depth: 1
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3008909Z   fetch-tags: false
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3009657Z   show-progress: true
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3010418Z   lfs: false
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3011131Z   submodules: false
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3011919Z   set-safe-directory: true
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3012746Z   allow-unsafe-pr-checkout: false
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3013776Z env:
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3014504Z   TEST: forks.sh
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3015404Z   CASE: 
+gpu	Run actions/checkout@v5	2026-12-31T07:41:27.3016384Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.5000485Z Syncing repository: deyoungjohn/regraft
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.5009748Z ##[group]Getting Git version info
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.5017267Z Working directory is '/home/runner/work/regraft/regraft'
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.5026220Z [command]/usr/bin/git version
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.5534070Z git version 2.56.1
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.5588492Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.5606327Z Temporarily overriding HOME='/home/runner/work/_temp/1d009afd-d30c-46cb-a71c-e682677499ae' before making global git config changes
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.5738768Z Adding repository directory to the temporary git global config as a safe directory
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.5743856Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/regraft/regraft
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.5908089Z Deleting the contents of '/home/runner/work/regraft/regraft'
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.5912785Z ##[group]Initializing the repository
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.5916872Z [command]/usr/bin/git init /home/runner/work/regraft/regraft
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6038364Z hint: Using 'master' as the name for the initial branch. This default branch name
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6041787Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6044871Z hint: to use in all of your new repositories, which will suppress this warning,
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6048290Z hint: call:
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6051938Z hint:
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6065796Z hint: 	git config --global init.defaultBranch <name>
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6068698Z hint:
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6071427Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6078245Z hint: 'development'. The just-created branch can be renamed via this command:
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6081278Z hint:
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6083118Z hint: 	git branch -m <name>
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6085156Z hint:
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6087440Z hint: Disable this message with "git config set advice.defaultBranchName false"
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6090552Z Initialized empty Git repository in /home/runner/work/regraft/regraft/.git/
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6096534Z [command]/usr/bin/git remote add origin https://github.com/deyoungjohn/regraft
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6120309Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6122908Z ##[group]Disabling automatic garbage collection
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6125024Z [command]/usr/bin/git config --local gc.auto 0
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6158157Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6161430Z ##[group]Setting up auth
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6164867Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.6195700Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.7212433Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.7244182Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.7452435Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.7484185Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.7629061Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.7660149Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.7663159Z ##[group]Fetching the repository
+gpu	Run actions/checkout@v5	2026-12-31T07:41:28.7671737Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +049804e054c86b2af7f9cc9f4ffb084108edfd23:refs/remotes/origin/main
+gpu	Run actions/checkout@v5	2026-12-31T07:41:29.2384578Z From https://github.com/deyoungjohn/regraft
+gpu	Run actions/checkout@v5	2026-12-31T07:41:29.2389249Z  * [new ref]         049804e054c86b2af7f9cc9f4ffb084108edfd23 -> origin/main
+gpu	Run actions/checkout@v5	2026-12-31T07:41:29.2421595Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T07:41:29.2422772Z ##[group]Determining the checkout info
+gpu	Run actions/checkout@v5	2026-12-31T07:41:29.2425172Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T07:41:29.2426981Z [command]/usr/bin/git sparse-checkout disable
+gpu	Run actions/checkout@v5	2026-12-31T07:41:29.2478610Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+gpu	Run actions/checkout@v5	2026-12-31T07:41:29.2502036Z ##[group]Checking out the ref
+gpu	Run actions/checkout@v5	2026-12-31T07:41:29.2503161Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+gpu	Run actions/checkout@v5	2026-12-31T07:41:29.2643036Z Switched to a new branch 'main'
+gpu	Run actions/checkout@v5	2026-12-31T07:41:29.2653535Z branch 'main' set up to track 'origin/main'.
+gpu	Run actions/checkout@v5	2026-12-31T07:41:29.2657502Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T07:41:29.2692286Z [command]/usr/bin/git log -1 --format=%H
+gpu	Run actions/checkout@v5	2026-12-31T07:41:29.2711091Z 049804e054c86b2af7f9cc9f4ffb084108edfd23
+gpu	Reach the GPU servers	﻿2026-12-31T07:41:29.2895731Z ##[group]Run deploy/virtax/"$TEST" --check
+gpu	Reach the GPU servers	2026-12-31T07:41:29.2896514Z [36;1mdeploy/virtax/"$TEST" --check[0m
+gpu	Reach the GPU servers	2026-12-31T07:41:29.6020634Z shell: /usr/bin/bash -e {0}
+gpu	Reach the GPU servers	2026-12-31T07:41:29.6021238Z env:
+gpu	Reach the GPU servers	2026-12-31T07:41:29.6021636Z   TEST: forks.sh
+gpu	Reach the GPU servers	2026-12-31T07:41:29.6022037Z   CASE: 
+gpu	Reach the GPU servers	2026-12-31T07:41:29.6023388Z   REGRAFT_SERVERS: ***
+gpu	Reach the GPU servers	2026-12-31T07:41:29.6029363Z   REGRAFT_CA: ***
+gpu	Reach the GPU servers	2026-12-31T07:41:29.6029950Z   REGRAFT_SECRET: ***
+gpu	Reach the GPU servers	2026-12-31T07:41:29.6032848Z   REGRAFT_CONTROL: ***
+gpu	Reach the GPU servers	2026-12-31T07:41:29.6033269Z ##[endgroup]
+gpu	Reach the GPU servers	2026-12-31T07:41:29.6347918Z == Reach every server from here
+gpu	Reach the GPU servers	2026-12-31T07:41:30.9776637Z PASS control-1 (1343 ms)
+gpu	Reach the GPU servers	2026-12-31T07:41:31.6679690Z PASS server-answers-1 (690 ms)
+gpu	Reach the GPU servers	2026-12-31T07:41:31.6689982Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=615.71.09 cuda=13040
+gpu	Reach the GPU servers	2026-12-31T07:41:32.1957607Z PASS control-2 (526 ms)
+gpu	Reach the GPU servers	2026-12-31T07:41:32.6680545Z PASS server-answers-2 (472 ms)
+gpu	Reach the GPU servers	2026-12-31T07:41:32.6688290Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=615.71.09 cuda=13040
+gpu	Reach the GPU servers	2026-12-31T07:41:33.2748027Z PASS control-3 (605 ms)
+gpu	Reach the GPU servers	2026-12-31T07:41:33.6819102Z PASS server-answers-3 (406 ms)
+gpu	Reach the GPU servers	2026-12-31T07:41:33.6828843Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=615.71.09 cuda=13040
+gpu	Free disk space, because Virtax wants 20 GiB	﻿2026-12-31T07:41:33.6927195Z ##[group]Run sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+gpu	Free disk space, because Virtax wants 20 GiB	2026-12-31T07:41:33.6928120Z [36;1msudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL[0m
+gpu	Free disk space, because Virtax wants 20 GiB	2026-12-31T07:41:33.6958066Z shell: /usr/bin/bash -e {0}
+gpu	Free disk space, because Virtax wants 20 GiB	2026-12-31T07:41:33.6958618Z env:
+gpu	Free disk space, because Virtax wants 20 GiB	2026-12-31T07:41:33.6959051Z   TEST: forks.sh
+gpu	Free disk space, because Virtax wants 20 GiB	2026-12-31T07:41:33.6959497Z   CASE: 
+gpu	Free disk space, because Virtax wants 20 GiB	2026-12-31T07:41:33.6959938Z ##[endgroup]
+gpu	Install Virtax and build the images	﻿2026-12-31T07:42:33.5537613Z ##[group]Run deploy/virtax/install.sh "$RUNNER_TEMP/virtax"
+gpu	Install Virtax and build the images	2026-12-31T07:42:33.5538271Z [36;1mdeploy/virtax/install.sh "$RUNNER_TEMP/virtax"[0m
+gpu	Install Virtax and build the images	2026-12-31T07:42:33.5567846Z shell: /usr/bin/bash -e {0}
+gpu	Install Virtax and build the images	2026-12-31T07:42:33.5568356Z env:
+gpu	Install Virtax and build the images	2026-12-31T07:42:33.5568800Z   TEST: forks.sh
+gpu	Install Virtax and build the images	2026-12-31T07:42:33.5569221Z   CASE: 
+gpu	Install Virtax and build the images	2026-12-31T07:42:33.5569617Z ##[endgroup]
+gpu	Install Virtax and build the images	2026-12-31T07:42:33.5668626Z == Virtax 0.1.27
+gpu	Install Virtax and build the images	2026-12-31T07:42:34.5173449Z == Images
+gpu	Install Virtax and build the images	2026-12-31T07:42:38.2741664Z mirror.gcr.io/library/registry:2
+gpu	Install Virtax and build the images	2026-12-31T07:42:50.7370949Z mirror.gcr.io/library/rust:1-bookworm
+gpu	Install Virtax and build the images	2026-12-31T07:42:55.4126352Z mirror.gcr.io/library/debian:bookworm-slim
+gpu	Install Virtax and build the images	2026-12-31T07:43:58.9683807Z sha256:5d15b1af604dccf102cbfdc7b652fcbd8e290d6c7c579b41b79277716f5dcef3
+gpu	Install Virtax and build the images	2026-12-31T07:43:59.1075430Z sha256:a02ac38cabd17c8541e0d45201903a4b1c73bd72899c84b1a9a6e560360e9bee
+gpu	Install Virtax and build the images	2026-12-31T07:44:01.2799644Z localhost:5000/regraft-machine:latest
+gpu	Install Virtax and build the images	2026-12-31T07:44:01.4259328Z localhost:5000/regraft-guest:latest
+gpu	Install Virtax and build the images	2026-12-31T07:44:01.6152878Z == Cluster
+gpu	Install Virtax and build the images	2026-12-31T07:44:01.7521399Z Warning: Permanently added '127.0.0.1' (ED25519) to the list of known hosts.
+gpu	Install Virtax and build the images	2026-12-31T07:44:02.9498829Z virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+gpu	Install Virtax and build the images	2026-12-31T07:44:03.1870011Z virtax-install: target release 0.1.27 (the host module built on each worker from virtax-host-dkms_0.1.27_all.deb)
+gpu	Install Virtax and build the images	2026-12-31T07:44:03.1877597Z virtax-install: running preflight checks over SSH...
+gpu	Install Virtax and build the images	2026-12-31T07:44:03.5117260Z   ok: control-0 (regraft-virtax)
+gpu	Install Virtax and build the images	2026-12-31T07:44:13.6847827Z   ok: worker-0 (regraft-virtax)
+gpu	Install Virtax and build the images	2026-12-31T07:44:13.8856689Z   warning: regraft-virtax: the host forwards nothing unless a rule lets it (iptables' FORWARD policy is DROP, as Docker or ufw sets it, and FORWARD, or the DOCKER-USER it jumps to, has no rule of the two below's shapes letting 10.64.0.0/10 out and back before anything that may drop them), so machines reach nothing outside; let them, in Docker's chain for the host's own rules: iptables -I DOCKER-USER -s 10.64.0.0/10 -j ACCEPT; iptables -I DOCKER-USER -d 10.64.0.0/10 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT. Rules added so are gone at the host's next start unless kept (iptables-persistent, or the firewall's own files)
+gpu	Install Virtax and build the images	2026-12-31T07:44:13.9278618Z virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.0.134.213:7400
+gpu	Install Virtax and build the images	2026-12-31T07:44:13.9584922Z virtax-install: converging control node 'control-0' on regraft-virtax (control.toml missing, console.env missing, server release not installed, control binaries missing, virtax-control.service inactive, virtax-console.service inactive)...
+gpu	Install Virtax and build the images	2026-12-31T07:44:19.9529694Z   virtax-node[control]: downloading virtax-server-linux-x86_64.tar.gz
+gpu	Install Virtax and build the images	2026-12-31T07:44:19.9531482Z   virtax-node[control]: the single node's network is made
+gpu	Install Virtax and build the images	2026-12-31T07:44:19.9532457Z   virtax-node[control]: virtax-control.service started
+gpu	Install Virtax and build the images	2026-12-31T07:44:19.9554829Z   virtax-node[control]: virtax-console.service started
+gpu	Install Virtax and build the images	2026-12-31T07:44:19.9654285Z virtax-install: minting operator API key on 'control-0'...
+gpu	Install Virtax and build the images	2026-12-31T07:44:19.9812944Z   saved operator API key to ./.virtax-state/api-key
+gpu	Install Virtax and build the images	2026-12-31T07:44:20.4298718Z virtax-install: connected to control plane leader control-0
+gpu	Install Virtax and build the images	2026-12-31T07:44:20.4310107Z virtax-install: adding worker node 'worker-0' on regraft-virtax...
+gpu	Install Virtax and build the images	2026-12-31T07:45:06.0212666Z   virtax-node[worker]: downloading manifest.json
+gpu	Install Virtax and build the images	2026-12-31T07:45:06.0213781Z   virtax-node[worker]: downloading virtax-server-linux-x86_64.tar.gz
+gpu	Install Virtax and build the images	2026-12-31T07:45:06.0222812Z   virtax-node[worker]: downloading virtax-host-dkms_0.1.27_all.deb
+gpu	Install Virtax and build the images	2026-12-31T07:45:06.0224007Z   virtax-node[worker]: installing virtax-host-dkms_0.1.27_all.deb: DKMS builds the host module for kernel 7.0.0-1018-aws
+gpu	Install Virtax and build the images	2026-12-31T07:45:06.0226400Z   virtax-node[worker]: the host module DKMS built for kernel 7.0.0-1018-aws is loaded: ABI 2, source 3e0e4824860261181ae1f0ac42622632d3787df7dc1b79e33959c40934783ec7
+gpu	Install Virtax and build the images	2026-12-31T07:45:06.0228105Z   virtax-node[worker]: warning: kvm_intel has enable_ipiv=N and CPU does not advertise ipi_virt; skipping IPIv reload
+gpu	Install Virtax and build the images	2026-12-31T07:45:06.0229286Z   virtax-node[worker]: Intel APICv active on kvm_intel (enable_apicv=Y; persisted in /etc/modprobe.d/99-virtax-kvm-intel.conf)
+gpu	Install Virtax and build the images	2026-12-31T07:45:06.0230322Z   virtax-node[worker]: this host forwards packets already: left as it is
+gpu	Install Virtax and build the images	2026-12-31T07:45:06.0231191Z   virtax-node[worker]: downloading virtax-guest-x86_64.tar.gz
+gpu	Install Virtax and build the images	2026-12-31T07:45:06.0232029Z   virtax-node[worker]: the single node's network is already up to date
+gpu	Install Virtax and build the images	2026-12-31T07:45:06.0232919Z   virtax-node[worker]: virtax-storage and virtax-worker restarted
+gpu	Install Virtax and build the images	2026-12-31T07:45:07.1095044Z   joined worker 'worker-0' to cluster
+gpu	Install Virtax and build the images	2026-12-31T07:45:07.1522880Z   worker 'worker-0' is healthy and ready
+gpu	Install Virtax and build the images	2026-12-31T07:45:07.1545765Z 
+gpu	Install Virtax and build the images	2026-12-31T07:45:07.1557696Z Virtax 0.1.27 is up!
+gpu	Install Virtax and build the images	2026-12-31T07:45:07.1558575Z   control nodes: 1
+gpu	Install Virtax and build the images	2026-12-31T07:45:07.1577961Z   joined learners: 1
+gpu	Install Virtax and build the images	2026-12-31T07:45:07.1628572Z   state directory: ./.virtax-state
+gpu	Install Virtax and build the images	2026-12-31T07:45:07.1670141Z   operator API key: ./.virtax-state/api-key
+gpu	Install Virtax and build the images	2026-12-31T07:45:07.1671118Z   control API for callers: 10.0.134.213:7400
+gpu	Install Virtax and build the images	2026-12-31T07:45:07.1686708Z   web console: http://10.255.255.251:7480
+gpu	Install Virtax and build the images	2026-12-31T07:45:07.2084063Z Ready. Run: source /home/runner/work/_temp/virtax/env.sh
+gpu	Run the test	﻿2026-12-31T07:45:07.2139687Z ##[group]Run source "$RUNNER_TEMP/virtax/env.sh"
+gpu	Run the test	2026-12-31T07:45:07.2140422Z [36;1msource "$RUNNER_TEMP/virtax/env.sh"[0m
+gpu	Run the test	2026-12-31T07:45:07.2141040Z [36;1mdeploy/virtax/"$TEST" $CASE[0m
+gpu	Run the test	2026-12-31T07:45:07.2182277Z shell: /usr/bin/bash -e {0}
+gpu	Run the test	2026-12-31T07:45:07.2183297Z env:
+gpu	Run the test	2026-12-31T07:45:07.2183997Z   TEST: forks.sh
+gpu	Run the test	2026-12-31T07:45:07.2184559Z   CASE: 
+gpu	Run the test	2026-12-31T07:45:07.2185736Z   REGRAFT_SERVERS: ***
+gpu	Run the test	2026-12-31T07:45:07.2194554Z   REGRAFT_CA: ***
+gpu	Run the test	2026-12-31T07:45:07.2195854Z   REGRAFT_SECRET: ***
+gpu	Run the test	2026-12-31T07:45:07.2199928Z   REGRAFT_CONTROL: ***
+gpu	Run the test	2026-12-31T07:45:07.2200484Z ##[endgroup]
+gpu	Run the test	2026-12-31T07:45:07.2589806Z == Reach every server from here
+gpu	Run the test	2026-12-31T07:45:08.5872680Z PASS control-1 (1327 ms)
+gpu	Run the test	2026-12-31T07:45:09.3073401Z PASS server-answers-1 (720 ms)
+gpu	Run the test	2026-12-31T07:45:09.3083219Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=615.71.09 cuda=13040
+gpu	Run the test	2026-12-31T07:45:09.8363389Z PASS control-2 (527 ms)
+gpu	Run the test	2026-12-31T07:45:10.3158387Z PASS server-answers-2 (479 ms)
+gpu	Run the test	2026-12-31T07:45:10.3168880Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=615.71.09 cuda=13040
+gpu	Run the test	2026-12-31T07:45:10.9100152Z PASS control-3 (592 ms)
+gpu	Run the test	2026-12-31T07:45:11.3172300Z PASS server-answers-3 (406 ms)
+gpu	Run the test	2026-12-31T07:45:11.3181024Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=615.71.09 cuda=13040
+gpu	Run the test	2026-12-31T07:45:11.3216459Z 
+gpu	Run the test	2026-12-31T07:45:11.3217679Z === An undisturbed run to compare with
+gpu	Run the test	2026-12-31T07:45:11.3294164Z PASS network (6 ms)
+gpu	Run the test	2026-12-31T07:45:11.3354693Z PASS store (4 ms)
+gpu	Run the test	2026-12-31T07:45:11.3411801Z PASS secret-ca (4 ms)
+gpu	Run the test	2026-12-31T07:45:11.3457923Z PASS secret (4 ms)
+gpu	Run the test	2026-12-31T07:45:11.3510176Z PASS disk (4 ms)
+gpu	Run the test	2026-12-31T07:45:13.9594812Z PASS disk-ready (2602 ms)
+gpu	Run the test	2026-12-31T07:45:14.9050496Z PASS create (944 ms)
+gpu	Run the test	2026-12-31T07:45:14.9102267Z $ ls /dev/nvidia*    # in the machine
+gpu	Run the test	2026-12-31T07:45:14.9390803Z ls: cannot access '/dev/nvidia*': No such file or directory
+gpu	Run the test	2026-12-31T07:46:53.2016868Z PASS undisturbed (98262 ms)
+gpu	Run the test	2026-12-31T07:46:53.2084794Z gpu: NVIDIA GeForce RTX 3090, CUDA 13.4
+gpu	Run the test	2026-12-31T07:46:53.2086066Z model: 4 layers, width 160, 5 heads, 1260960 parameters
+gpu	Run the test	2026-12-31T07:46:53.2086774Z gpu memory: 37.6 MB
+gpu	Run the test	2026-12-31T07:46:53.2102815Z step 3000 loss 1.156070
+gpu	Run the test	2026-12-31T07:46:53.2106393Z done: 5043840 bytes written
+gpu	Run the test	2026-12-31T07:46:53.2109638Z ended 0
+gpu	Run the test	2026-12-31T07:46:53.2385776Z 
+gpu	Run the test	2026-12-31T07:46:53.2388169Z === Case: hooks
+gpu	Run the test	2026-12-31T07:46:54.4206719Z PASS start-1 (1182 ms)
+gpu	Run the test	2026-12-31T07:46:54.9392373Z PASS start-2 (518 ms)
+gpu	Run the test	2026-12-31T07:46:54.9456881Z PASS network (6 ms)
+gpu	Run the test	2026-12-31T07:46:54.9529721Z PASS store (5 ms)
+gpu	Run the test	2026-12-31T07:46:54.9596561Z PASS secret-ca (4 ms)
+gpu	Run the test	2026-12-31T07:46:54.9640991Z PASS secret (4 ms)
+gpu	Run the test	2026-12-31T07:46:54.9693236Z PASS disk (5 ms)
+gpu	Run the test	2026-12-31T07:46:54.9778929Z PASS disk-ready (5 ms)
+gpu	Run the test	2026-12-31T07:46:56.0149478Z PASS create (1034 ms)
+gpu	Run the test	2026-12-31T07:46:58.1992707Z     step 1 loss 4.789966
+gpu	Run the test	2026-12-31T07:46:58.4370595Z     step 10 loss 3.909536
+gpu	Run the test	2026-12-31T07:46:58.6804745Z     step 20 loss 3.531059
+gpu	Run the test	2026-12-31T07:46:58.9258281Z     step 30 loss 3.169019
+gpu	Run the test	2026-12-31T07:46:59.1655796Z     step 40 loss 2.819464
+gpu	Run the test	2026-12-31T07:46:59.4235933Z     step 50 loss 2.556945
+gpu	Run the test	2026-12-31T07:46:59.6684967Z     step 60 loss 2.415358
+gpu	Run the test	2026-12-31T07:47:25.2883530Z     step 70 loss 2.370283
+gpu	Run the test	2026-12-31T07:47:25.7033226Z     step 80 loss 2.274225
+gpu	Run the test	2026-12-31T07:47:25.9778541Z     step 90 loss 2.235912
+gpu	Run the test	2026-12-31T07:47:26.2382730Z     step 100 loss 2.110012
+gpu	Run the test	2026-12-31T07:47:26.4852776Z     step 110 loss 2.005413
+gpu	Run the test	2026-12-31T07:47:26.7668760Z     step 120 loss 1.808994
+gpu	Run the test	2026-12-31T07:47:26.9844605Z     step 130 loss 1.755138
+gpu	Run the test	2026-12-31T07:47:27.2458357Z     step 140 loss 1.738125
+gpu	Run the test	2026-12-31T07:47:27.4968846Z     step 150 loss 1.697924
+gpu	Run the test	2026-12-31T07:47:27.7231246Z     step 160 loss 1.654542
+gpu	Run the test	2026-12-31T07:47:27.9874064Z     step 170 loss 1.647124
+gpu	Run the test	2026-12-31T07:47:28.2329189Z     step 180 loss 1.617412
+gpu	Run the test	2026-12-31T07:47:28.4824414Z     step 190 loss 1.607832
+gpu	Run the test	2026-12-31T07:47:28.7517399Z     step 200 loss 1.653805
+gpu	Run the test	2026-12-31T07:47:28.9819427Z     step 210 loss 1.596760
+gpu	Run the test	2026-12-31T07:47:29.2149601Z     step 220 loss 1.600458
+gpu	Run the test	2026-12-31T07:47:29.4329112Z     step 230 loss 1.564947
+gpu	Run the test	2026-12-31T07:47:29.7018267Z     step 240 loss 1.549945
+gpu	Run the test	2026-12-31T07:47:29.9258418Z     step 250 loss 1.582141
+gpu	Run the test	2026-12-31T07:47:30.1806123Z     step 260 loss 1.605940
+gpu	Run the test	2026-12-31T07:47:30.3878606Z     step 270 loss 1.599245
+gpu	Run the test	2026-12-31T07:47:30.6072535Z     step 280 loss 1.613575
+gpu	Run the test	2026-12-31T07:47:30.8213724Z     step 290 loss 1.620296
+gpu	Run the test	2026-12-31T07:47:31.0351945Z     step 300 loss 1.549171
+gpu	Run the test	2026-12-31T07:47:31.2531995Z     step 310 loss 1.557489
+gpu	Run the test	2026-12-31T07:47:31.3869675Z PASS trains (35363 ms)
+gpu	Run the test	2026-12-31T07:47:31.3870692Z == Kill server 1
+gpu	Run the test	2026-12-31T07:47:31.4812527Z     step 320 loss 1.538519
+gpu	Run the test	2026-12-31T07:47:31.7069001Z     step 330 loss 1.610027
+gpu	Run the test	2026-12-31T07:47:31.9566820Z     step 340 loss 1.577976
+gpu	Run the test	2026-12-31T07:47:32.1727546Z     step 350 loss 1.599411
+gpu	Run the test	2026-12-31T07:47:32.4060621Z     step 360 loss 1.590035
+gpu	Run the test	2026-12-31T07:47:32.6769016Z     step 370 loss 1.597077
+gpu	Run the test	2026-12-31T07:47:32.9029535Z     {"event":"server_lost","t_ms":37306,"reason":"connection closed"}
+gpu	Run the test	2026-12-31T07:47:32.9106297Z PASS kill-1 (1523 ms)
+gpu	Run the test	2026-12-31T07:47:38.1816953Z     {"event":"rebuilt","t_ms":42585,"server":"***","connect_ms":424,"restore_ms":801,"replay_ms":4052,"entries":36611}
+gpu	Run the test	2026-12-31T07:47:38.2186933Z     step 380 loss 1.554863
+gpu	Run the test	2026-12-31T07:47:38.3998115Z     step 390 loss 1.552071
+gpu	Run the test	2026-12-31T07:47:38.5384237Z PASS goes-on-on-server-2 (5627 ms)
+gpu	Run the test	2026-12-31T07:47:38.5470201Z recovered in 5.3 s: connect 0.4, restore 0.8, replay 4.1 for 36611 entries (connection closed)
+gpu	Run the test	2026-12-31T07:47:38.5528462Z     step 400 loss 1.553746
+gpu	Run the test	2026-12-31T07:47:38.7023028Z     step 410 loss 1.546413
+gpu	Run the test	2026-12-31T07:47:38.8569089Z     step 420 loss 1.546243
+gpu	Run the test	2026-12-31T07:47:39.0167834Z     step 430 loss 1.544925
+gpu	Run the test	2026-12-31T07:47:39.1759699Z     step 440 loss 1.558534
+gpu	Run the test	2026-12-31T07:47:39.3391436Z     step 450 loss 1.538231
+gpu	Run the test	2026-12-31T07:47:39.4911921Z     step 460 loss 1.568817
+gpu	Run the test	2026-12-31T07:47:39.6438016Z     step 470 loss 1.539579
+gpu	Run the test	2026-12-31T07:47:39.7980547Z     step 480 loss 1.568102
+gpu	Run the test	2026-12-31T07:47:39.9503714Z     step 490 loss 1.584043
+gpu	Run the test	2026-12-31T07:47:40.1029761Z     step 500 loss 1.516635
+gpu	Run the test	2026-12-31T07:47:40.2564939Z     step 510 loss 1.605676
+gpu	Run the test	2026-12-31T07:47:40.4085753Z     step 520 loss 1.563538
+gpu	Run the test	2026-12-31T07:47:40.5610559Z     step 530 loss 1.523700
+gpu	Run the test	2026-12-31T07:47:40.6101956Z PASS trains-there (2062 ms)
+gpu	Run the test	2026-12-31T07:47:40.6105540Z == Take a point, and kill server 2
+gpu	Run the test	2026-12-31T07:47:40.6157124Z PASS capture (4 ms)
+gpu	Run the test	2026-12-31T07:47:40.6263750Z     {"event":"server_lost","t_ms":45029,"reason":"closed by a hook"}
+gpu	Run the test	2026-12-31T07:47:41.3329930Z PASS point-ready (714 ms)
+gpu	Run the test	2026-12-31T07:47:41.3381088Z PASS point (4 ms)
+gpu	Run the test	2026-12-31T07:47:41.3677893Z PASS original-hears-before-capture (29 ms)
+gpu	Run the test	2026-12-31T07:47:41.9301427Z PASS kill-2 (562 ms)
+gpu	Run the test	2026-12-31T07:47:41.9388539Z PASS copy-fork-1 (6 ms)
+gpu	Run the test	2026-12-31T07:47:42.1234241Z PASS fork-1 (182 ms)
+gpu	Run the test	2026-12-31T07:47:42.1556404Z PASS fork-1-hears-after-start (27 ms)
+gpu	Run the test	2026-12-31T07:47:42.1631360Z PASS copy-fork-2 (4 ms)
+gpu	Run the test	2026-12-31T07:47:42.3276920Z PASS fork-2 (162 ms)
+gpu	Run the test	2026-12-31T07:47:42.3691099Z PASS fork-2-hears-after-start (36 ms)
+gpu	Run the test	2026-12-31T07:47:42.3763525Z PASS copy-fork-3 (4 ms)
+gpu	Run the test	2026-12-31T07:47:42.5517375Z PASS fork-3 (171 ms)
+gpu	Run the test	2026-12-31T07:47:42.5970716Z PASS fork-3-hears-after-start (40 ms)
+gpu	Run the test	2026-12-31T07:47:42.6049332Z PASS copy-fork-4 (5 ms)
+gpu	Run the test	2026-12-31T07:47:42.8331039Z PASS fork-4 (225 ms)
+gpu	Run the test	2026-12-31T07:47:42.9281322Z PASS fork-4-hears-after-start (89 ms)
+gpu	Run the test	2026-12-31T07:47:42.9291645Z == Every copy must end with the weights of the undisturbed run
+gpu	Run the test	2026-12-31T07:48:17.0312206Z     {"event":"rebuilt","t_ms":81424,"server":"***","connect_ms":210,"restore_ms":4349,"replay_ms":29805,"entries":55507}
+gpu	Run the test	2026-12-31T07:48:17.0655789Z     step 540 loss 1.525543
+gpu	Run the test	2026-12-31T07:48:17.7716641Z     step 550 loss 1.497564
+gpu	Run the test	2026-12-31T07:48:18.4718648Z     step 560 loss 1.554380
+gpu	Run the test	2026-12-31T07:48:19.1699747Z     step 570 loss 1.468586
+gpu	Run the test	2026-12-31T07:48:19.8681223Z     step 580 loss 1.527910
+gpu	Run the test	2026-12-31T07:48:20.5673677Z     step 590 loss 1.505235
+gpu	Run the test	2026-12-31T07:48:21.2618330Z     step 600 loss 1.488516
+gpu	Run the test	2026-12-31T07:48:21.9556382Z     step 610 loss 1.502966
+gpu	Run the test	2026-12-31T07:48:22.6217094Z     step 620 loss 1.516332
+gpu	Run the test	2026-12-31T07:48:23.2723808Z     step 630 loss 1.571725
+gpu	Run the test	2026-12-31T07:48:23.9368684Z     step 640 loss 1.470917
+gpu	Run the test	2026-12-31T07:48:24.6083080Z     step 650 loss 1.493928
+gpu	Run the test	2026-12-31T07:48:25.2719732Z     step 660 loss 1.495631
+gpu	Run the test	2026-12-31T07:48:25.9371768Z     step 670 loss 1.476516
+gpu	Run the test	2026-12-31T07:48:26.6017177Z     step 680 loss 1.473874
+gpu	Run the test	2026-12-31T07:48:27.2710095Z     step 690 loss 1.469946
+gpu	Run the test	2026-12-31T07:48:27.9427351Z     step 700 loss 1.490608
+gpu	Run the test	2026-12-31T07:48:28.6086087Z     step 710 loss 1.515685
+gpu	Run the test	2026-12-31T07:48:29.2748448Z     step 720 loss 1.456665
+gpu	Run the test	2026-12-31T07:48:29.9542511Z     step 730 loss 1.468435
+gpu	Run the test	2026-12-31T07:48:30.6512241Z     step 740 loss 1.448702
+gpu	Run the test	2026-12-31T07:48:31.3528419Z     step 750 loss 1.489628
+gpu	Run the test	2026-12-31T07:48:32.0565838Z     step 760 loss 1.426952
+gpu	Run the test	2026-12-31T07:48:32.7707293Z     step 770 loss 1.449480
+gpu	Run the test	2026-12-31T07:48:33.4702033Z     step 780 loss 1.482921
+gpu	Run the test	2026-12-31T07:48:34.1891367Z     step 790 loss 1.446343
+gpu	Run the test	2026-12-31T07:48:34.8718683Z     step 800 loss 1.419671
+gpu	Run the test	2026-12-31T07:48:35.5950895Z     step 810 loss 1.429870
+gpu	Run the test	2026-12-31T07:48:36.2188123Z     step 820 loss 1.468859
+gpu	Run the test	2026-12-31T07:48:36.8498907Z     step 830 loss 1.402895
+gpu	Run the test	2026-12-31T07:48:37.4973645Z     step 840 loss 1.419067
+gpu	Run the test	2026-12-31T07:48:38.1484863Z     step 850 loss 1.404812
+gpu	Run the test	2026-12-31T07:48:38.8149143Z     step 860 loss 1.359108
+gpu	Run the test	2026-12-31T07:48:39.4736633Z     step 870 loss 1.429784
+gpu	Run the test	2026-12-31T07:48:40.1476906Z     step 880 loss 1.412970
+gpu	Run the test	2026-12-31T07:48:40.8188811Z     step 890 loss 1.431733
+gpu	Run the test	2026-12-31T07:48:41.4900072Z     step 900 loss 1.371389
+gpu	Run the test	2026-12-31T07:48:42.1561452Z     step 910 loss 1.351465
+gpu	Run the test	2026-12-31T07:48:42.8290369Z     step 920 loss 1.374764
+gpu	Run the test	2026-12-31T07:48:43.4976279Z     step 930 loss 1.382236
+gpu	Run the test	2026-12-31T07:48:44.1780407Z     step 940 loss 1.396035
+gpu	Run the test	2026-12-31T07:48:44.8625894Z     step 950 loss 1.346720
+gpu	Run the test	2026-12-31T07:48:45.5281372Z     step 960 loss 1.377257
+gpu	Run the test	2026-12-31T07:48:46.2100747Z     step 970 loss 1.374579
+gpu	Run the test	2026-12-31T07:48:46.9039824Z     step 980 loss 1.374112
+gpu	Run the test	2026-12-31T07:48:47.6006759Z     step 990 loss 1.385476
+gpu	Run the test	2026-12-31T07:48:48.2996267Z     step 1000 loss 1.327630
+gpu	Run the test	2026-12-31T07:48:48.9918596Z     step 1010 loss 1.331143
+gpu	Run the test	2026-12-31T07:48:49.6795984Z     step 1020 loss 1.345689
+gpu	Run the test	2026-12-31T07:48:50.3684945Z     step 1030 loss 1.307458
+gpu	Run the test	2026-12-31T07:48:51.0507331Z     step 1040 loss 1.317862
+gpu	Run the test	2026-12-31T07:48:51.7226981Z     step 1050 loss 1.323399
+gpu	Run the test	2026-12-31T07:48:52.4023045Z     step 1060 loss 1.348331
+gpu	Run the test	2026-12-31T07:48:53.0850170Z     step 1070 loss 1.342624
+gpu	Run the test	2026-12-31T07:48:53.7663464Z     step 1080 loss 1.259952
+gpu	Run the test	2026-12-31T07:48:54.4473483Z     step 1090 loss 1.243482
+gpu	Run the test	2026-12-31T07:48:55.1220506Z     step 1100 loss 1.265239
+gpu	Run the test	2026-12-31T07:48:55.8079276Z     step 1110 loss 1.263159
+gpu	Run the test	2026-12-31T07:48:56.4860411Z     step 1120 loss 1.311711
+gpu	Run the test	2026-12-31T07:48:57.1661865Z     step 1130 loss 1.306273
+gpu	Run the test	2026-12-31T07:48:57.8413675Z     step 1140 loss 1.364934
+gpu	Run the test	2026-12-31T07:48:58.5222164Z     step 1150 loss 1.408880
+gpu	Run the test	2026-12-31T07:48:59.2057706Z     step 1160 loss 1.228138
+gpu	Run the test	2026-12-31T07:48:59.8867185Z     step 1170 loss 1.269260
+gpu	Run the test	2026-12-31T07:49:00.5679043Z     step 1180 loss 1.278719
+gpu	Run the test	2026-12-31T07:49:01.2429340Z     step 1190 loss 1.236717
+gpu	Run the test	2026-12-31T07:49:01.9240326Z     step 1200 loss 1.236019
+gpu	Run the test	2026-12-31T07:49:02.5956559Z     step 1210 loss 1.239209
+gpu	Run the test	2026-12-31T07:49:03.2738889Z     step 1220 loss 1.251668
+gpu	Run the test	2026-12-31T07:49:03.9534811Z     step 1230 loss 1.173678
+gpu	Run the test	2026-12-31T07:49:04.6311639Z     step 1240 loss 1.250665
+gpu	Run the test	2026-12-31T07:49:05.3052533Z     step 1250 loss 1.254116
+gpu	Run the test	2026-12-31T07:49:05.9894496Z     step 1260 loss 1.215633
+gpu	Run the test	2026-12-31T07:49:06.6779596Z     step 1270 loss 1.200727
+gpu	Run the test	2026-12-31T07:49:07.3614159Z     step 1280 loss 1.227435
+gpu	Run the test	2026-12-31T07:49:08.0495781Z     step 1290 loss 1.242393
+gpu	Run the test	2026-12-31T07:49:08.7427242Z     step 1300 loss 1.247140
+gpu	Run the test	2026-12-31T07:49:09.4397540Z     step 1310 loss 1.160298
+gpu	Run the test	2026-12-31T07:49:10.1300079Z     step 1320 loss 1.150097
+gpu	Run the test	2026-12-31T07:49:10.8259836Z     step 1330 loss 1.184106
+gpu	Run the test	2026-12-31T07:49:11.5186658Z     step 1340 loss 1.233860
+gpu	Run the test	2026-12-31T07:49:12.1962727Z     step 1350 loss 1.184501
+gpu	Run the test	2026-12-31T07:49:12.8712829Z     step 1360 loss 1.126361
+gpu	Run the test	2026-12-31T07:49:13.5486849Z     step 1370 loss 1.190915
+gpu	Run the test	2026-12-31T07:49:14.2358269Z     step 1380 loss 1.225466
+gpu	Run the test	2026-12-31T07:49:14.9185922Z     step 1390 loss 1.182604
+gpu	Run the test	2026-12-31T07:49:15.5920237Z     step 1400 loss 1.193576
+gpu	Run the test	2026-12-31T07:49:16.2698448Z     step 1410 loss 1.221555
+gpu	Run the test	2026-12-31T07:49:16.9562438Z     step 1420 loss 1.209975
+gpu	Run the test	2026-12-31T07:49:17.6334496Z     step 1430 loss 1.202707
+gpu	Run the test	2026-12-31T07:49:18.3045629Z     step 1440 loss 1.195037
+gpu	Run the test	2026-12-31T07:49:18.9674966Z     step 1450 loss 1.178984
+gpu	Run the test	2026-12-31T07:49:19.6425983Z     step 1460 loss 1.134260
+gpu	Run the test	2026-12-31T07:49:20.3211024Z     step 1470 loss 1.121482
+gpu	Run the test	2026-12-31T07:49:20.9978107Z     step 1480 loss 1.230137
+gpu	Run the test	2026-12-31T07:49:21.6627749Z     step 1490 loss 1.143753
+gpu	Run the test	2026-12-31T07:49:22.3555763Z     step 1500 loss 1.252776
+gpu	Run the test	2026-12-31T07:49:23.0152339Z     step 1510 loss 1.224979
+gpu	Run the test	2026-12-31T07:49:23.6871290Z     step 1520 loss 1.215790
+gpu	Run the test	2026-12-31T07:49:24.3649532Z     step 1530 loss 1.175742
+gpu	Run the test	2026-12-31T07:49:25.0467769Z     step 1540 loss 1.190732
+gpu	Run the test	2026-12-31T07:49:25.7339678Z     step 1550 loss 1.308455
+gpu	Run the test	2026-12-31T07:49:26.4250797Z     step 1560 loss 1.210839
+gpu	Run the test	2026-12-31T07:49:27.1170845Z     step 1570 loss 1.256906
+gpu	Run the test	2026-12-31T07:49:27.8158019Z     step 1580 loss 1.183184
+gpu	Run the test	2026-12-31T07:49:28.5142701Z     step 1590 loss 1.176038
+gpu	Run the test	2026-12-31T07:49:29.2084925Z     step 1600 loss 1.275893
+gpu	Run the test	2026-12-31T07:49:29.8929038Z     step 1610 loss 1.156688
+gpu	Run the test	2026-12-31T07:49:30.5743718Z     step 1620 loss 1.193653
+gpu	Run the test	2026-12-31T07:49:31.2540944Z     step 1630 loss 1.137730
+gpu	Run the test	2026-12-31T07:49:31.9452110Z     step 1640 loss 1.156655
+gpu	Run the test	2026-12-31T07:49:32.6278766Z     step 1650 loss 1.202394
+gpu	Run the test	2026-12-31T07:49:33.3058041Z     step 1660 loss 1.192631
+gpu	Run the test	2026-12-31T07:49:33.9826146Z     step 1670 loss 1.215455
+gpu	Run the test	2026-12-31T07:49:34.6600235Z     step 1680 loss 1.170118
+gpu	Run the test	2026-12-31T07:49:35.3470829Z     step 1690 loss 1.158216
+gpu	Run the test	2026-12-31T07:49:36.0312645Z     step 1700 loss 1.219922
+gpu	Run the test	2026-12-31T07:49:36.7169681Z     step 1710 loss 1.252127
+gpu	Run the test	2026-12-31T07:49:37.4006041Z     step 1720 loss 1.150512
+gpu	Run the test	2026-12-31T07:49:38.0845148Z     step 1730 loss 1.185610
+gpu	Run the test	2026-12-31T07:49:38.7753158Z     step 1740 loss 1.260499
+gpu	Run the test	2026-12-31T07:49:39.4608027Z     step 1750 loss 1.176557
+gpu	Run the test	2026-12-31T07:49:40.1445705Z     step 1760 loss 1.269012
+gpu	Run the test	2026-12-31T07:49:40.8345192Z     step 1770 loss 1.275824
+gpu	Run the test	2026-12-31T07:49:41.5204870Z     step 1780 loss 1.221508
+gpu	Run the test	2026-12-31T07:49:42.2016733Z     step 1790 loss 1.265251
+gpu	Run the test	2026-12-31T07:49:42.8881031Z     step 1800 loss 1.169047
+gpu	Run the test	2026-12-31T07:49:43.5758834Z     step 1810 loss 1.220290
+gpu	Run the test	2026-12-31T07:49:44.2717918Z     step 1820 loss 1.133148
+gpu	Run the test	2026-12-31T07:49:44.9590352Z     step 1830 loss 1.099532
+gpu	Run the test	2026-12-31T07:49:45.6437923Z     step 1840 loss 1.142087
+gpu	Run the test	2026-12-31T07:49:46.3372614Z     step 1850 loss 1.144992
+gpu	Run the test	2026-12-31T07:49:47.0364367Z     step 1860 loss 1.191416
+gpu	Run the test	2026-12-31T07:49:47.7231134Z     step 1870 loss 1.138318
+gpu	Run the test	2026-12-31T07:49:48.4115091Z     step 1880 loss 1.187763
+gpu	Run the test	2026-12-31T07:49:49.0919796Z     step 1890 loss 1.190180
+gpu	Run the test	2026-12-31T07:49:49.7884747Z     step 1900 loss 1.200747
+gpu	Run the test	2026-12-31T07:49:50.4716423Z     step 1910 loss 1.136121
+gpu	Run the test	2026-12-31T07:49:51.1566311Z     step 1920 loss 1.136580
+gpu	Run the test	2026-12-31T07:49:51.8369875Z     step 1930 loss 1.170683
+gpu	Run the test	2026-12-31T07:49:52.5148189Z     step 1940 loss 1.220803
+gpu	Run the test	2026-12-31T07:49:53.1961055Z     step 1950 loss 1.185944
+gpu	Run the test	2026-12-31T07:49:53.8779495Z     step 1960 loss 1.163561
+gpu	Run the test	2026-12-31T07:49:54.5609897Z     step 1970 loss 1.136560
+gpu	Run the test	2026-12-31T07:49:55.2483632Z     step 1980 loss 1.208104
+gpu	Run the test	2026-12-31T07:49:55.9349853Z     step 1990 loss 1.142835
+gpu	Run the test	2026-12-31T07:49:56.6214323Z     step 2000 loss 1.168931
+gpu	Run the test	2026-12-31T07:49:57.3030273Z     step 2010 loss 1.160277
+gpu	Run the test	2026-12-31T07:49:57.9870809Z     step 2020 loss 1.182534
+gpu	Run the test	2026-12-31T07:49:58.6723512Z     step 2030 loss 1.240253
+gpu	Run the test	2026-12-31T07:49:59.3517406Z     step 2040 loss 1.181139
+gpu	Run the test	2026-12-31T07:50:00.0293304Z     step 2050 loss 1.265890
+gpu	Run the test	2026-12-31T07:50:00.7089273Z     step 2060 loss 1.166594
+gpu	Run the test	2026-12-31T07:50:01.3907068Z     step 2070 loss 1.159798
+gpu	Run the test	2026-12-31T07:50:02.0708473Z     step 2080 loss 1.135030
+gpu	Run the test	2026-12-31T07:50:02.7577040Z     step 2090 loss 1.132168
+gpu	Run the test	2026-12-31T07:50:03.4392013Z     step 2100 loss 1.157303
+gpu	Run the test	2026-12-31T07:50:04.1017600Z     step 2110 loss 1.179435
+gpu	Run the test	2026-12-31T07:50:04.7794859Z     step 2120 loss 1.195539
+gpu	Run the test	2026-12-31T07:50:05.4638718Z     step 2130 loss 1.171812
+gpu	Run the test	2026-12-31T07:50:06.1546207Z     step 2140 loss 1.177835
+gpu	Run the test	2026-12-31T07:50:06.6991965Z     step 2150 loss 1.097169
+gpu	Run the test	2026-12-31T07:50:07.2509744Z     step 2160 loss 1.234410
+gpu	Run the test	2026-12-31T07:50:07.9100521Z     step 2170 loss 1.199871
+gpu	Run the test	2026-12-31T07:50:08.5976384Z     step 2180 loss 1.131306
+gpu	Run the test	2026-12-31T07:50:09.1480984Z     step 2190 loss 1.222613
+gpu	Run the test	2026-12-31T07:50:09.7032121Z     step 2200 loss 1.182212
+gpu	Run the test	2026-12-31T07:50:10.3788196Z     step 2210 loss 1.119361
+gpu	Run the test	2026-12-31T07:50:11.0587138Z     step 2220 loss 1.142657
+gpu	Run the test	2026-12-31T07:50:11.7435707Z     step 2230 loss 1.165001
+gpu	Run the test	2026-12-31T07:50:12.4229953Z     step 2240 loss 1.159417
+gpu	Run the test	2026-12-31T07:50:14.1492698Z     step 2250 loss 1.121973
+gpu	Run the test	2026-12-31T07:50:14.8268340Z     step 2260 loss 1.193073
+gpu	Run the test	2026-12-31T07:50:15.4971356Z     step 2270 loss 1.148806
+gpu	Run the test	2026-12-31T07:50:16.1822368Z     step 2280 loss 1.122013
+gpu	Run the test	2026-12-31T07:50:16.8712612Z     step 2290 loss 1.155116
+gpu	Run the test	2026-12-31T07:50:17.5602278Z     step 2300 loss 1.126460
+gpu	Run the test	2026-12-31T07:50:18.2446080Z     step 2310 loss 1.142028
+gpu	Run the test	2026-12-31T07:50:18.9326849Z     step 2320 loss 1.169697
+gpu	Run the test	2026-12-31T07:50:19.5569900Z     step 2330 loss 1.159568
+gpu	Run the test	2026-12-31T07:50:20.0151836Z     step 2340 loss 1.121748
+gpu	Run the test	2026-12-31T07:50:20.4708051Z     step 2350 loss 1.183172
+gpu	Run the test	2026-12-31T07:50:21.0224389Z     step 2360 loss 1.189246
+gpu	Run the test	2026-12-31T07:50:21.7038555Z     step 2370 loss 1.168908
+gpu	Run the test	2026-12-31T07:50:22.3976380Z     step 2380 loss 1.200133
+gpu	Run the test	2026-12-31T07:50:23.0864474Z     step 2390 loss 1.141754
+gpu	Run the test	2026-12-31T07:50:23.7748808Z     step 2400 loss 1.088454
+gpu	Run the test	2026-12-31T07:50:24.4657379Z     step 2410 loss 1.124821
+gpu	Run the test	2026-12-31T07:50:25.1549093Z     step 2420 loss 1.126704
+gpu	Run the test	2026-12-31T07:50:25.8429440Z     step 2430 loss 1.172920
+gpu	Run the test	2026-12-31T07:50:26.5335664Z     step 2440 loss 1.158499
+gpu	Run the test	2026-12-31T07:50:27.2204911Z     step 2450 loss 1.146381
+gpu	Run the test	2026-12-31T07:50:27.8993286Z     step 2460 loss 1.109598
+gpu	Run the test	2026-12-31T07:50:28.5752620Z     step 2470 loss 1.136943
+gpu	Run the test	2026-12-31T07:50:29.1009002Z     step 2480 loss 1.188868
+gpu	Run the test	2026-12-31T07:50:29.6243150Z     step 2490 loss 1.155287
+gpu	Run the test	2026-12-31T07:50:30.2406393Z     step 2500 loss 1.170792
+gpu	Run the test	2026-12-31T07:50:30.9057961Z     step 2510 loss 1.225296
+gpu	Run the test	2026-12-31T07:50:31.4577066Z     step 2520 loss 1.177600
+gpu	Run the test	2026-12-31T07:50:31.9990217Z     step 2530 loss 1.151118
+gpu	Run the test	2026-12-31T07:50:32.6511766Z     step 2540 loss 1.179026
+gpu	Run the test	2026-12-31T07:50:34.5298598Z     step 2550 loss 1.180649
+gpu	Run the test	2026-12-31T07:50:35.2288129Z     step 2560 loss 1.171046
+gpu	Run the test	2026-12-31T07:50:35.9112382Z     step 2570 loss 1.117446
+gpu	Run the test	2026-12-31T07:50:36.6029922Z     step 2580 loss 1.165887
+gpu	Run the test	2026-12-31T07:50:37.2885184Z     step 2590 loss 1.156031
+gpu	Run the test	2026-12-31T07:50:37.9640233Z     step 2600 loss 1.167153
+gpu	Run the test	2026-12-31T07:50:38.6396173Z     step 2610 loss 1.155305
+gpu	Run the test	2026-12-31T07:50:39.3110195Z     step 2620 loss 1.200826
+gpu	Run the test	2026-12-31T07:50:39.9874613Z     step 2630 loss 1.197564
+gpu	Run the test	2026-12-31T07:50:40.6208026Z     step 2640 loss 1.166044
+gpu	Run the test	2026-12-31T07:50:41.1395586Z     step 2650 loss 1.206535
+gpu	Run the test	2026-12-31T07:50:41.6647198Z     step 2660 loss 1.231692
+gpu	Run the test	2026-12-31T07:50:42.3516519Z     step 2670 loss 1.223303
+gpu	Run the test	2026-12-31T07:50:43.0456351Z     step 2680 loss 1.196227
+gpu	Run the test	2026-12-31T07:50:43.7302283Z     step 2690 loss 1.113322
+gpu	Run the test	2026-12-31T07:50:44.4150961Z     step 2700 loss 1.193247
+gpu	Run the test	2026-12-31T07:50:45.1007375Z     step 2710 loss 1.097913
+gpu	Run the test	2026-12-31T07:50:45.7950854Z     step 2720 loss 1.158787
+gpu	Run the test	2026-12-31T07:50:46.3432596Z     step 2730 loss 1.087935
+gpu	Run the test	2026-12-31T07:50:46.9118049Z     step 2740 loss 1.150768
+gpu	Run the test	2026-12-31T07:50:47.5156193Z     step 2750 loss 1.181807
+gpu	Run the test	2026-12-31T07:50:48.1911038Z     step 2760 loss 1.097367
+gpu	Run the test	2026-12-31T07:50:48.8612710Z     step 2770 loss 1.151724
+gpu	Run the test	2026-12-31T07:50:49.5330204Z     step 2780 loss 1.134287
+gpu	Run the test	2026-12-31T07:50:50.2011871Z     step 2790 loss 1.143121
+gpu	Run the test	2026-12-31T07:50:50.8764848Z     step 2800 loss 1.090628
+gpu	Run the test	2026-12-31T07:50:51.5586710Z     step 2810 loss 1.029831
+gpu	Run the test	2026-12-31T07:50:52.2363210Z     step 2820 loss 1.219236
+gpu	Run the test	2026-12-31T07:50:52.9152756Z     step 2830 loss 1.146427
+gpu	Run the test	2026-12-31T07:50:53.5580380Z     step 2840 loss 1.134466
+gpu	Run the test	2026-12-31T07:50:54.1138751Z     step 2850 loss 1.250337
+gpu	Run the test	2026-12-31T07:50:54.7394595Z     step 2860 loss 1.221780
+gpu	Run the test	2026-12-31T07:50:55.4139324Z     step 2870 loss 1.142467
+gpu	Run the test	2026-12-31T07:50:56.0854497Z     step 2880 loss 1.196127
+gpu	Run the test	2026-12-31T07:50:56.7648401Z     step 2890 loss 1.245623
+gpu	Run the test	2026-12-31T07:50:57.4369250Z     step 2900 loss 1.232241
+gpu	Run the test	2026-12-31T07:50:59.0161158Z     step 2910 loss 1.156917
+gpu	Run the test	2026-12-31T07:50:59.6131592Z     step 2920 loss 1.194318
+gpu	Run the test	2026-12-31T07:51:00.2732106Z     step 2930 loss 1.188367
+gpu	Run the test	2026-12-31T07:51:00.8307965Z     step 2940 loss 1.117438
+gpu	Run the test	2026-12-31T07:51:01.2937694Z     step 2950 loss 1.248345
+gpu	Run the test	2026-12-31T07:51:01.7195726Z     step 2960 loss 1.144020
+gpu	Run the test	2026-12-31T07:51:02.1427121Z     step 2970 loss 1.197417
+gpu	Run the test	2026-12-31T07:51:02.5654561Z     step 2980 loss 1.155085
+gpu	Run the test	2026-12-31T07:51:02.9891675Z     step 2990 loss 1.151932
+gpu	Run the test	2026-12-31T07:51:03.4128047Z     step 3000 loss 1.156070
+gpu	Run the test	2026-12-31T07:51:03.9733545Z PASS original-has-the-same-weights (201043 ms)
+gpu	Run the test	2026-12-31T07:51:03.9738657Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+gpu	Run the test	2026-12-31T07:51:03.9829976Z recovered in 5.3 s: connect 0.4, restore 0.8, replay 4.1 for 36611 entries (connection closed)
+gpu	Run the test	2026-12-31T07:51:03.9830960Z recovered in 36.4 s: connect 0.2, restore 4.3, replay 29.8 for 55507 entries (closed by a hook)
+gpu	Run the test	2026-12-31T07:51:03.9947355Z PASS original-on-server-3 (11 ms)
+gpu	Run the test	2026-12-31T07:51:04.0392978Z PASS fork-1-has-the-same-weights (43 ms)
+gpu	Run the test	2026-12-31T07:51:04.0425105Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+gpu	Run the test	2026-12-31T07:51:04.0511431Z recovered in 5.3 s: connect 0.4, restore 0.8, replay 4.1 for 36611 entries (connection closed)
+gpu	Run the test	2026-12-31T07:51:04.0512670Z recovered in 26.5 s: connect 0.4, restore 1.6, replay 24.4 for 55507 entries (closed by a hook)
+gpu	Run the test	2026-12-31T07:51:04.0606611Z PASS fork-1-on-server-3 (8 ms)
+gpu	Run the test	2026-12-31T07:51:04.0907253Z PASS fork-1-copied-connection-unused (31 ms)
+gpu	Run the test	2026-12-31T07:51:04.0913229Z not open in the fork
+gpu	Run the test	2026-12-31T07:51:07.2066679Z PASS fork-2-has-the-same-weights (3114 ms)
+gpu	Run the test	2026-12-31T07:51:07.2073316Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+gpu	Run the test	2026-12-31T07:51:07.2159638Z recovered in 5.3 s: connect 0.4, restore 0.8, replay 4.1 for 36611 entries (connection closed)
+gpu	Run the test	2026-12-31T07:51:07.2160498Z recovered in 40.0 s: connect 0.2, restore 7.8, replay 31.8 for 55507 entries (closed by a hook)
+gpu	Run the test	2026-12-31T07:51:07.2236609Z PASS fork-2-on-server-3 (7 ms)
+gpu	Run the test	2026-12-31T07:51:07.2484726Z PASS fork-2-copied-connection-unused (24 ms)
+gpu	Run the test	2026-12-31T07:51:07.2493069Z not open in the fork
+gpu	Run the test	2026-12-31T07:51:07.2951431Z PASS fork-3-has-the-same-weights (45 ms)
+gpu	Run the test	2026-12-31T07:51:07.2958974Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+gpu	Run the test	2026-12-31T07:51:07.3046485Z recovered in 5.3 s: connect 0.4, restore 0.8, replay 4.1 for 36611 entries (connection closed)
+gpu	Run the test	2026-12-31T07:51:07.3047898Z recovered in 40.7 s: connect 0.2, restore 8.5, replay 31.9 for 55507 entries (closed by a hook)
+gpu	Run the test	2026-12-31T07:51:07.3129801Z PASS fork-3-on-server-3 (8 ms)
+gpu	Run the test	2026-12-31T07:51:07.3399898Z PASS fork-3-copied-connection-unused (26 ms)
+gpu	Run the test	2026-12-31T07:51:07.3404900Z not open in the fork
+gpu	Run the test	2026-12-31T07:51:07.3865790Z PASS fork-4-has-the-same-weights (45 ms)
+gpu	Run the test	2026-12-31T07:51:07.3872814Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+gpu	Run the test	2026-12-31T07:51:07.3963960Z recovered in 5.3 s: connect 0.4, restore 0.8, replay 4.1 for 36611 entries (connection closed)
+gpu	Run the test	2026-12-31T07:51:07.3964688Z recovered in 28.0 s: connect 0.2, restore 1.4, replay 26.2 for 55507 entries (closed by a hook)
+gpu	Run the test	2026-12-31T07:51:07.4044055Z PASS fork-4-on-server-3 (7 ms)
+gpu	Run the test	2026-12-31T07:51:07.4292997Z PASS fork-4-copied-connection-unused (24 ms)
+gpu	Run the test	2026-12-31T07:51:07.4303467Z not open in the fork
+gpu	Run the test	2026-12-31T07:51:07.4304064Z SHA-256 of the weights
+gpu	Run the test	2026-12-31T07:51:07.4304728Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  undisturbed run
+gpu	Run the test	2026-12-31T07:51:07.4524558Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  original
+gpu	Run the test	2026-12-31T07:51:07.4789756Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 1
+gpu	Run the test	2026-12-31T07:51:07.5023165Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 2
+gpu	Run the test	2026-12-31T07:51:07.5245194Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 3
+gpu	Run the test	2026-12-31T07:51:07.5479622Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 4
+gpu	Run the test	2026-12-31T07:51:07.5844591Z Terminated
+gpu	Run the test	2026-12-31T07:51:07.5851620Z 
+gpu	Run the test	2026-12-31T07:51:07.5852028Z === Case: no-hooks
+gpu	Run the test	2026-12-31T07:51:08.9196314Z PASS start-1 (1334 ms)
+gpu	Run the test	2026-12-31T07:51:09.5553998Z PASS start-2 (635 ms)
+gpu	Run the test	2026-12-31T07:51:09.5613074Z PASS network (5 ms)
+gpu	Run the test	2026-12-31T07:51:09.5702603Z PASS store (5 ms)
+gpu	Run the test	2026-12-31T07:51:09.5779400Z PASS secret-ca (5 ms)
+gpu	Run the test	2026-12-31T07:51:09.5844460Z PASS secret (5 ms)
+gpu	Run the test	2026-12-31T07:51:09.5937875Z PASS disk (7 ms)
+gpu	Run the test	2026-12-31T07:51:09.6015882Z PASS disk-ready (7 ms)
+gpu	Run the test	2026-12-31T07:51:10.5354436Z PASS create (931 ms)
+gpu	Run the test	2026-12-31T07:51:32.1737517Z PASS trains (21631 ms)
+gpu	Run the test	2026-12-31T07:51:32.1738028Z == Kill server 1
+gpu	Run the test	2026-12-31T07:51:34.2167465Z PASS kill-1 (2042 ms)
+gpu	Run the test	2026-12-31T07:51:39.8531957Z PASS goes-on-on-server-2 (5634 ms)
+gpu	Run the test	2026-12-31T07:51:39.8604169Z recovered in 5.2 s: connect 0.5, restore 0.8, replay 3.9 for 35430 entries (connection closed)
+gpu	Run the test	2026-12-31T07:51:41.4147761Z PASS trains-there (1553 ms)
+gpu	Run the test	2026-12-31T07:51:41.4153636Z == Take a point, and kill server 2
+gpu	Run the test	2026-12-31T07:51:41.4210627Z PASS capture (5 ms)
+gpu	Run the test	2026-12-31T07:51:41.9404862Z PASS point-ready (514 ms)
+gpu	Run the test	2026-12-31T07:51:41.9476421Z PASS point (5 ms)
+gpu	Run the test	2026-12-31T07:51:42.5338200Z PASS kill-2 (588 ms)
+gpu	Run the test	2026-12-31T07:51:42.5439919Z PASS copy-fork-1 (7 ms)
+gpu	Run the test	2026-12-31T07:51:42.7020687Z PASS fork-1 (156 ms)
+gpu	Run the test	2026-12-31T07:51:42.7162101Z PASS copy-fork-2 (7 ms)
+gpu	Run the test	2026-12-31T07:51:42.8708163Z PASS fork-2 (149 ms)
+gpu	Run the test	2026-12-31T07:51:42.8868500Z PASS copy-fork-3 (10 ms)
+gpu	Run the test	2026-12-31T07:51:43.0648664Z PASS fork-3 (173 ms)
+gpu	Run the test	2026-12-31T07:51:43.0798219Z PASS copy-fork-4 (7 ms)
+gpu	Run the test	2026-12-31T07:51:43.2759734Z PASS fork-4 (191 ms)
+gpu	Run the test	2026-12-31T07:51:43.2816839Z == Every copy must end with the weights of the undisturbed run
+gpu	Run the test	2026-12-31T07:54:30.7547047Z PASS original-has-the-same-weights (167472 ms)
+gpu	Run the test	2026-12-31T07:54:30.7567379Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+gpu	Run the test	2026-12-31T07:54:30.7694818Z recovered in 5.2 s: connect 0.5, restore 0.8, replay 3.9 for 35430 entries (connection closed)
+gpu	Run the test	2026-12-31T07:54:30.7698898Z recovered in 7.7 s: connect 0.3, restore 1.0, replay 6.3 for 57869 entries (connection closed)
+gpu	Run the test	2026-12-31T07:54:30.7813711Z PASS original-on-server-3 (11 ms)
+gpu	Run the test	2026-12-31T07:55:04.0774395Z PASS fork-1-has-the-same-weights (33295 ms)
+gpu	Run the test	2026-12-31T07:55:04.0782676Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+gpu	Run the test	2026-12-31T07:55:04.0882081Z recovered in 5.2 s: connect 0.5, restore 0.8, replay 3.9 for 35430 entries (connection closed)
+gpu	Run the test	2026-12-31T07:55:04.0883227Z recovered in 28.6 s: connect 0.2, restore 1.4, replay 27.0 for 50783 entries (timeout)
+gpu	Run the test	2026-12-31T07:55:04.0997758Z PASS fork-1-on-server-3 (11 ms)
+gpu	Run the test	2026-12-31T07:55:04.1238514Z PASS fork-1-copied-connection-unused (24 ms)
+gpu	Run the test	2026-12-31T07:55:04.1245773Z open for 9.8 s after the start, without one segment sent or received
+gpu	Run the test	2026-12-31T07:55:05.7201925Z PASS fork-2-has-the-same-weights (1594 ms)
+gpu	Run the test	2026-12-31T07:55:05.7222870Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+gpu	Run the test	2026-12-31T07:55:05.7330986Z recovered in 5.2 s: connect 0.5, restore 0.8, replay 3.9 for 35430 entries (connection closed)
+gpu	Run the test	2026-12-31T07:55:05.7332065Z recovered in 29.1 s: connect 0.3, restore 1.4, replay 27.4 for 50783 entries (timeout)
+gpu	Run the test	2026-12-31T07:55:05.7419877Z PASS fork-2-on-server-3 (8 ms)
+gpu	Run the test	2026-12-31T07:55:05.7648462Z PASS fork-2-copied-connection-unused (22 ms)
+gpu	Run the test	2026-12-31T07:55:05.7655190Z open for 9.8 s after the start, without one segment sent or received
+gpu	Run the test	2026-12-31T07:55:07.8689123Z PASS fork-3-has-the-same-weights (2102 ms)
+gpu	Run the test	2026-12-31T07:55:07.8696893Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+gpu	Run the test	2026-12-31T07:55:07.8787473Z recovered in 5.2 s: connect 0.5, restore 0.8, replay 3.9 for 35430 entries (connection closed)
+gpu	Run the test	2026-12-31T07:55:07.8788294Z recovered in 37.6 s: connect 0.3, restore 8.5, replay 28.8 for 50783 entries (timeout)
+gpu	Run the test	2026-12-31T07:55:07.8865652Z PASS fork-3-on-server-3 (7 ms)
+gpu	Run the test	2026-12-31T07:55:07.9117472Z PASS fork-3-copied-connection-unused (25 ms)
+gpu	Run the test	2026-12-31T07:55:07.9124105Z open for 9.8 s after the start, without one segment sent or received
+gpu	Run the test	2026-12-31T07:55:07.9712145Z PASS fork-4-has-the-same-weights (57 ms)
+gpu	Run the test	2026-12-31T07:55:07.9713379Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+gpu	Run the test	2026-12-31T07:55:07.9813347Z recovered in 5.2 s: connect 0.5, restore 0.8, replay 3.9 for 35430 entries (connection closed)
+gpu	Run the test	2026-12-31T07:55:07.9814246Z recovered in 29.1 s: connect 0.2, restore 1.2, replay 27.6 for 50783 entries (timeout)
+gpu	Run the test	2026-12-31T07:55:07.9903062Z PASS fork-4-on-server-3 (8 ms)
+gpu	Run the test	2026-12-31T07:55:08.0143453Z PASS fork-4-copied-connection-unused (23 ms)
+gpu	Run the test	2026-12-31T07:55:08.0150687Z open for 9.8 s after the start, without one segment sent or received
+gpu	Run the test	2026-12-31T07:55:08.0152780Z SHA-256 of the weights
+gpu	Run the test	2026-12-31T07:55:08.0153484Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  undisturbed run
+gpu	Run the test	2026-12-31T07:55:08.0375048Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  original
+gpu	Run the test	2026-12-31T07:55:08.0596178Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 1
+gpu	Run the test	2026-12-31T07:55:08.0820526Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 2
+gpu	Run the test	2026-12-31T07:55:08.1078096Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 3
+gpu	Run the test	2026-12-31T07:55:08.1304786Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 4
+gpu	Run the test	2026-12-31T07:55:08.1650487Z 
+gpu	Run the test	2026-12-31T07:55:08.1650927Z === Case: shared
+gpu	Run the test	2026-12-31T07:55:09.4830365Z PASS start-1 (1318 ms)
+gpu	Run the test	2026-12-31T07:55:10.1147263Z PASS start-2 (631 ms)
+gpu	Run the test	2026-12-31T07:55:10.1207454Z PASS network (5 ms)
+gpu	Run the test	2026-12-31T07:55:10.1283910Z PASS store (4 ms)
+gpu	Run the test	2026-12-31T07:55:10.1371637Z PASS secret-ca (4 ms)
+gpu	Run the test	2026-12-31T07:55:10.1427239Z PASS secret (5 ms)
+gpu	Run the test	2026-12-31T07:55:10.1485939Z PASS disk (5 ms)
+gpu	Run the test	2026-12-31T07:55:10.1574894Z PASS disk-ready (5 ms)
+gpu	Run the test	2026-12-31T07:55:11.1102648Z PASS create (949 ms)
+gpu	Run the test	2026-12-31T07:55:31.1796704Z PASS trains (20064 ms)
+gpu	Run the test	2026-12-31T07:55:31.1801599Z == Take a point
+gpu	Run the test	2026-12-31T07:55:31.1882500Z PASS capture (6 ms)
+gpu	Run the test	2026-12-31T07:55:31.6151313Z PASS point-ready (425 ms)
+gpu	Run the test	2026-12-31T07:55:31.6201163Z PASS point (4 ms)
+gpu	Run the test	2026-12-31T07:55:31.6271376Z PASS copy-fork-1 (5 ms)
+gpu	Run the test	2026-12-31T07:55:31.7924145Z PASS fork-1 (162 ms)
+gpu	Run the test	2026-12-31T07:55:31.8097885Z PASS copy-fork-2 (8 ms)
+gpu	Run the test	2026-12-31T07:55:31.9544087Z PASS fork-2 (143 ms)
+gpu	Run the test	2026-12-31T07:55:31.9603835Z == Every copy must end with the weights of the undisturbed run
+gpu	Run the test	2026-12-31T07:56:48.1472401Z PASS original-has-the-same-weights (76185 ms)
+gpu	Run the test	2026-12-31T07:56:48.1473224Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+gpu	Run the test	2026-12-31T07:56:48.1664970Z PASS original-kept-its-connection (7 ms)
+gpu	Run the test	2026-12-31T07:57:09.6389574Z PASS fork-1-has-the-same-weights (21471 ms)
+gpu	Run the test	2026-12-31T07:57:09.6399306Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+gpu	Run the test	2026-12-31T07:57:09.6506106Z recovered in 8.1 s: connect 0.5, restore 1.0, replay 6.6 for 28344 entries (timeout)
+gpu	Run the test	2026-12-31T07:57:09.6700922Z FAIL fork-1-copied-connection-unused
+gpu	Run the test	2026-12-31T07:57:09.6707651Z USED: segments sent 32626, received 23876, then sent 32627, received 23876
+gpu	Run the test	2026-12-31T07:57:09.6716392Z USED: segments sent 32626, received 23876, then sent 32627, received 23876
+gpu	Run the test	2026-12-31T07:57:10.2386267Z PASS fork-2-has-the-same-weights (566 ms)
+gpu	Run the test	2026-12-31T07:57:10.2390992Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+gpu	Run the test	2026-12-31T07:57:10.2489977Z recovered in 8.3 s: connect 0.3, restore 1.2, replay 6.7 for 28344 entries (timeout)
+gpu	Run the test	2026-12-31T07:57:10.2647240Z FAIL fork-2-copied-connection-unused
+gpu	Run the test	2026-12-31T07:57:10.2654328Z USED: segments sent 32626, received 23876, then sent 32627, received 23876
+gpu	Run the test	2026-12-31T07:57:10.2664136Z USED: segments sent 32626, received 23876, then sent 32627, received 23876
+gpu	Run the test	2026-12-31T07:57:10.2701548Z SHA-256 of the weights
+gpu	Run the test	2026-12-31T07:57:10.2709502Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  undisturbed run
+gpu	Run the test	2026-12-31T07:57:10.2924834Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  original
+gpu	Run the test	2026-12-31T07:57:10.3152542Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 1
+gpu	Run the test	2026-12-31T07:57:10.3372648Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 2
+gpu	Run the test	2026-12-31T07:57:10.3560025Z 
+gpu	Run the test	2026-12-31T07:57:10.3586153Z === Case: recovery
+gpu	Run the test	2026-12-31T07:57:10.3632728Z PASS network (5 ms)
+gpu	Run the test	2026-12-31T07:57:10.3696710Z PASS store (3 ms)
+gpu	Run the test	2026-12-31T07:57:10.3751706Z PASS secret-ca (4 ms)
+gpu	Run the test	2026-12-31T07:57:10.3810506Z PASS secret (5 ms)
+gpu	Run the test	2026-12-31T07:57:10.3854569Z PASS disk (4 ms)
+gpu	Run the test	2026-12-31T07:57:10.3977001Z PASS disk-ready (6 ms)
+gpu	Run the test	2026-12-31T07:57:11.3266077Z PASS create (927 ms)
+gpu	Run the test	2026-12-31T07:57:12.5204059Z PASS server-1-runs (1190 ms)
+gpu	Run the test	2026-12-31T07:57:15.6187345Z PASS step-50 (3083 ms)
+gpu	Run the test	2026-12-31T07:57:17.0285716Z PASS kill-1 (1409 ms)
+gpu	Run the test	2026-12-31T07:57:19.5912467Z PASS recovers (2562 ms)
+gpu	Run the test	2026-12-31T07:57:20.9329136Z PASS server-1-runs (1321 ms)
+gpu	Run the test	2026-12-31T07:57:24.0193070Z PASS step-50 (3075 ms)
+gpu	Run the test	2026-12-31T07:57:25.6202337Z PASS kill-1 (1600 ms)
+gpu	Run the test	2026-12-31T07:57:28.1750181Z PASS recovers (2554 ms)
+gpu	Run the test	2026-12-31T07:57:29.5080076Z PASS server-1-runs (1314 ms)
+gpu	Run the test	2026-12-31T07:57:33.1100425Z PASS step-50 (3591 ms)
+gpu	Run the test	2026-12-31T07:57:34.6503409Z PASS kill-1 (1540 ms)
+gpu	Run the test	2026-12-31T07:57:37.2122529Z PASS recovers (2561 ms)
+gpu	Run the test	2026-12-31T07:57:38.5216493Z PASS server-1-runs (1290 ms)
+gpu	Run the test	2026-12-31T07:57:47.2403955Z PASS step-200 (8708 ms)
+gpu	Run the test	2026-12-31T07:57:48.7730714Z PASS kill-1 (1532 ms)
+gpu	Run the test	2026-12-31T07:57:53.3818239Z PASS recovers (4608 ms)
+gpu	Run the test	2026-12-31T07:57:54.7174189Z PASS server-1-runs (1316 ms)
+gpu	Run the test	2026-12-31T07:58:01.9018605Z PASS step-200 (7173 ms)
+gpu	Run the test	2026-12-31T07:58:03.5982051Z PASS kill-1 (1695 ms)
+gpu	Run the test	2026-12-31T07:58:08.2028191Z PASS recovers (4604 ms)
+gpu	Run the test	2026-12-31T07:58:09.5346612Z PASS server-1-runs (1313 ms)
+gpu	Run the test	2026-12-31T07:58:16.2059423Z PASS step-200 (6660 ms)
+gpu	Run the test	2026-12-31T07:58:17.8486903Z PASS kill-1 (1642 ms)
+gpu	Run the test	2026-12-31T07:58:22.4506325Z PASS recovers (4601 ms)
+gpu	Run the test	2026-12-31T07:58:23.7574455Z PASS server-1-runs (1287 ms)
+gpu	Run the test	2026-12-31T07:58:38.6125578Z PASS step-500 (14844 ms)
+gpu	Run the test	2026-12-31T07:58:40.4406343Z PASS kill-1 (1828 ms)
+gpu	Run the test	2026-12-31T07:58:48.6122557Z PASS recovers (8171 ms)
+gpu	Run the test	2026-12-31T07:58:49.9585607Z PASS server-1-runs (1326 ms)
+gpu	Run the test	2026-12-31T07:59:04.8047071Z PASS step-500 (14834 ms)
+gpu	Run the test	2026-12-31T07:59:06.2012673Z PASS kill-1 (1396 ms)
+gpu	Run the test	2026-12-31T07:59:14.8837084Z PASS recovers (8682 ms)
+gpu	Run the test	2026-12-31T07:59:16.1901323Z PASS server-1-runs (1287 ms)
+gpu	Run the test	2026-12-31T07:59:31.0274587Z PASS step-500 (14826 ms)
+gpu	Run the test	2026-12-31T07:59:32.6209910Z PASS kill-1 (1593 ms)
+gpu	Run the test	2026-12-31T07:59:41.3038834Z PASS recovers (8682 ms)
+gpu	Run the test	2026-12-31T07:59:42.6426143Z PASS server-1-runs (1320 ms)
+gpu	Run the test	2026-12-31T07:59:50.8447942Z PASS checkpoint (8191 ms)
+gpu	Run the test	2026-12-31T07:59:52.1282726Z PASS kill-1 (1283 ms)
+gpu	Run the test	2026-12-31T07:59:54.1822664Z PASS recovers (2053 ms)
+gpu	Run the test	2026-12-31T07:59:55.5043340Z PASS server-1-runs (1302 ms)
+gpu	Run the test	2026-12-31T08:00:04.2069849Z PASS checkpoint (8691 ms)
+gpu	Run the test	2026-12-31T08:00:05.6627134Z PASS kill-1 (1455 ms)
+gpu	Run the test	2026-12-31T08:00:07.7081362Z PASS recovers (2045 ms)
+gpu	Run the test	2026-12-31T08:00:09.0743592Z PASS server-1-runs (1347 ms)
+gpu	Run the test	2026-12-31T08:00:17.7750751Z PASS checkpoint (8690 ms)
+gpu	Run the test	2026-12-31T08:00:19.2172379Z PASS kill-1 (1442 ms)
+gpu	Run the test	2026-12-31T08:00:21.2661241Z PASS recovers (2048 ms)
+gpu	Run the test	2026-12-31T08:00:21.2946115Z | Killed after step | Log entries replayed | Connect, ms | Restore, ms | Replay, ms | From loss noticed to rebuilt, ms |
+gpu	Run the test	2026-12-31T08:00:21.2966508Z | --- | --- | --- | --- | --- | --- |
+gpu	Run the test	2026-12-31T08:00:21.2967234Z | 50 | 14180 | 438 | 54 | 1769 | 2262 |
+gpu	Run the test	2026-12-31T08:00:21.2967792Z | 50 | 15361 | 453 | 75 | 1865 | 2395 |
+gpu	Run the test	2026-12-31T08:00:21.2968336Z | 50 | 14180 | 421 | 58 | 1765 | 2246 |
+gpu	Run the test	2026-12-31T08:00:21.2968878Z | 200 | 34257 | 412 | 62 | 3989 | 4465 |
+gpu	Run the test	2026-12-31T08:00:21.2969411Z | 200 | 33076 | 450 | 65 | 3841 | 4358 |
+gpu	Run the test	2026-12-31T08:00:21.2969939Z | 200 | 33076 | 474 | 62 | 3833 | 4371 |
+gpu	Run the test	2026-12-31T08:00:21.2971672Z | 500 | 67325 | 417 | 62 | 7577 | 8057 |
+gpu	Run the test	2026-12-31T08:00:21.2972305Z | 500 | 69687 | 438 | 62 | 7839 | 8341 |
+gpu	Run the test	2026-12-31T08:00:21.2972849Z | 500 | 68506 | 456 | 65 | 7720 | 8243 |
+gpu	Run the test	2026-12-31T08:00:21.2973458Z | checkpoint | 4606 | 450 | 660 | 552 | 1663 |
+gpu	Run the test	2026-12-31T08:00:21.2974053Z | checkpoint | 5905 | 426 | 645 | 686 | 1758 |
+gpu	Run the test	2026-12-31T08:00:21.2974593Z | checkpoint | 7086 | 415 | 796 | 822 | 2035 |
+gpu	Run the test	2026-12-31T08:00:21.2980948Z 
+gpu	Run the test	2026-12-31T08:00:21.2981504Z === Result
+gpu	Run the test	2026-12-31T08:00:21.2981965Z PASSED  hooks
+gpu	Run the test	2026-12-31T08:00:21.2982387Z PASSED  no-hooks
+gpu	Run the test	2026-12-31T08:00:21.2982796Z FAILED  shared
+gpu	Run the test	2026-12-31T08:00:21.2983874Z PASSED  recovery
+gpu	Run the test	2026-12-31T08:00:21.2985011Z 
+gpu	Run the test	2026-12-31T08:00:21.3014458Z ##[error]Process completed with exit code 1.
+gpu	Post Run actions/checkout@v5	﻿2026-12-31T08:00:21.3127656Z Post job cleanup.
+gpu	Post Run actions/checkout@v5	2026-12-31T08:00:21.3886076Z [command]/usr/bin/git version
+gpu	Post Run actions/checkout@v5	2026-12-31T08:00:21.3962543Z git version 2.56.1
+gpu	Post Run actions/checkout@v5	2026-12-31T08:00:21.4000619Z Temporarily overriding HOME='/home/runner/work/_temp/b8a4e737-8700-461a-b851-f145630d6416' before making global git config changes
+gpu	Post Run actions/checkout@v5	2026-12-31T08:00:21.4009414Z Adding repository directory to the temporary git global config as a safe directory
+gpu	Post Run actions/checkout@v5	2026-12-31T08:00:21.4010384Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/regraft/regraft
+gpu	Post Run actions/checkout@v5	2026-12-31T08:00:21.4068272Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+gpu	Post Run actions/checkout@v5	2026-12-31T08:00:21.4137779Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+gpu	Post Run actions/checkout@v5	2026-12-31T08:00:21.4430019Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+gpu	Post Run actions/checkout@v5	2026-12-31T08:00:21.4474867Z http.https://github.com/.extraheader
+gpu	Post Run actions/checkout@v5	2026-12-31T08:00:21.4493120Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+gpu	Post Run actions/checkout@v5	2026-12-31T08:00:21.4545654Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+gpu	Post Run actions/checkout@v5	2026-12-31T08:00:21.4836399Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+gpu	Post Run actions/checkout@v5	2026-12-31T08:00:21.4872930Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+gpu	Complete job	﻿2026-12-31T08:00:21.5271467Z Cleaning up orphan processes

@@ -1,0 +1,14 @@
+step 490 loss 0.135901
+step 500 loss 0.260862
+done: 25144 bytes written
+step 1 loss 2.419487
+step 10 loss 2.328081
+step 20 loss 2.126454
+done: 25144 bytes written
+timing: 127 modules loaded in 3463.2 ms, longest 153.8 ms (limit 5000)
+timing: 1293 kernels ran for 56.0 ms, longest 0.6 ms (limit 2000)
+TINYGRAD REPEATS
+seed 3646773102, results in /content/regraft/tests/work/results/20261230-221124
+  run 1: match, 10 kills hit, 4 during a checkpoint, 23.0 s
+  run 2: match, 10 kills hit, 5 during a checkpoint, 22.2 s
+PASS  Soak with tinygrad: 20 kills hit, 9 during a checkpoint, 2 runs: 2 matched, 0 stopped

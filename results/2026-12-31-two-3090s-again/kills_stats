@@ -1,0 +1,16 @@
+{"event":"server_lost","t_ms":1495416063,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":1495420740,"server":"QUEBEC_IP:31289","connect_ms":638,"restore_ms":251,"replay_ms":3787,"entries":18329}
+{"event":"checkpoint_begin","t_ms":1495420991,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":1495432643,"bytes":37594112,"ms":11651}
+{"event":"server_lost","t_ms":1495438114,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":1495439712,"server":"127.0.0.1:7443","connect_ms":275,"restore_ms":75,"replay_ms":1247,"entries":11229}
+{"event":"server_lost","t_ms":1495439812,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":1495448469,"server":"QUEBEC_IP:31289","connect_ms":578,"restore_ms":6519,"replay_ms":1559,"entries":11820}
+{"event":"server_lost","t_ms":1495461083,"reason":"Connection reset by peer (os error 104)"}
+{"event":"rebuilt","t_ms":1495465864,"server":"127.0.0.1:7443","connect_ms":255,"restore_ms":112,"replay_ms":4412,"entries":40188}
+{"event":"server_lost","t_ms":1495467432,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":1495474785,"server":"127.0.0.1:7443","connect_ms":444,"restore_ms":102,"replay_ms":5948,"entries":54372}
+{"event":"server_lost","t_ms":1495477452,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":1495493909,"server":"QUEBEC_IP:31289","connect_ms":589,"restore_ms":4328,"replay_ms":8808,"entries":78603}
+{"event":"server_lost","t_ms":1495529539,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":1495546532,"server":"127.0.0.1:7443","connect_ms":245,"restore_ms":94,"replay_ms":16653,"entries":151887}

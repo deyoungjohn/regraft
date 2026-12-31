@@ -12,6 +12,8 @@ Everything a test needs from outside is in `PROTOCOL.md`:
 | Damage the log or checkpoint | `REGRAFT_FAULT`, section 8 |
 | A run without the log | `REGRAFT_LOG=off`, section 8 |
 
+[`reproduce.sh`](reproduce.sh) builds everything and runs the main tests with one command. [REPRODUCE.md](../REPRODUCE.md) explains its output, and `colab.ipynb` runs it on a GPU in Colab.
+
 ## Gate tests 2 to 4
 
 `g1.py` trains the transformer twice on NVIDIA's own driver, once through Regraft, and once more through Regraft with 10 random kills. The final weights and every printed loss must be the same bytes. Then it kills the server under a kernel that varies on purpose, which must end with `REPLAY_DIVERGED`, and under a steady one, which must go on.

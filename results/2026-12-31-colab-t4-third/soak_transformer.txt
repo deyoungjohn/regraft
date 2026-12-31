@@ -1,0 +1,12 @@
+seed 1431610271, results in /content/regraft/tests/work/results/20261230-235703
+  run 1: match, 10 kills hit, 4 during a checkpoint, 80.7 s
+  run 2: match, 10 kills hit, 5 during a checkpoint, 64.8 s
+  run 3: match, 10 kills hit, 3 during a checkpoint, 69.8 s
+  run 4: match, 10 kills hit, 3 during a checkpoint, 64.5 s
+  run 5: match, 10 kills hit, 5 during a checkpoint, 101.3 s
+  run 6: match, 10 kills hit, 9 during a checkpoint, 61.8 s
+  run 7: match, 10 kills hit, 7 during a checkpoint, 64.3 s
+  run 8: match, 10 kills hit, 2 during a checkpoint, 70.9 s
+  run 9: match, 10 kills hit, 6 during a checkpoint, 63.7 s
+  run 10: match, 10 kills hit, 6 during a checkpoint, 64.0 s
+PASS  Soak with transformer: 100 kills hit, 50 during a checkpoint, 10 runs: 10 matched, 0 stopped

@@ -122,10 +122,21 @@ prepare_servers() {
 }
 # shellcheck disable=SC2024  # this user writes the log
 start_server() {
-    sudo ip netns exec regraft-gpu sudo -u "$USER" env LD_LIBRARY_PATH="$repo/tests/standin/build" \
+    local log=$out/server-$1 before
+    touch "$log"
+    before=$(grep -c 'listening on' "$log")
+    # setpriv, because sudo looks up this computer's name first. No DNS server answers in the network namespace, so on
+    # a computer whose name is not in /etc/hosts that takes 20 s.
+    sudo ip netns exec regraft-gpu setpriv --reuid="$UID" --regid="$(command id -g)" --init-groups \
+        env LD_LIBRARY_PATH="$repo/tests/standin/build" \
         "$repo/target/release/regraft-server" --listen "$gpu:$1" --cert "$out/keys/server.pem" \
-        --key "$out/keys/server.key" --secrets "$out/keys/machine.secret" >> "$out/server-$1" 2>&1 &
+        --key "$out/keys/server.key" --secrets "$out/keys/machine.secret" >> "$log" 2>&1 &
     disown
+    for _ in {1..150}; do
+        if (( $(grep -c 'listening on' "$log") > before )); then return 0; fi
+        sleep 0.2
+    done
+    echo "The GPU server on port $1 did not start. Its log:"; tail -n 20 "$log"; return 1
 }
 # kill_servers [PORT]: each server's sessions end with it. The brackets keep pkill from finding its own sudo.
 kill_servers() { sudo pkill -9 -f "[r]egraft-server --listen $gpu:$1"; }
@@ -143,8 +154,7 @@ read_settings() {
     if [[ ${1-} == --stand-in ]]; then
         stand_in=1
         prepare_servers
-        for port in 7443 7444 7445; do start_server "$port"; done
-        sleep 1
+        for port in 7443 7444 7445; do start_server "$port" || exit 1; done
         REGRAFT_SERVERS=$gpu:7443,$gpu:7444,$gpu:7445 REGRAFT_CA=$(< "$out/keys/ca.pem")
         REGRAFT_SECRET=$(< "$out/keys/machine.secret")
     fi
@@ -193,7 +203,7 @@ control() {
     if [[ $stand_in ]]; then
         case $2 in
         stop) kill_servers "${address#*:}" ;;
-        start) kill_servers "${address#*:}"; sleep 0.5; start_server "${address#*:}"; sleep 1; answers "$1" ;;
+        start) kill_servers "${address#*:}"; sleep 0.5; start_server "${address#*:}" && answers "$1" ;;
         esac
     elif [[ -s $out/control ]]; then
         read -r to port < <(awk -v address="$address" '$2 == address { print $3, $4 }' "$out/control")

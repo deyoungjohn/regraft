@@ -2,7 +2,7 @@ name: Virtax
 # Boots the machine image in real Virtax on this runner, and checks that the hooks reach the shim.
 on:
   push:
-    paths: [.github/workflows/virtax.yml, Cargo.lock, deploy/machine/**, deploy/virtax/**, guest/**, proto/**, server/**, shim/**, demo/**, tests/standin/**]
+    paths: [.github/workflows/virtax.yml, Cargo.lock, rust-toolchain.toml, deploy/machine/**, deploy/virtax/**, guest/**, proto/**, server/**, shim/**, demo/**, tests/standin/**]
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-progress: true }

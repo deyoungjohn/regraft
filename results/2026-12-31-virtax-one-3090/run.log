@@ -1,0 +1,246 @@
+gpu	Set up job	﻿2026-12-31T04:10:02.0280096Z Current runner version: '2.338.2'
+gpu	Set up job	2026-12-31T04:10:02.0341608Z ##[group]Runner Image Provisioner
+gpu	Set up job	2026-12-31T04:10:02.0343231Z Hosted Compute Agent
+gpu	Set up job	2026-12-31T04:10:02.0344331Z Version: 20261111.635
+gpu	Set up job	2026-12-31T04:10:02.0345820Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+gpu	Set up job	2026-12-31T04:10:02.0347097Z Build Date: 2026-11-11T01:49:01Z
+gpu	Set up job	2026-12-31T04:10:02.0348938Z Worker ID: {3ce285e5-750c-4a2f-969d-f6ae40ab2d0f}
+gpu	Set up job	2026-12-31T04:10:02.0350395Z Region: southcentralus
+gpu	Set up job	2026-12-31T04:10:02.0351428Z Cloud: Azure
+gpu	Set up job	2026-12-31T04:10:02.0352483Z ##[endgroup]
+gpu	Set up job	2026-12-31T04:10:02.0354771Z ##[group]Operating System
+gpu	Set up job	2026-12-31T04:10:02.0356083Z Ubuntu
+gpu	Set up job	2026-12-31T04:10:02.0357101Z 24.04.5
+gpu	Set up job	2026-12-31T04:10:02.0358389Z LTS
+gpu	Set up job	2026-12-31T04:10:02.0359485Z ##[endgroup]
+gpu	Set up job	2026-12-31T04:10:02.0360469Z ##[group]Runner Image
+gpu	Set up job	2026-12-31T04:10:02.0361634Z Image: ubuntu-24.04
+gpu	Set up job	2026-12-31T04:10:02.0362755Z Version: 20261129.29.1
+gpu	Set up job	2026-12-31T04:10:02.0364636Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+gpu	Set up job	2026-12-31T04:10:02.0367473Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+gpu	Set up job	2026-12-31T04:10:02.0389863Z ##[endgroup]
+gpu	Set up job	2026-12-31T04:10:02.0391924Z ##[group]GITHUB_TOKEN Permissions
+gpu	Set up job	2026-12-31T04:10:02.0395381Z Contents: read
+gpu	Set up job	2026-12-31T04:10:02.0396469Z Metadata: read
+gpu	Set up job	2026-12-31T04:10:02.0397498Z ##[endgroup]
+gpu	Set up job	2026-12-31T04:10:02.0404068Z Secret source: Actions
+gpu	Set up job	2026-12-31T04:10:02.0405867Z Cache mode: write
+gpu	Set up job	2026-12-31T04:10:02.0408038Z Prepare workflow directory
+gpu	Set up job	2026-12-31T04:10:02.1024112Z Prepare all required actions
+gpu	Set up job	2026-12-31T04:10:02.1137304Z Getting action download info
+gpu	Set up job	2026-12-31T04:10:02.5073722Z Download action repository 'actions/checkout@v5' (SHA:fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09)
+gpu	Set up job	2026-12-31T04:10:02.7926216Z Complete job name: gpu
+gpu	Run actions/checkout@v5	﻿2026-12-31T04:10:02.8795192Z ##[group]Run actions/checkout@v5
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8796079Z with:
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8796550Z   repository: deyoungjohn/regraft
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8800286Z   token: ***
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8800737Z   ssh-strict: true
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8801199Z   ssh-user: git
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8801669Z   persist-credentials: true
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8802166Z   clean: true
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8802635Z   sparse-checkout-cone-mode: true
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8803161Z   fetch-depth: 1
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8803620Z   fetch-tags: false
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8804080Z   show-progress: true
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8804546Z   lfs: false
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8804982Z   submodules: false
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8805448Z   set-safe-directory: true
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8805961Z   allow-unsafe-pr-checkout: false
+gpu	Run actions/checkout@v5	2026-12-31T04:10:02.8806610Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.1531797Z Syncing repository: deyoungjohn/regraft
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.1535097Z ##[group]Getting Git version info
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.1536397Z Working directory is '/home/runner/work/regraft/regraft'
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.1538484Z [command]/usr/bin/git version
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.1625720Z git version 2.56.1
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.1929911Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.1967970Z Temporarily overriding HOME='/home/runner/work/_temp/6eee94c5-82dc-43ca-b4e6-8c9e2ba2d0ce' before making global git config changes
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.1996513Z Adding repository directory to the temporary git global config as a safe directory
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.1999779Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/regraft/regraft
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2083303Z Deleting the contents of '/home/runner/work/regraft/regraft'
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2097465Z ##[group]Initializing the repository
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2108986Z [command]/usr/bin/git init /home/runner/work/regraft/regraft
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2138880Z hint: Using 'master' as the name for the initial branch. This default branch name
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2140656Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2193601Z hint: to use in all of your new repositories, which will suppress this warning,
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2238578Z hint: call:
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2245630Z hint:
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2275280Z hint: 	git config --global init.defaultBranch <name>
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2301880Z hint:
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2309409Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2332690Z hint: 'development'. The just-created branch can be renamed via this command:
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2349090Z hint:
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2538511Z hint: 	git branch -m <name>
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2605303Z hint:
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2629499Z hint: Disable this message with "git config set advice.defaultBranchName false"
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.2649228Z Initialized empty Git repository in /home/runner/work/regraft/regraft/.git/
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.3034912Z [command]/usr/bin/git remote add origin https://github.com/deyoungjohn/regraft
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.3119874Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.3139863Z ##[group]Disabling automatic garbage collection
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.3141627Z [command]/usr/bin/git config --local gc.auto 0
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.3144837Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.3146193Z ##[group]Setting up auth
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.3147508Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.3151831Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.3176056Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.3270874Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.3613933Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.3676896Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.3988105Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.4054097Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.4056071Z ##[group]Fetching the repository
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.4068065Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +3006fa562c50f113f8f6e38354da1c8a69b0229b:refs/remotes/origin/main
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.8666127Z From https://github.com/deyoungjohn/regraft
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.8681869Z  * [new ref]         3006fa562c50f113f8f6e38354da1c8a69b0229b -> origin/main
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.8688518Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.8690904Z ##[group]Determining the checkout info
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.8693337Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.8694946Z [command]/usr/bin/git sparse-checkout disable
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.8765352Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.8827512Z ##[group]Checking out the ref
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.8830573Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.8970491Z Switched to a new branch 'main'
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.8981831Z branch 'main' set up to track 'origin/main'.
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.8989257Z ##[endgroup]
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.9051158Z [command]/usr/bin/git log -1 --format=%H
+gpu	Run actions/checkout@v5	2026-12-31T04:10:03.9102788Z 3006fa562c50f113f8f6e38354da1c8a69b0229b
+gpu	Reach the GPU servers	﻿2026-12-31T04:10:03.9525651Z ##[group]Run deploy/virtax/gpu.sh --check
+gpu	Reach the GPU servers	2026-12-31T04:10:03.9527351Z [36;1mdeploy/virtax/gpu.sh --check[0m
+gpu	Reach the GPU servers	2026-12-31T04:10:03.9583132Z shell: /usr/bin/bash -e {0}
+gpu	Reach the GPU servers	2026-12-31T04:10:03.9584403Z env:
+gpu	Reach the GPU servers	2026-12-31T04:10:03.9585920Z   REGRAFT_SERVERS: ***
+gpu	Reach the GPU servers	2026-12-31T04:10:03.9607355Z   REGRAFT_CA: ***
+gpu	Reach the GPU servers	2026-12-31T04:10:03.9609125Z   REGRAFT_SECRET: ***
+gpu	Reach the GPU servers	2026-12-31T04:10:03.9610273Z ##[endgroup]
+gpu	Reach the GPU servers	2026-12-31T04:10:03.9908901Z == Reach every server from here
+gpu	Reach the GPU servers	2026-12-31T04:10:04.5058644Z PASS server-1 (514 ms)
+gpu	Reach the GPU servers	2026-12-31T04:10:04.5076364Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=595.99.02 cuda=13020
+gpu	Reach the GPU servers	2026-12-31T04:10:04.5080808Z 
+gpu	Reach the GPU servers	2026-12-31T04:10:04.5082013Z Summary: 1/1 sessions received 0x300000000000
+gpu	Reach the GPU servers	2026-12-31T04:10:05.3564286Z PASS server-2 (847 ms)
+gpu	Reach the GPU servers	2026-12-31T04:10:05.3579216Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=595.99.02 cuda=13020
+gpu	Reach the GPU servers	2026-12-31T04:10:05.3598462Z 
+gpu	Reach the GPU servers	2026-12-31T04:10:05.3609678Z Summary: 1/1 sessions received 0x300000000000
+gpu	Free disk space, because Virtax wants 20 GiB	﻿2026-12-31T04:10:05.3669948Z ##[group]Run sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+gpu	Free disk space, because Virtax wants 20 GiB	2026-12-31T04:10:05.3670698Z [36;1msudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL[0m
+gpu	Free disk space, because Virtax wants 20 GiB	2026-12-31T04:10:05.3721208Z shell: /usr/bin/bash -e {0}
+gpu	Free disk space, because Virtax wants 20 GiB	2026-12-31T04:10:05.3721567Z ##[endgroup]
+gpu	Install Virtax and build the images	﻿2026-12-31T04:11:57.5603303Z ##[group]Run deploy/virtax/install.sh "$RUNNER_TEMP/virtax"
+gpu	Install Virtax and build the images	2026-12-31T04:11:57.5603824Z [36;1mdeploy/virtax/install.sh "$RUNNER_TEMP/virtax"[0m
+gpu	Install Virtax and build the images	2026-12-31T04:11:57.5656113Z shell: /usr/bin/bash -e {0}
+gpu	Install Virtax and build the images	2026-12-31T04:11:57.5656440Z ##[endgroup]
+gpu	Install Virtax and build the images	2026-12-31T04:11:57.5818242Z == Virtax 0.1.27
+gpu	Install Virtax and build the images	2026-12-31T04:11:59.1919561Z == Images
+gpu	Install Virtax and build the images	2026-12-31T04:12:04.2015136Z mirror.gcr.io/library/registry:2
+gpu	Install Virtax and build the images	2026-12-31T04:12:31.0726405Z mirror.gcr.io/library/rust:1-bookworm
+gpu	Install Virtax and build the images	2026-12-31T04:12:38.5409157Z mirror.gcr.io/library/debian:bookworm-slim
+gpu	Install Virtax and build the images	2026-12-31T04:13:59.0324807Z sha256:76b38947a208efacb452572be70858cae58dad3fffcb8b1fc2064bc441723b69
+gpu	Install Virtax and build the images	2026-12-31T04:13:59.3254176Z sha256:171f18fd8c5a1f54e5231cc4755420f11706a99f0d9f7f2d1631fd7abcb12e91
+gpu	Install Virtax and build the images	2026-12-31T04:14:02.4331887Z localhost:5000/regraft-machine:latest
+gpu	Install Virtax and build the images	2026-12-31T04:14:02.6382561Z localhost:5000/regraft-guest:latest
+gpu	Install Virtax and build the images	2026-12-31T04:14:12.3715263Z == Cluster
+gpu	Install Virtax and build the images	2026-12-31T04:14:12.5451404Z Warning: Permanently added '127.0.0.1' (ED25519) to the list of known hosts.
+gpu	Install Virtax and build the images	2026-12-31T04:14:14.1615580Z virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+gpu	Install Virtax and build the images	2026-12-31T04:14:14.8960031Z virtax-install: target release 0.1.27 (the host module built on each worker from virtax-host-dkms_0.1.27_all.deb)
+gpu	Install Virtax and build the images	2026-12-31T04:14:14.8961230Z virtax-install: running preflight checks over SSH...
+gpu	Install Virtax and build the images	2026-12-31T04:14:15.4071325Z   ok: control-0 (regraft-virtax)
+gpu	Install Virtax and build the images	2026-12-31T04:14:19.3960183Z   ok: worker-0 (regraft-virtax)
+gpu	Install Virtax and build the images	2026-12-31T04:14:19.6552239Z   warning: regraft-virtax: the host forwards nothing unless a rule lets it (iptables' FORWARD policy is DROP, as Docker or ufw sets it, and FORWARD, or the DOCKER-USER it jumps to, has no rule of the two below's shapes letting 10.64.0.0/10 out and back before anything that may drop them), so machines reach nothing outside; let them, in Docker's chain for the host's own rules: iptables -I DOCKER-USER -s 10.64.0.0/10 -j ACCEPT; iptables -I DOCKER-USER -d 10.64.0.0/10 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT. Rules added so are gone at the host's next start unless kept (iptables-persistent, or the firewall's own files)
+gpu	Install Virtax and build the images	2026-12-31T04:14:19.7246885Z virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.1.0.172:7400
+gpu	Install Virtax and build the images	2026-12-31T04:14:19.7774540Z virtax-install: converging control node 'control-0' on regraft-virtax (control.toml missing, console.env missing, server release not installed, control binaries missing, virtax-control.service inactive, virtax-console.service inactive)...
+gpu	Install Virtax and build the images	2026-12-31T04:14:27.1864377Z   virtax-node[control]: downloading virtax-server-linux-x86_64.tar.gz
+gpu	Install Virtax and build the images	2026-12-31T04:14:27.1872927Z   virtax-node[control]: the single node's network is made
+gpu	Install Virtax and build the images	2026-12-31T04:14:27.1874191Z   virtax-node[control]: virtax-control.service started
+gpu	Install Virtax and build the images	2026-12-31T04:14:27.1875077Z   virtax-node[control]: virtax-console.service started
+gpu	Install Virtax and build the images	2026-12-31T04:14:27.2146655Z virtax-install: minting operator API key on 'control-0'...
+gpu	Install Virtax and build the images	2026-12-31T04:14:27.2452077Z   saved operator API key to ./.virtax-state/api-key
+gpu	Install Virtax and build the images	2026-12-31T04:14:27.7557058Z virtax-install: connected to control plane leader control-0
+gpu	Install Virtax and build the images	2026-12-31T04:14:27.8587412Z virtax-install: adding worker node 'worker-0' on regraft-virtax...
+gpu	Install Virtax and build the images	2026-12-31T04:15:28.8497311Z   virtax-node[worker]: downloading manifest.json
+gpu	Install Virtax and build the images	2026-12-31T04:15:28.8506669Z   virtax-node[worker]: downloading virtax-server-linux-x86_64.tar.gz
+gpu	Install Virtax and build the images	2026-12-31T04:15:28.8508587Z   virtax-node[worker]: downloading virtax-host-dkms_0.1.27_all.deb
+gpu	Install Virtax and build the images	2026-12-31T04:15:28.8517638Z   virtax-node[worker]: installing virtax-host-dkms_0.1.27_all.deb: DKMS builds the host module for kernel 7.0.0-1020-azure
+gpu	Install Virtax and build the images	2026-12-31T04:15:28.8532587Z   virtax-node[worker]: the host module DKMS built for kernel 7.0.0-1020-azure is loaded: ABI 2, source 3e0e4824860261181ae1f0ac42622632d3787df7dc1b79e33959c40934783ec7
+gpu	Install Virtax and build the images	2026-12-31T04:15:28.8542727Z   virtax-node[worker]: warning: kvm_amd has avic=N and CPU does not advertise avic/x2avic; skipping reload
+gpu	Install Virtax and build the images	2026-12-31T04:15:28.8554881Z   virtax-node[worker]: this host forwards packets already: left as it is
+gpu	Install Virtax and build the images	2026-12-31T04:15:28.8572357Z   virtax-node[worker]: downloading virtax-guest-x86_64.tar.gz
+gpu	Install Virtax and build the images	2026-12-31T04:15:28.8590039Z   virtax-node[worker]: the single node's network is already up to date
+gpu	Install Virtax and build the images	2026-12-31T04:15:28.8606121Z   virtax-node[worker]: virtax-storage and virtax-worker restarted
+gpu	Install Virtax and build the images	2026-12-31T04:15:32.0512049Z   joined worker 'worker-0' to cluster
+gpu	Install Virtax and build the images	2026-12-31T04:15:42.2432021Z   worker 'worker-0' is healthy and ready
+gpu	Install Virtax and build the images	2026-12-31T04:15:42.2863215Z 
+gpu	Install Virtax and build the images	2026-12-31T04:15:42.2886663Z Virtax 0.1.27 is up!
+gpu	Install Virtax and build the images	2026-12-31T04:15:42.2887994Z   control nodes: 1
+gpu	Install Virtax and build the images	2026-12-31T04:15:42.2888551Z   joined learners: 1
+gpu	Install Virtax and build the images	2026-12-31T04:15:42.2889031Z   state directory: ./.virtax-state
+gpu	Install Virtax and build the images	2026-12-31T04:15:42.2889588Z   operator API key: ./.virtax-state/api-key
+gpu	Install Virtax and build the images	2026-12-31T04:15:42.2890158Z   control API for callers: 10.1.0.172:7400
+gpu	Install Virtax and build the images	2026-12-31T04:15:42.2890767Z   web console: http://10.255.255.251:7480
+gpu	Install Virtax and build the images	2026-12-31T04:15:42.3456431Z Ready. Run: source /home/runner/work/_temp/virtax/env.sh
+gpu	Train on the rented GPU, take a point, one fork	﻿2026-12-31T04:15:42.3524186Z ##[group]Run source "$RUNNER_TEMP/virtax/env.sh"
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:42.3524807Z [36;1msource "$RUNNER_TEMP/virtax/env.sh"[0m
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:42.3525275Z [36;1mdeploy/virtax/gpu.sh[0m
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:42.3576251Z shell: /usr/bin/bash -e {0}
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:42.3576537Z env:
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:42.3577122Z   REGRAFT_SERVERS: ***
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:42.3581517Z   REGRAFT_CA: ***
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:42.3581900Z   REGRAFT_SECRET: ***
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:42.3582144Z ##[endgroup]
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:42.3855642Z == Reach every server from here
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:42.9099320Z PASS server-1 (522 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:42.9105226Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=595.99.02 cuda=13020
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:42.9105848Z 
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:42.9106043Z Summary: 1/1 sessions received 0x300000000000
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:43.7381061Z PASS server-2 (827 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:43.7396559Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=595.99.02 cuda=13020
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:43.7403242Z 
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:43.7408116Z Summary: 1/1 sessions received 0x300000000000
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:43.7408981Z == Train in a machine
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:43.7521423Z PASS network (10 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:43.7649256Z PASS store (9 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:43.7765411Z PASS secret-ca (8 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:43.7859687Z PASS secret (10 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:43.7957171Z PASS disk (9 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:49.1089046Z PASS disk-ready (5307 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:15:50.9281162Z PASS create (1815 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:43.4135723Z PASS trains-without-a-point (52478 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:43.4244733Z gpu: NVIDIA GeForce RTX 3090, CUDA 13.2
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:43.4245445Z model: 2 layers, width 40, 5 heads, 45000 parameters
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:43.4253417Z gpu memory: 1.2 MB
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:43.4254183Z step 1 loss 4.804149
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:43.4273037Z step 5000 loss 1.613613
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:43.4276609Z done: 180000 bytes written
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:45.0178547Z PASS trains-again (1573 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:45.0180679Z == Take a point and start a fork
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:45.0352015Z PASS capture (12 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:46.2164984Z PASS point-ready (1180 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:46.2252329Z PASS point (8 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:46.3303856Z PASS original-hears-before-capture (105 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:46.3449421Z PASS copy-fork (11 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:46.5736328Z PASS fork (220 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:46.6368717Z PASS fork-hears-after-start (58 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:16:46.6370273Z == Both must finish with the first run's weights
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:17:27.4440031Z PASS original-has-the-same-weights (40808 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:17:27.4455859Z ended 0
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:17:27.4463167Z weights: 932b5555a5bdc0f68b3cfa71352b0f85d9131c3bbf324072e3bb6cf65dca4727, expected: 932b5555a5bdc0f68b3cfa71352b0f85d9131c3bbf324072e3bb6cf65dca4727
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:17:27.4699451Z PASS original-rebuilt (23 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:17:27.4714293Z {"event":"rebuilt","t_ms":57813,"server":"***","connect_ms":314,"restore_ms":112,"replay_ms":430,"entries":11241}
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:17:33.5906065Z PASS fork-has-the-same-weights (6118 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:17:33.5921756Z ended 0
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:17:33.5922937Z weights: 932b5555a5bdc0f68b3cfa71352b0f85d9131c3bbf324072e3bb6cf65dca4727, expected: 932b5555a5bdc0f68b3cfa71352b0f85d9131c3bbf324072e3bb6cf65dca4727
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:17:33.6114341Z PASS fork-rebuilt (18 ms)
+gpu	Train on the rented GPU, take a point, one fork	2026-12-31T04:17:33.6127293Z {"event":"rebuilt","t_ms":56042,"server":"***","connect_ms":406,"restore_ms":114,"replay_ms":423,"entries":11241}
+gpu	Post Run actions/checkout@v5	﻿2026-12-31T04:17:33.6582725Z Post job cleanup.
+gpu	Post Run actions/checkout@v5	2026-12-31T04:17:33.7629938Z [command]/usr/bin/git version
+gpu	Post Run actions/checkout@v5	2026-12-31T04:17:33.7709207Z git version 2.56.1
+gpu	Post Run actions/checkout@v5	2026-12-31T04:17:33.7764826Z Temporarily overriding HOME='/home/runner/work/_temp/3d97d071-180c-4eda-8dd4-76f1f7088432' before making global git config changes
+gpu	Post Run actions/checkout@v5	2026-12-31T04:17:33.7768666Z Adding repository directory to the temporary git global config as a safe directory
+gpu	Post Run actions/checkout@v5	2026-12-31T04:17:33.7771598Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/regraft/regraft
+gpu	Post Run actions/checkout@v5	2026-12-31T04:17:33.7860130Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+gpu	Post Run actions/checkout@v5	2026-12-31T04:17:33.7922167Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+gpu	Post Run actions/checkout@v5	2026-12-31T04:17:33.8429195Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+gpu	Post Run actions/checkout@v5	2026-12-31T04:17:33.8520172Z http.https://github.com/.extraheader
+gpu	Post Run actions/checkout@v5	2026-12-31T04:17:33.8527368Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+gpu	Post Run actions/checkout@v5	2026-12-31T04:17:33.8663771Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+gpu	Post Run actions/checkout@v5	2026-12-31T04:17:33.9100231Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+gpu	Post Run actions/checkout@v5	2026-12-31T04:17:33.9155544Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+gpu	Complete job	﻿2026-12-31T04:17:33.9672152Z Cleaning up orphan processes

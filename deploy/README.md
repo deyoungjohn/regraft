@@ -59,7 +59,7 @@ Vast.ai gives port 7443 another public port on an address that several customers
    deploy/gpu-server/up.sh --address 203.0.113.7:31289 root@203.0.113.7 -p 31022 -i ~/.ssh/id_ed25519
    ```
 
-Without `--address`, the script tries to read the address from the instance. `setup.sh` and `regraft-server` have run on Vast.ai with RTX 3090s. `up.sh` itself, and reading the address, have not been tried there yet.
+Without `--address`, the script tries to read the address from the instance. `up.sh --github --address` has set up three servers with RTX 3090s on Vast.ai. Reading the address has not been tried there.
 
 ### What is stored where
 
@@ -146,6 +146,8 @@ Every copy must end with the weights of an undisturbed run. For `forks`, the thr
    ```
    deploy/gpu-server/github.sh set
    ```
+
+   In a clone of your own fork, put `GH_REPO=YOU/regraft` before the command, so that `gh` cannot choose the original repository.
 
    Without `gh`, `github.sh files` writes one file for each secret. Paste each into **Settings > Secrets and variables > Actions > New repository secret**, under the file's name. Do not put these values anywhere else.
 4. Open **Actions > Rented GPU > Run workflow**, keep the branch `main`, and choose the test. The second step stops the run early if a server cannot be reached or controlled.

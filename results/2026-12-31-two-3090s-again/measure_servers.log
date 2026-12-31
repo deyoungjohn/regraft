@@ -1,0 +1,19 @@
+regraft-server: listening on 0.0.0.0:7443 (max sessions 8)
+regraft-server: listening on 0.0.0.0:7443 (max sessions 8)
+regraft-server: session 56cc486416dee86ac075a832d80f0c62 pid 2190 base 0x300000000000 tries 1
+regraft-server: session 6d9169cf1242026a2f122652bc1a6582 pid 2196 base 0x300000000000 tries 1
+regraft-server: session 622b7f31b2bda7890305bc2b1d156deb pid 2202 base 0x300000000000 tries 1
+regraft-server: session d2ee7bbe563d0aaa0cf58cdf4d1482e0 pid 2208 base 0x300000000000 tries 1
+regraft-server: session 6742507a0dd9272062cad1028419355b pid 2214 base 0x300000000000 tries 1
+regraft-server: session aa4bcccb8c8d66f14b1d685c8624b3f8 pid 2220 base 0x300000000000 tries 1
+regraft-server: session ccc1909c8059936c6e8cb75ab6156479 pid 2226 base 0x300000000000 tries 1
+regraft-server: session 41c393097689fe7219650884639a547e pid 2232 base 0x300000000000 tries 1
+regraft-server: session c4e84a37c7122f2755bd0611584d3201 pid 2238 base 0x300000000000 tries 1
+regraft-server: session a07de9f2eb9fe6ab9e71bf876fe7225c pid 2261 base 0x300000000000 tries 1
+regraft-server: session 82eea2f8f9d327799a0e244d0c3ddfb3 pid 6463 base 0x300000000000 tries 1
+regraft-server: session 947c0af834853972ff4a8733595353ae pid 2268 base 0x300000000000 tries 1
+regraft-server: session f4ba0c6e680c61029c1b28815ff175a7 pid 6479 base 0x300000000000 tries 1
+regraft-server: session 512b390c1ad84f2a665bbb6f1acd3104 pid 2274 base 0x300000000000 tries 1
+regraft-server: session 0aea5b42d5392c2827663c608acd5db5 pid 6495 base 0x300000000000 tries 1
+regraft-server: session ba37e72af502d7632629908f15c1e03e pid 2280 base 0x300000000000 tries 1
+regraft-server: session a61f8b64cd0a19e80cd8374f6f265ff3 pid 6511 base 0x300000000000 tries 1
