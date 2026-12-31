@@ -18,7 +18,7 @@ jobs:
       TEST: ${{ inputs.test == 'gpu' && 'gpu.sh' || 'forks.sh' }}
       CASE: ${{ inputs.test == 'film' && 'hooks' || '' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Reach the GPU servers
         env: &servers
           REGRAFT_SERVERS: ${{ secrets.REGRAFT_SERVERS }}

@@ -374,7 +374,7 @@ The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. `regraft-guest` 
 - `cuLaunchKernel` returns before the server has seen the launch. A launch that NVIDIA's driver would reject at once, such as one with too large a block, is reported later and ends the session. The shim catches what it can locally: a zero grid or block size returns `CUDA_ERROR_INVALID_VALUE` and sends nothing.
 - Any client with the secret can run any GPU code on the server.
 - Without the secret, nobody gets a session or GPU memory. A flood of new connections can still cost the server's CPU time and slow down or break off new sessions. It takes many addresses, or more connections per second than the server can start processes for. Sessions that already run keep their connections. Let only known addresses reach the port where the provider allows it.
-- `deploy/gpu-server/` runs the server as root. A flaw in the server or in NVIDIA's compiler, used by someone with the secret, would give them that machine or container. Use one that holds nothing else.
+- `deploy/gpu-server/` runs the server as a user of its own, not as root. A flaw in the server or in NVIDIA's compiler, used by someone with the secret, could still reach the server's key, the other clients' secrets and other sessions, which all belong to that user.
 - Any user in a machine can delay its hooks or make them fail, with a socket that never answers. The guest service expects that everyone in a machine trusts each other.
 
 ## 11. Changing this file
