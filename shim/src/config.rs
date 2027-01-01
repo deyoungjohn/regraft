@@ -2,7 +2,7 @@
 
 use rustls::pki_types::{pem::PemObject, CertificateDer};
 use std::fmt::Write as _;
-use std::io::Write as _;
+use std::io::{Read as _, Write as _};
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -94,14 +94,17 @@ fn tls_config(ca_file: &str) -> Result<rustls::ClientConfig, String> {
 /// root can own the file while the program runs as another user. Errors never quote the file's contents.
 fn read_secret(path: &str) -> Result<Zeroizing<[u8; 32]>, String> {
     let bad = |e| format!("cannot read the secret file {path}: {e}");
-    let mode = std::fs::metadata(path).map_err(bad)?.permissions().mode();
+    // The mode is that of the file that is read, even if another one takes its place now.
+    let mut file = std::fs::File::open(path).map_err(bad)?;
+    let mode = file.metadata().map_err(bad)?.permissions().mode();
     if mode & 0o027 != 0 {
         return Err(format!("{path} is open to other users (mode {:o}). Run: chmod 600", mode & 0o777));
     }
     if mode & 0o040 != 0 {
         crate::say(&format!("warning: the group of {path} can read the secret in it. Run: chmod 600"));
     }
-    let text = Zeroizing::new(std::fs::read_to_string(path).map_err(bad)?);
+    let mut text = Zeroizing::new(String::new());
+    file.read_to_string(&mut text).map_err(bad)?;
     let digits: Option<Vec<u8>> = text.trim().chars().map(|c| c.to_digit(16).map(|d| d as u8)).collect();
     let digits = digits
         .map(Zeroizing::new)
@@ -178,5 +181,34 @@ mod tests {
             }
         }
         std::fs::remove_file(&path).unwrap();
+    }
+
+    /// Two files keep changing places at one path: a good one, and one that others can read.
+    #[test]
+    fn a_file_swapped_after_the_check_is_not_read() {
+        let at = |name| std::env::temp_dir().join(format!("regraft-shim-{}-{name}", std::process::id()));
+        let (path, spare, stop) = (at("swap"), at("swap-spare"), std::sync::atomic::AtomicBool::new(false));
+        for (path, mode, text) in [(&path, 0o600, "aa"), (&spare, 0o644, "bb")] {
+            std::fs::write(path, text.repeat(32)).unwrap();
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+        }
+        let c_path = |p: &std::path::Path| std::ffi::CString::new(p.to_str().unwrap()).unwrap();
+        let (a, b) = (c_path(&path), c_path(&spare));
+        let read_open_file = std::thread::scope(|threads| {
+            threads.spawn(|| {
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    // SAFETY: both are valid strings. This swaps the files in one step.
+                    unsafe {
+                        libc::renameat2(libc::AT_FDCWD, a.as_ptr(), libc::AT_FDCWD, b.as_ptr(), libc::RENAME_EXCHANGE)
+                    };
+                }
+            });
+            let found = (0..100_000).any(|_| read_secret(path.to_str().unwrap()).is_ok_and(|s| *s == [0xbb; 32]));
+            stop.store(true, std::sync::atomic::Ordering::Relaxed);
+            found
+        });
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_file(&spare).unwrap();
+        assert!(!read_open_file, "read a file that others can read");
     }
 }
