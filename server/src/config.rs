@@ -153,15 +153,17 @@ impl Secrets {
         let text = std::fs::read_to_string(path)
             .map(Zeroizing::new)
             .map_err(|e| format!("cannot read secrets file {}: {e}", path.display()))?;
-        let mut list = Vec::new();
+        // Each secret is written once, straight into its place. A list that grows, or a value that is passed on, would
+        // leave copies in memory that nobody overwrites.
+        let mut list = Vec::with_capacity(text.lines().count());
         for (idx, raw_line) in text.lines().enumerate() {
             let line = raw_line.trim();
             if line.is_empty() || line.starts_with('#') {
                 continue;
             }
-            let secret = parse_hex_secret(line)
+            list.push(Zeroizing::new([0u8; 32]));
+            parse_hex_secret(line, list.last_mut().expect("just added"))
                 .ok_or_else(|| format!("invalid secret on line {} of {}", idx + 1, path.display()))?;
-            list.push(Zeroizing::new(secret));
         }
         Ok(Self(list))
     }
@@ -176,18 +178,17 @@ impl Secrets {
     }
 }
 
-fn parse_hex_secret(line: &str) -> Option<[u8; 32]> {
+fn parse_hex_secret(line: &str, out: &mut [u8; 32]) -> Option<()> {
     let bytes = line.as_bytes();
     if bytes.len() != 64 {
         return None;
     }
-    let mut out = [0u8; 32];
     for i in 0..32 {
         let hi = hex_nibble(bytes[2 * i])?;
         let lo = hex_nibble(bytes[2 * i + 1])?;
         out[i] = (hi << 4) | lo;
     }
-    Some(out)
+    Some(())
 }
 
 fn hex_nibble(b: u8) -> Option<u8> {
@@ -206,14 +207,15 @@ mod tests {
     #[test]
     fn parse_hex_secret_valid_and_invalid() {
         let hex = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
-        let s = parse_hex_secret(hex).expect("valid 64 hex chars");
+        let mut s = [0u8; 32];
+        parse_hex_secret(hex, &mut s).expect("valid 64 hex chars");
         assert_eq!(s[0], 0x01);
         assert_eq!(s[1], 0x23);
         assert_eq!(s[31], 0xef);
 
-        assert!(parse_hex_secret("short").is_none());
-        assert!(parse_hex_secret(&format!("{hex}00")).is_none());
-        assert!(parse_hex_secret(&hex.replace('a', "z")).is_none());
+        assert!(parse_hex_secret("short", &mut s).is_none());
+        assert!(parse_hex_secret(&format!("{hex}00"), &mut s).is_none());
+        assert!(parse_hex_secret(&hex.replace('a', "z"), &mut s).is_none());
     }
 
     #[test]

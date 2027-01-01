@@ -17,6 +17,7 @@ Tests:
   7l. A first frame longer than HELLO is refused at its header, before the server takes in its payload
   7m. Module IDs must count up: a lower or repeated one is a BAD_ARGUMENT, also after a failed load
   7n. 300 connections without TLS add at most 10 lines to the server's log
+  7o. The process that runs a client's GPU code holds no other client's secret in memory
   7. Wrong secret (BAD_SECRET), child kill, parent kill (PR_SET_PDEATHSIG)
   8. (--long) 66 kernels of 1 s each followed by SYNC -> stays open past 60 s and completes
 
@@ -445,6 +446,43 @@ def strangers_cannot_fill_the_log(bin_path, tmp, cert, key, secrets) -> None:
     print(f"PASS 7n: 300 connections without TLS -> {len(lines)} lines in the log")
 
 
+def memory(pid: int) -> bytes:
+    """What the process can read, except mappings as large as the arena."""
+    found = []
+    with open(f"/proc/{pid}/mem", "rb", 0) as mem:
+        for line in Path(f"/proc/{pid}/maps").read_text().splitlines():
+            span, mode = line.split()[:2]
+            start, end = (int(x, 16) for x in span.split("-"))
+            if mode[0] == "r" and end - start < ARENA_LEN and "[v" not in line:
+                mem.seek(start)
+                found.append(mem.read(end - start))
+    return b"|".join(found)
+
+
+def other_secrets_are_gone(bin_path, tmp, ca_pem, cert, key, secret) -> None:
+    others = [os.urandom(32) for _ in range(32)]
+    listed = tmp / "many_secrets.txt"
+    listed.write_text("\n".join([secret.hex(), *(other.hex() for other in others)]) + "\n")
+    listed.chmod(0o600)
+    port = find_free_port()
+    proc, *files = start_server(bin_path, tmp, port, cert, key, listed, tmp / "many.out", tmp / "many.err")
+    try:
+        c, kind, _ = open_session(port, ca_pem, secret)
+        assert kind == 0x81
+        session = next(filter(has_cuda, descendants(proc.pid)))
+        held = memory(session)
+        left = [i for i, other in enumerate(others) if other in held or other.hex().encode() in held]
+        assert secret in held, "the scan does not even find the client's own secret"
+        assert not left, f"secrets {left} of 32 other clients are still in the session's memory"
+        c.close()
+    finally:
+        proc.kill()
+        proc.wait()
+        for f in files:
+            f.close()
+    print("PASS 7o: None of 32 other clients' secrets is in the memory of a session's process")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--long", action="store_true", help="Also run the 66 x 1 s kernel queue (>60 s) test")
@@ -663,6 +701,7 @@ def main() -> int:
             long_first_frames_are_refused(port, str(ca_pem))
             module_ids_count_up(port, str(ca_pem), secret)
             strangers_cannot_fill_the_log(bin_path, tmp, srv_pem, srv_key, secrets)
+            other_secrets_are_gone(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secret)
 
             # 8. Kill child directly (parent survives), then kill parent (active child dies)
             c = Client(port, str(ca_pem))
