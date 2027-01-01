@@ -302,7 +302,7 @@ There is no limit on how long an idle session may stay open.
 7. For each session it prints `session ID pid PID` to stdout, with the process from step 4, so that tests can kill either that or the parent.
 8. It writes no session data to disk.
 9. At most 64 connections may wait at steps 1 and 2. For one more, the server closes the oldest one of the address that has the most, where all IPv6 addresses of a /64 count as one. No address is refused as such, because forks may share one.
-10. It refuses to start if other users can read the `--key` or `--secrets` file, or if its group can write to it. It overwrites the secrets in memory once `HELLO` is checked, before it runs any GPU code for the client, and issues no TLS session tickets.
+10. It refuses to start if other users can read the `--key` or `--secrets` file, or if its group can write to it. It overwrites the secrets in memory once `HELLO` is checked, before it runs any GPU code for the client. That includes the secret that the client sent. It issues no TLS session tickets.
 11. It logs at most 10 lines a minute about connections that have not shown a secret, whatever address they come from, and counts the rest. Otherwise anyone who reaches the port could fill the disk.
 
 ```
@@ -362,7 +362,7 @@ The shim connects at the first call that needs a server, not when it is loaded.
 
 ## 9. Points, forks and hibernation
 
-The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. `regraft-guest` connects to every socket there at once, sends one line and waits for the line `ok`. Sockets that refuse the connection belong to dead processes and are skipped. So are links of both kinds, and sockets that another user than the file's owner listens on. For users other than root and the one `regraft-guest` runs as, it asks at most 64 sockets each, and one that fails is logged and does not fail the hook.
+The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. From the moment the socket exists, only root and the program's own user can connect to it, whatever the program's umask is. The socket of `regraft-guest` itself, on which Virtax's init calls it, is private in the same way. `regraft-guest` connects to every socket there at once, sends one line and waits for the line `ok`. Sockets that refuse the connection belong to dead processes and are skipped. So are links of both kinds, even if a file is swapped for one at the last moment, and sockets that another user than the file's owner listens on. For users other than root and the one `regraft-guest` runs as, it asks at most 64 sockets each, and one that fails is logged and does not fail the hook.
 
 | Line | What the shim does before answering `ok` |
 | --- | --- |

@@ -7,6 +7,7 @@ mod shims;
 mod virtax;
 
 use std::io::Write;
+use std::os::fd::AsRawFd;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -86,6 +87,18 @@ fn make_run_dir(dir: &Path) -> std::io::Result<()> {
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o1777))
 }
 
+/// Virtax's init runs as root, and nobody else may call hooks. The socket gets its mode before it gets its file, which
+/// Linux then makes with that mode. A `chmod` after `bind` would leave a moment to connect in between.
+fn bind_private(path: &str) -> std::io::Result<tokio::net::UnixListener> {
+    let socket = tokio::net::UnixSocket::new_stream()?;
+    // SAFETY: the socket is open.
+    if unsafe { libc::fchmod(socket.as_raw_fd(), 0o600) } != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    socket.bind(path)?;
+    socket.listen(1024)
+}
+
 fn run() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut run_dir = PathBuf::from("/run/regraft");
@@ -102,10 +115,7 @@ fn run() -> Result<(), String> {
     runtime.block_on(async {
         // Virtax starts this service again if it ends, and the old socket file is still there then.
         let _ = std::fs::remove_file(socket);
-        let listener = tokio::net::UnixListener::bind(socket).map_err(|e| format!("cannot listen on {socket}: {e}"))?;
-        // Virtax's init runs as root. Nobody else may call hooks.
-        std::fs::set_permissions(socket, std::fs::Permissions::from_mode(0o600))
-            .map_err(|e| format!("cannot protect {socket}: {e}"))?;
+        let listener = bind_private(socket).map_err(|e| format!("cannot listen on {socket}: {e}"))?;
         tonic::transport::Server::builder()
             .add_service(GuestServer::new(Service { run_dir }))
             .serve_with_incoming(tokio_stream::wrappers::UnixListenerStream::new(listener))
@@ -118,5 +128,24 @@ fn main() {
     if let Err(why) = run() {
         eprintln!("regraft-guest: {why}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn the_control_socket_is_never_open_to_others() {
+        let path = std::env::temp_dir().join(format!("regraft-guest-{}-private.sock", std::process::id()));
+        // SAFETY: this call only swaps a number.
+        let old = unsafe { libc::umask(0) };
+        let listener = bind_private(path.to_str().unwrap());
+        // SAFETY: as above.
+        unsafe { libc::umask(old) };
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        std::fs::remove_file(&path).unwrap();
+        listener.unwrap();
+        assert_eq!(mode & 0o777, 0o600);
     }
 }

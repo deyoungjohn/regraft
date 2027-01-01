@@ -17,8 +17,9 @@ Tests:
   7l. A first frame longer than HELLO is refused at its header, before the server takes in its payload
   7m. Module IDs must count up: a lower or repeated one is a BAD_ARGUMENT, also after a failed load
   7n. 300 connections without TLS add at most 10 lines to the server's log
-  7o. The process that runs a client's GPU code holds no other client's secret in memory
+  7o. The process that runs a client's GPU code holds no client's secret in memory, not even that client's
   7p. A server whose log cannot be written starts and serves clients
+  7q. setup.sh leaves no second copy of a secret on the server, even if its last step fails
   7. Wrong secret (BAD_SECRET), child kill, parent kill (PR_SET_PDEATHSIG)
   8. (--long) 66 kernels of 1 s each followed by SYNC -> stays open past 60 s and completes
 
@@ -463,7 +464,7 @@ def memory(pid: int) -> bytes:
     return b"|".join(found)
 
 
-def other_secrets_are_gone(bin_path, tmp, ca_pem, cert, key, secret) -> None:
+def secrets_are_gone(bin_path, tmp, ca_pem, cert, key, secret) -> None:
     others = [os.urandom(32) for _ in range(32)]
     listed = tmp / "many_secrets.txt"
     listed.write_text("\n".join([secret.hex(), *(other.hex() for other in others)]) + "\n")
@@ -476,15 +477,22 @@ def other_secrets_are_gone(bin_path, tmp, ca_pem, cert, key, secret) -> None:
         session = next(filter(has_cuda, descendants(proc.pid)))
         held = memory(session)
         left = [i for i, other in enumerate(others) if other in held or other.hex().encode() in held]
-        assert secret in held, "the scan does not even find the client's own secret"
         assert not left, f"secrets {left} of 32 other clients are still in the session's memory"
+        own = held.count(secret) + held.count(secret.hex().encode())
+        assert not own, f"the client's own secret is still in the session's memory, {own} times"
+        # The scan does find what the process holds: here, the last thing it received.
+        marker = os.urandom(32)
+        c.send(0x04, struct.pack("<Q", ARENA_BASE) + marker)
+        s, ch = c.send(0x09)
+        assert c.recv_reply(s, ch)[0] == 0x89
+        assert marker in memory(session), "the scan does not find what the session has just received"
         c.close()
     finally:
         proc.kill()
         proc.wait()
         for f in files:
             f.close()
-    print("PASS 7o: None of 32 other clients' secrets is in the memory of a session's process")
+    print("PASS 7o: Neither the client's secret nor 32 others are in the memory of a session's process")
 
 
 def a_full_disk_stops_nobody(bin_path, tmp, ca_pem, cert, key, secrets, secret) -> None:
@@ -504,6 +512,24 @@ def a_full_disk_stops_nobody(bin_path, tmp, ca_pem, cert, key, secrets, secret) 
         for f in files:
             f.close()
     print("PASS 7p: A server whose log is on a full disk starts, and a client gets WELCOME and SYNCED")
+
+
+def setup_leaves_no_copy_of_a_secret(tmp: Path, repo: Path) -> None:
+    """Runs the last step of setup.sh, the GPU address test, which fails here because no server listens."""
+    script = (repo / "deploy/gpu-server/setup.sh").read_text()
+    last = script[script.index('echo "== GPU address test') :]
+    home = tmp / "setup"
+    home.mkdir()
+    (home / "secrets").write_text(SECRET_HEX + "\n")
+    (home / "server.log").write_text("the log\n")
+    (home / "ca.pem").write_bytes((tmp / "ca.pem").read_bytes())
+    last = last.replace("127.0.0.1:7443", f"127.0.0.1:{find_free_port()}")
+    start = 'set -euo pipefail; fail() { echo "setup: $*" >&2; exit 1; }; src=$1; home=$2\n'
+    done = subprocess.run(["bash", "-c", start + last, "setup", str(repo), str(home)], capture_output=True, text=True)
+    assert done.returncode == 1 and "the GPU address test failed" in done.stderr, done.stderr
+    holders = [f.name for f in home.iterdir() if SECRET_HEX in f.read_text()]
+    assert holders == ["secrets"], f"after a failed test, these files hold the secret: {holders}"
+    print("PASS 7q: setup.sh leaves no second copy of a secret when its last step fails")
 
 
 def main() -> int:
@@ -724,8 +750,9 @@ def main() -> int:
             long_first_frames_are_refused(port, str(ca_pem))
             module_ids_count_up(port, str(ca_pem), secret)
             strangers_cannot_fill_the_log(bin_path, tmp, srv_pem, srv_key, secrets)
-            other_secrets_are_gone(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secret)
+            secrets_are_gone(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secret)
             a_full_disk_stops_nobody(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secrets, secret)
+            setup_leaves_no_copy_of_a_secret(tmp, repo_root)
 
             # 8. Kill child directly (parent survives), then kill parent (active child dies)
             c = Client(port, str(ca_pem))

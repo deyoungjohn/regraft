@@ -1,8 +1,10 @@
 //! Tells every shim in the machine about a hook. See PROTOCOL.md section 9.
 
 use std::collections::HashMap;
+use std::fs::{Metadata, OpenOptions};
 use std::io::ErrorKind;
-use std::os::unix::fs::{FileTypeExt, MetadataExt};
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::{FileTypeExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -78,8 +80,7 @@ fn sockets(run_dir: &Path) -> std::io::Result<Vec<(PathBuf, u32)>> {
         }
         // This does not follow links. A file that is gone by now belonged to a shim that has ended.
         if let Ok(file) = std::fs::symlink_metadata(&path) {
-            // A second link means that it may be another user's socket, linked here.
-            if file.file_type().is_socket() && file.nlink() == 1 {
+            if is_own_socket(&file, file.uid()) {
                 found.push((path, file.uid()));
             }
         }
@@ -87,13 +88,29 @@ fn sockets(run_dir: &Path) -> std::io::Result<Vec<(PathBuf, u32)>> {
     Ok(found)
 }
 
-/// False if the socket was left behind by a process that has ended, or was swapped for a link to another user's.
+/// Whether this is a socket of `owner` and not a link. A second link means that it may be another user's socket, linked
+/// here.
+fn is_own_socket(file: &Metadata, owner: u32) -> bool {
+    file.file_type().is_socket() && file.nlink() == 1 && file.uid() == owner
+}
+
+/// False if the socket was left behind by a process that has ended, or was swapped for another file.
 async fn ask(path: &Path, owner: u32, line: &str) -> std::io::Result<bool> {
-    let mut stream = match UnixStream::connect(path).await {
-        Ok(stream) => stream,
-        Err(e) if matches!(e.kind(), ErrorKind::ConnectionRefused | ErrorKind::NotFound) => return Ok(false),
+    // Its owner can swap the file at any moment, so what is checked here is also what the connection goes to.
+    let file = match OpenOptions::new().read(true).custom_flags(libc::O_PATH | libc::O_NOFOLLOW).open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(false),
         Err(e) => return Err(e),
     };
+    if !is_own_socket(&file.metadata()?, owner) {
+        return Ok(false);
+    }
+    let mut stream = match UnixStream::connect(format!("/proc/self/fd/{}", file.as_raw_fd())).await {
+        Ok(stream) => stream,
+        Err(e) if e.kind() == ErrorKind::ConnectionRefused => return Ok(false),
+        Err(e) => return Err(e),
+    };
+    drop(file);
     if stream.peer_cred()?.uid() != owner {
         return Ok(false);
     }
@@ -184,6 +201,13 @@ mod tests {
         std::fs::write(dir.0.join("2.sock"), "").unwrap();
         std::fs::hard_link(&target, dir.0.join("3.sock")).unwrap();
         assert_eq!(tell(&dir.0, "after-wake", WAIT).await.unwrap(), Outcome::default());
+        // Nor if the file is swapped after the folder is read.
+        let owner = std::fs::metadata(&target).unwrap().uid();
+        for swapped in ["1.sock", "2.sock", "3.sock", "4.sock"] {
+            let path = dir.0.join(swapped);
+            let answer = tokio::time::timeout(Duration::from_secs(1), ask(&path, owner, "after-wake")).await;
+            assert!(!answer.expect("it waits for an answer from the link's target").unwrap(), "{swapped}");
+        }
         assert_eq!(listener.accept().unwrap_err().kind(), ErrorKind::WouldBlock);
     }
 

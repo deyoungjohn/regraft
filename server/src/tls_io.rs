@@ -57,6 +57,16 @@ impl Write for NoSigpipeFd {
     }
 }
 
+/// Overwrites the buffer that it should read into, and reads nothing.
+struct WipeOnly;
+
+impl Read for WipeOnly {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        buf.zeroize();
+        Err(ErrorKind::WouldBlock.into())
+    }
+}
+
 pub struct TlsConn {
     socket: socket2::Socket,
     tls: rustls::ServerConnection,
@@ -228,6 +238,8 @@ impl TlsConn {
 
     /// Overwrite the frames already handled. Bytes received after them stay.
     pub fn wipe_received(&mut self) {
+        // rustls decrypts inside its own buffer. It offers the unused part of that buffer to the next read.
+        let _ = self.tls.read_tls(&mut WipeOnly);
         let rest = self.inbox[self.taken..].to_vec();
         self.inbox.zeroize();
         self.inbox = rest;

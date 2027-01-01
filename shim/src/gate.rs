@@ -7,7 +7,6 @@
 use regraft_proto::timeout::CAPTURE_HOLD;
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -118,9 +117,7 @@ impl Gate {
         let path = run_dir.join(format!("{}.sock", std::process::id()));
         // Only a dead process with a reused ID can have left this file.
         let _ = std::fs::remove_file(&path);
-        let listener = UnixListener::bind(&path)?;
-        // Whatever the program's umask is, only its own user and root may send hooks.
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+        let listener = bind_private(&path)?;
         let gate = self.clone();
         let old = block_signals();
         let thread = std::thread::Builder::new().name("regraft-hooks".into()).spawn(move || {
@@ -156,6 +153,19 @@ impl Gate {
     }
 }
 
+/// Whatever the program's umask is, only its own user and root may send hooks. The socket gets its mode before it gets
+/// its file, which Linux then makes with that mode. A `chmod` after `bind` would leave a moment to connect in between.
+fn bind_private(path: &Path) -> std::io::Result<UnixListener> {
+    let socket = socket2::Socket::new(socket2::Domain::UNIX, socket2::Type::STREAM, None)?;
+    // SAFETY: the socket is open.
+    if unsafe { libc::fchmod(socket.as_raw_fd(), 0o600) } != 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    socket.bind(&socket2::SockAddr::unix(path)?)?;
+    socket.listen(128)?;
+    Ok(std::os::fd::OwnedFd::from(socket).into())
+}
+
 /// Writes to a socket without raising SIGPIPE, which would kill a host program written in C.
 pub struct NoSignal<'a, S>(pub &'a S);
 
@@ -186,4 +196,24 @@ fn block_signals() -> libc::sigset_t {
 fn restore_signals(old: &libc::sigset_t) {
     // SAFETY: `old` came from `block_signals`.
     unsafe { libc::pthread_sigmask(libc::SIG_SETMASK, old, std::ptr::null_mut()) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn the_hook_socket_is_never_open_to_others() {
+        let path = std::env::temp_dir().join(format!("regraft-shim-{}-private.sock", std::process::id()));
+        // SAFETY: this call only swaps a number.
+        let old = unsafe { libc::umask(0) };
+        let listener = bind_private(&path);
+        // SAFETY: as above.
+        unsafe { libc::umask(old) };
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        std::fs::remove_file(&path).unwrap();
+        listener.unwrap();
+        assert_eq!(mode & 0o777, 0o600);
+    }
 }

@@ -91,21 +91,67 @@ fn failed(mut control: UnixStream, why: &str) -> i32 {
     1
 }
 
+/// A client that knows a secret. Holds no secret itself.
+struct Client {
+    conn: TlsConn,
+    control: UnixStream,
+    wanted: (u64, u64),
+}
+
 pub fn run_child(cfg: ChildConfig) -> i32 {
+    let checked = check_client(cfg);
+    // The process that runs clients' GPU code starts as a copy of this one, and has no use for any secret.
+    wipe_unused_stack();
+    let Client { mut conn, mut control, wanted } = match checked {
+        Ok(client) => client,
+        Err(code) => return code,
+    };
+
+    // Only a client that knows a secret takes a session slot and GPU memory.
+    let mut slot = [0u8];
+    if control.write_all(&[ASK_SLOT]).and_then(|()| control.read_exact(&mut slot)).is_err() {
+        return 1;
+    }
+    drop(control);
+    if slot[0] != SLOT_YOURS {
+        let chain = conn.chain_value();
+        send_regraft_error(&mut conn, 0, 0, chain, code::BUSY, "too many active sessions".into());
+        return 0;
+    }
+    for attempt in 1..=MAX_ADDRESS_ATTEMPTS {
+        match fork_session(conn, wanted, attempt) {
+            Forked::Retry(unused) => conn = unused,
+            Forked::Ended(code) => return code,
+        }
+    }
+    1
+}
+
+/// Overwrite what the functions called before this one left on the stack.
+#[inline(never)]
+fn wipe_unused_stack() {
+    // Much more than `check_client` uses. Its largest part is the 16 KiB buffer in `TlsConn::drain_plaintext`.
+    [0u8; 256 << 10].zeroize();
+}
+
+/// Do the TLS handshake and check `HELLO`. The error is the exit code. It is a function of its own, so that every
+/// copy of a secret that the compiler makes here is in the part of the stack that `wipe_unused_stack` overwrites.
+#[inline(never)]
+fn check_client(cfg: ChildConfig) -> Result<Client, i32> {
     bind_to_parent(cfg.parent_pid);
     // SAFETY: the parent put this descriptor here for us, and nothing else uses it.
-    let mut control = unsafe { UnixStream::from_raw_fd(CONTROL_FD) };
+    let control = unsafe { UnixStream::from_raw_fd(CONTROL_FD) };
 
     let tls = match load_tls_config(&cfg.cert, &cfg.key) {
         Ok(c) => c,
         Err(e) => {
-            return failed(control, &e);
+            return Err(failed(control, &e));
         }
     };
     let secrets = match Secrets::load(&cfg.secrets) {
         Ok(s) => s,
         Err(e) => {
-            return failed(control, &e);
+            return Err(failed(control, &e));
         }
     };
 
@@ -114,21 +160,21 @@ pub fn run_child(cfg: ChildConfig) -> i32 {
     let mut conn = match TlsConn::accept(SOCKET_FD, tls, hello_deadline) {
         Ok(c) => c,
         Err(e) => {
-            return failed(control, &format!("TLS handshake failed: {e}"));
+            return Err(failed(control, &format!("TLS handshake failed: {e}")));
         }
     };
 
     let (hdr, msg) = match conn.read_frame(Some(hello_deadline)) {
         Ok(Some(pair)) => pair,
-        Ok(None) => return 0,
+        Ok(None) => return Err(0),
         Err(IoError::Malformed(m)) => {
             send_regraft_error(&mut conn, SEQ_UNKNOWN, 0, 0, code::BAD_FRAME, m.to_string());
-            return 1;
+            return Err(1);
         }
         Err(IoError::Timeout) => {
-            return failed(control, "timed out waiting for HELLO");
+            return Err(failed(control, "timed out waiting for HELLO"));
         }
-        Err(_) => return 1,
+        Err(_) => return Err(1),
     };
 
     let chain = conn.chain_value();
@@ -141,14 +187,14 @@ pub fn run_child(cfg: ChildConfig) -> i32 {
             code::BAD_FRAME,
             format!("expected seq 0 for HELLO, got {}", hdr.seq),
         );
-        return 1;
+        return Err(1);
     }
 
     let (version, mut secret, wanted_base, wanted_len) = match msg {
         Message::Hello { version, secret, base, arena_len } => (version, secret, base, arena_len),
         _ => {
             send_regraft_error(&mut conn, hdr.seq, hdr.seq, 0, code::BAD_FRAME, "first message must be HELLO".into());
-            return 1;
+            return Err(1);
         }
     };
 
@@ -161,37 +207,19 @@ pub fn run_child(cfg: ChildConfig) -> i32 {
             code::BAD_VERSION,
             format!("unsupported protocol version {version}; expected {VERSION}"),
         );
-        return 1;
+        return Err(1);
     }
 
-    // The process that runs clients' GPU code starts as a copy of this one, and has no use for any secret.
     let known = secrets.verify(&secret);
     secret.zeroize();
     conn.wipe_received();
     drop(secrets);
     if !known {
         send_regraft_error(&mut conn, 0, 0, chain, code::BAD_SECRET, "authentication failed".into());
-        return 1;
+        return Err(1);
     }
     conn.allow_long_frames();
-
-    // Only a client that knows a secret takes a session slot and GPU memory.
-    let mut slot = [0u8];
-    if control.write_all(&[ASK_SLOT]).and_then(|()| control.read_exact(&mut slot)).is_err() {
-        return 1;
-    }
-    drop(control);
-    if slot[0] != SLOT_YOURS {
-        send_regraft_error(&mut conn, 0, 0, chain, code::BUSY, "too many active sessions".into());
-        return 0;
-    }
-    for attempt in 1..=MAX_ADDRESS_ATTEMPTS {
-        match fork_session(conn, (wanted_base, wanted_len), attempt) {
-            Forked::Retry(unused) => conn = unused,
-            Forked::Ended(code) => return code,
-        }
-    }
-    1
+    Ok(Client { conn, control, wanted: (wanted_base, wanted_len) })
 }
 
 enum Forked {
