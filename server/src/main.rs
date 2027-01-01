@@ -9,7 +9,7 @@ mod strangers;
 mod tls_io;
 
 use config::{load_tls_config, parse_args, Mode, ParentConfig, Secrets};
-use log::StrangerLog;
+use log::{say, StrangerLog};
 use session::{ASK_SLOT, CONTROL_FD, FAILED, SLOT_BUSY, SLOT_YOURS, SOCKET_FD};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -26,7 +26,7 @@ fn main() {
     let mode = match parse_args(std::env::args()) {
         Ok(m) => m,
         Err(msg) => {
-            eprintln!("{msg}");
+            say(&msg);
             std::process::exit(2);
         }
     };
@@ -51,18 +51,18 @@ struct Shared {
 fn run_parent(cfg: ParentConfig) -> i32 {
     // Validate TLS certs, key and secrets up front so misconfiguration fails fast.
     if let Err(e) = load_tls_config(&cfg.cert, &cfg.key) {
-        eprintln!("regraft-server: {e}");
+        say(&format!("regraft-server: {e}"));
         return 1;
     }
     if let Err(e) = Secrets::load(&cfg.secrets) {
-        eprintln!("regraft-server: {e}");
+        say(&format!("regraft-server: {e}"));
         return 1;
     }
 
     let exe = match std::env::current_exe() {
         Ok(p) => p,
         Err(e) => {
-            eprintln!("regraft-server: cannot locate current executable: {e}");
+            say(&format!("regraft-server: cannot locate current executable: {e}"));
             return 1;
         }
     };
@@ -70,13 +70,13 @@ fn run_parent(cfg: ParentConfig) -> i32 {
     let listener = match TcpListener::bind(&cfg.listen) {
         Ok(l) => l,
         Err(e) => {
-            eprintln!("regraft-server: cannot bind {}: {e}", cfg.listen);
+            say(&format!("regraft-server: cannot bind {}: {e}", cfg.listen));
             return 1;
         }
     };
 
     let local_addr = listener.local_addr().map(|a| a.to_string()).unwrap_or_else(|_| cfg.listen.clone());
-    eprintln!("regraft-server: listening on {local_addr} (max sessions {})", cfg.max_sessions);
+    say(&format!("regraft-server: listening on {local_addr} (max sessions {})", cfg.max_sessions));
 
     let shared = Arc::new(Shared {
         cfg,

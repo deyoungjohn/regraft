@@ -1,7 +1,13 @@
 //! What the server prints for people, on stderr.
 
+use std::io::Write;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
+
+/// One line on stderr. Unlike `eprintln!`, it does not panic when the log cannot be written, such as on a full disk.
+pub fn say(line: &str) {
+    let _ = std::io::stderr().write_all(format!("{line}\n").as_bytes());
+}
 
 /// Lines about connections that have not shown a secret. Anyone can cause as many as they like, so only the first few
 /// of each minute are printed, whatever address they come from. The rest are counted.
@@ -21,7 +27,7 @@ impl StrangerLog {
     pub fn say(&self, line: &str) {
         let line = self.0.lock().unwrap_or_else(|e| e.into_inner()).next(line, Instant::now());
         if let Some(line) = line {
-            eprintln!("{line}");
+            say(&line);
         }
     }
 }

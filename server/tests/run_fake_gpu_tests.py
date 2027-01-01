@@ -18,6 +18,7 @@ Tests:
   7m. Module IDs must count up: a lower or repeated one is a BAD_ARGUMENT, also after a failed load
   7n. 300 connections without TLS add at most 10 lines to the server's log
   7o. The process that runs a client's GPU code holds no other client's secret in memory
+  7p. A server whose log cannot be written starts and serves clients
   7. Wrong secret (BAD_SECRET), child kill, parent kill (PR_SET_PDEATHSIG)
   8. (--long) 66 kernels of 1 s each followed by SYNC -> stays open past 60 s and completes
 
@@ -483,6 +484,25 @@ def other_secrets_are_gone(bin_path, tmp, ca_pem, cert, key, secret) -> None:
     print("PASS 7o: None of 32 other clients' secrets is in the memory of a session's process")
 
 
+def a_full_disk_stops_nobody(bin_path, tmp, ca_pem, cert, key, secrets, secret) -> None:
+    port, full = find_free_port(), Path("/dev/full")
+    proc, *files = start_server(bin_path, tmp, port, cert, key, secrets, full, full)
+    try:
+        for _ in range(80):
+            with socket.create_connection(("127.0.0.1", port), timeout=10) as sock:
+                sock.sendall(b"not TLS\n")
+        c, kind, _ = open_session(port, ca_pem, secret)
+        assert kind == 0x81 and c.recv_reply(*c.send(0x09))[0] == 0x89
+        c.close()
+        assert proc.poll() is None
+    finally:
+        proc.kill()
+        proc.wait()
+        for f in files:
+            f.close()
+    print("PASS 7p: A server whose log is on a full disk starts, and a client gets WELCOME and SYNCED")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--long", action="store_true", help="Also run the 66 x 1 s kernel queue (>60 s) test")
@@ -702,6 +722,7 @@ def main() -> int:
             module_ids_count_up(port, str(ca_pem), secret)
             strangers_cannot_fill_the_log(bin_path, tmp, srv_pem, srv_key, secrets)
             other_secrets_are_gone(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secret)
+            a_full_disk_stops_nobody(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secrets, secret)
 
             # 8. Kill child directly (parent survives), then kill parent (active child dies)
             c = Client(port, str(ca_pem))
