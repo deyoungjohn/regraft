@@ -48,6 +48,8 @@ def text(s):
 
 def outside_the_arena(ptx):
     """Why the PTX needs memory outside the arena, or None. A directive may follow the word before it without a space."""
+    if re.search(rb"[\x00-\x08\x0b\x0e-\x1f\x7f]", ptx):
+        return "a control character"
     plain = re.sub(rb'"[^"]*"|//[^\n]*|/\*.*?\*/', b" ", ptx, flags=re.S)
     # Instructions such as ld.global.f32 start a statement, or follow a guard or the numbers of .loc.
     plain = re.sub(rb"([;{}:]|[@!][\w$%]+\s|\b\d+\s)\s*[A-Za-z][\w$%.]*", rb"\1", plain)
