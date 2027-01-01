@@ -107,8 +107,7 @@ ip=$(first_env RUNPOD_PUBLIC_IP); port=$(first_env RUNPOD_TCP_PORT_7443)
 if [[ -n $ip && -n $port ]]; then echo "$ip:$port"; fi > "$home/address"
 
 echo "== GPU address test, on this server"
-head -n 1 "$home/secrets" > "$home/test-secret"
+rm -f "$home/test-secret"   # older versions left this copy of a secret behind if the test failed
 python3 "$src/server/scripts/test_address.py" --server 127.0.0.1:7443 --ca "$home/ca.pem" \
-    --secret-file "$home/test-secret" --server-log "$home/server.log" ||
+    --secret-file "$home/secrets" --server-log "$home/server.log" ||
     { tail -n 20 "$home/server.log" >&2; fail "the GPU address test failed. The lines above are from $home/server.log"; }
-rm -f "$home/test-secret"
