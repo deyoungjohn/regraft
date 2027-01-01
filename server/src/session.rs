@@ -4,6 +4,7 @@
 
 use crate::config::{load_tls_config, ChildConfig, Secrets};
 use crate::cuda::{CUevent, CUresult, GpuContext, LoadedModule, PinnedBuf, SetupError, CUDA_ERROR_NOT_READY};
+use crate::log::say;
 use crate::ptx::validate_ptx;
 use crate::tls_io::{deadline_from_now, FrameStep, IoError, TlsConn};
 use regraft_proto::{code, timeout, Domain, Message, MAX_DATA, SEQ_UNKNOWN, VERSION};
@@ -21,6 +22,8 @@ pub const CONTROL_FD: RawFd = 4;
 pub const ASK_SLOT: u8 = b'A';
 pub const SLOT_YOURS: u8 = b'Y';
 pub const SLOT_BUSY: u8 = b'B';
+/// Instead of `ASK_SLOT`, with the reason as text after it. The parent decides whether to print it.
+pub const FAILED: u8 = b'F';
 
 const MAX_ADDRESS_ATTEMPTS: u32 = 5;
 
@@ -82,6 +85,12 @@ impl FatalError {
     }
 }
 
+/// For a client that has not shown a secret. Returns the exit code.
+fn failed(mut control: UnixStream, why: &str) -> i32 {
+    let _ = control.write_all(&[FAILED]).and_then(|()| control.write_all(why.as_bytes()));
+    1
+}
+
 pub fn run_child(cfg: ChildConfig) -> i32 {
     bind_to_parent(cfg.parent_pid);
     // SAFETY: the parent put this descriptor here for us, and nothing else uses it.
@@ -90,15 +99,13 @@ pub fn run_child(cfg: ChildConfig) -> i32 {
     let tls = match load_tls_config(&cfg.cert, &cfg.key) {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("regraft-server child: {e}");
-            return 1;
+            return failed(control, &e);
         }
     };
     let secrets = match Secrets::load(&cfg.secrets) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("regraft-server child: {e}");
-            return 1;
+            return failed(control, &e);
         }
     };
 
@@ -107,8 +114,7 @@ pub fn run_child(cfg: ChildConfig) -> i32 {
     let mut conn = match TlsConn::accept(SOCKET_FD, tls, hello_deadline) {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("regraft-server: TLS handshake failed: {e}");
-            return 1;
+            return failed(control, &format!("TLS handshake failed: {e}"));
         }
     };
 
@@ -120,8 +126,7 @@ pub fn run_child(cfg: ChildConfig) -> i32 {
             return 1;
         }
         Err(IoError::Timeout) => {
-            eprintln!("regraft-server: timed out waiting for HELLO");
-            return 1;
+            return failed(control, "timed out waiting for HELLO");
         }
         Err(_) => return 1,
     };
@@ -201,7 +206,7 @@ fn fork_session(conn: TlsConn, wanted: (u64, u64), attempt: u32) -> Forked {
     let (mut ready, tell) = match std::io::pipe() {
         Ok(ends) => ends,
         Err(e) => {
-            eprintln!("regraft-server: cannot make a pipe: {e}");
+            say(&format!("regraft-server: cannot make a pipe: {e}"));
             return Forked::Ended(1);
         }
     };
@@ -209,7 +214,7 @@ fn fork_session(conn: TlsConn, wanted: (u64, u64), attempt: u32) -> Forked {
     // SAFETY: this process has one thread and has not loaded CUDA, so the copy can go on as if nothing happened.
     let pid = unsafe { libc::fork() };
     if pid < 0 {
-        eprintln!("regraft-server: cannot fork: {}", std::io::Error::last_os_error());
+        say(&format!("regraft-server: cannot fork: {}", std::io::Error::last_os_error()));
         return Forked::Ended(1);
     }
     if pid == 0 {
@@ -221,9 +226,9 @@ fn fork_session(conn: TlsConn, wanted: (u64, u64), attempt: u32) -> Forked {
         let gpu = GpuContext::setup_and_reserve();
         if let Err(SetupError::WrongAddress(detail)) = &gpu {
             if attempt < MAX_ADDRESS_ATTEMPTS {
-                eprintln!(
+                say(&format!(
                     "regraft-server: attempt {attempt}/{MAX_ADDRESS_ATTEMPTS} got wrong address ({detail}); retrying in new process"
-                );
+                ));
                 std::process::exit(1);
             }
         }
@@ -324,7 +329,7 @@ fn start_session(
         let _ = writeln!(stdout, "session {session_hex} pid {pid}");
         let _ = stdout.flush();
     }
-    eprintln!("regraft-server: session {session_hex} pid {pid} base {:#x} tries {attempt}", gpu.arena_base);
+    say(&format!("regraft-server: session {session_hex} pid {pid} base {:#x} tries {attempt}", gpu.arena_base));
 
     let welcome = Message::Welcome {
         version: VERSION,
@@ -336,7 +341,7 @@ fn start_session(
         driver: gpu.driver_version.clone(),
     };
     if let Err(e) = conn.send_frame(&welcome, 0, chain, Some(deadline_from_now(timeout::HELLO))) {
-        eprintln!("regraft-server: failed to send WELCOME: {e}");
+        say(&format!("regraft-server: failed to send WELCOME: {e}"));
         return 1;
     }
 
@@ -518,7 +523,7 @@ fn wait_stream_idle(
             Ok(true) => return Ok(Ok(())),
             Ok(false) => {
                 if state.is_stuck() {
-                    eprintln!("regraft-server: no GPU work finished for 60 s; closing session");
+                    say("regraft-server: no GPU work finished for 60 s; closing session");
                     return Err(PollAbort::StuckGpu);
                 }
                 if maybe_send_alive(conn, state).is_err() {
@@ -556,7 +561,7 @@ fn acquire_pinned_buf(
             }
         }
         if state.is_stuck() {
-            eprintln!("regraft-server: no GPU work finished for 60 s while waiting for pinned buffer; closing session");
+            say("regraft-server: no GPU work finished for 60 s while waiting for pinned buffer; closing session");
             return Err(PollAbort::StuckGpu);
         }
         if maybe_send_alive(conn, state).is_err() {
@@ -580,7 +585,7 @@ fn wait_for_room(
             return Ok(Ok(()));
         }
         if state.is_stuck() {
-            eprintln!("regraft-server: no GPU work finished for 60 s while the queue is full; closing session");
+            say("regraft-server: no GPU work finished for 60 s while the queue is full; closing session");
             return Err(PollAbort::StuckGpu);
         }
         if maybe_send_alive(conn, state).is_err() {
@@ -609,7 +614,7 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                     Ok(true) => {}
                     Ok(false) => {
                         if state.is_stuck() {
-                            eprintln!("regraft-server: no GPU work finished for 60 s; closing session");
+                            say("regraft-server: no GPU work finished for 60 s; closing session");
                             return 1;
                         }
                         if maybe_send_alive(conn, &state).is_err() {
@@ -630,7 +635,7 @@ fn run_command_loop(gpu: &GpuContext, conn: &mut TlsConn) -> i32 {
                     return 1;
                 }
                 Err(e) => {
-                    eprintln!("regraft-server: read_frame error: {e}");
+                    say(&format!("regraft-server: read_frame error: {e}"));
                     return 0;
                 }
             }

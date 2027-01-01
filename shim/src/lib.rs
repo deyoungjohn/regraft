@@ -384,6 +384,9 @@ export! {
         let Some((module, low @ 1..)) = split_handle(function) else { return Err(cu::INVALID_HANDLE) };
         let index = low as usize - 1;
         let found = s.session.modules.get(&module).filter(|m| !m.unloaded);
+        // cuModuleGetFunction gives out no handle for a kernel whose argument sizes are not checked, but a program could
+        // make one up.
+        let found = found.filter(|m| m.checked.get(index) == Some(&true));
         let kernel = found.and_then(|m| m.kernels.get(index)).ok_or(cu::INVALID_HANDLE)?;
         s.check_stream(stream)?;
         let (grid, block) = ([grid_x, grid_y, grid_z], [block_x, block_y, block_z]);
@@ -456,4 +459,53 @@ export! {
         s.stream = None;
         Ok(())
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use regraft_proto::Kernel;
+    use std::sync::Arc;
+
+    #[test]
+    fn a_made_up_handle_launches_no_unchecked_kernel() {
+        #[allow(deprecated)]
+        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let tls = rustls::ClientConfig::builder_with_provider(provider)
+            .with_protocol_versions(&[&rustls::version::TLS13])
+            .unwrap()
+            .with_root_certificates(rustls::RootCertStore::empty())
+            .with_no_client_auth();
+        let run_dir = std::env::temp_dir().join(format!("regraft-shim-{}-run", std::process::id()));
+        let mut session = Session::new(Config {
+            servers: Vec::new(),
+            tls: Arc::new(tls),
+            secret: [0; 32].into(),
+            log_limit: 1 << 20,
+            log_on: true,
+            checkpoint_age: None,
+            run_dir: run_dir.clone(),
+        });
+        let kernel = |name: &str| Kernel { name: name.into(), args_len: 8, args: vec![(0, 8)] };
+        let module = session::Module::for_test(vec![kernel("a"), kernel("b")], vec![true, false]);
+        session.modules.insert(1, module);
+        let context = Some(CONTEXT_TAG | 1);
+        *LIBRARY.lock().unwrap() =
+            Library::Ready(Box::new(Shim { session, initialized: true, context, stream: None, handles: 1 }));
+        CURRENT.set(CONTEXT_TAG | 1);
+
+        let none = std::ptr::null();
+        // SAFETY: a null `params` is never read.
+        let launch =
+            |index| unsafe { cuLaunchKernel(module_handle(1) + index + 1, 1, 1, 1, 1, 1, 1, 0, 0, none, none.cast()) };
+        // The first launch gets as far as its missing arguments.
+        assert_eq!(launch(0), cu::INVALID_VALUE);
+        assert_eq!(launch(1), cu::INVALID_HANDLE);
+        assert_eq!(launch(2), cu::INVALID_HANDLE);
+        let mut function = 0;
+        // SAFETY: valid pointers.
+        let got = unsafe { cuModuleGetFunction(&mut function, module_handle(1), c"b".as_ptr()) };
+        assert_eq!(got, cu::NOT_SUPPORTED);
+        let _ = std::fs::remove_dir_all(run_dir);
+    }
 }

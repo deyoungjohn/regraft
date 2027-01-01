@@ -43,6 +43,13 @@ pub struct Module {
     pub unloaded: bool,
 }
 
+#[cfg(test)]
+impl Module {
+    pub fn for_test(kernels: Vec<Kernel>, checked: Vec<bool>) -> Self {
+        Self { frame: Vec::new(), kernels, checked, unloaded: false }
+    }
+}
+
 /// Two slots, so that a failed transfer never harms the good copy.
 struct Checkpoint {
     slots: [Vec<u8>; 2],

@@ -128,8 +128,9 @@ The server must refuse PTX with `UNSUPPORTED_PTX` in these cases, after removing
 | --- | --- |
 | A module variable in `.global` or `.common` | It lives outside the arena, so a checkpoint would silently lose it |
 | `.extern`, except the function `__assertfail` | `malloc` and `vprintf` keep state outside the arena |
+| `.func` with the name `malloc`, `free` or `vprintf` | The same. NVIDIA's compiler finds these functions without `.extern` too |
 
-For the first case, look for the whole word `.global` or `.common` where the word before it is not `.ptr`. Instructions such as `ld.global.f32` and arguments such as `.param .u64 .ptr .global .align 4 x` are allowed. This also refuses constant tables in `.global`, which is stricter than necessary but safe.
+For the first case, look for the directive `.global` or `.common` where the word before it is not `.ptr`. Instructions such as `ld.global.f32` and arguments such as `.param .u64 .ptr .global .align 4 x` are allowed. NVIDIA's compiler needs no space around a directive, so `.visible.global.u32 x` and `.align 0x4.global .u32 x` must be refused too. In a string, a backslash does not stop a quote from ending it. This also refuses constant tables in `.global`, which is stricter than necessary but safe.
 
 ### SET, 24 bytes
 
@@ -301,6 +302,7 @@ There is no limit on how long an idle session may stay open.
 8. It writes no session data to disk.
 9. At most 64 connections may wait at steps 1 and 2. For one more, the server closes the oldest one of the address that has the most, where all IPv6 addresses of a /64 count as one. No address is refused as such, because forks may share one.
 10. It refuses to start if other users can read the `--key` or `--secrets` file, or if its group can write to it. It overwrites the secrets in memory once `HELLO` is checked, before it runs any GPU code for the client, and issues no TLS session tickets.
+11. It logs at most 10 lines a minute about connections that have not shown a secret, whatever address they come from, and counts the rest. Otherwise anyone who reaches the port could fill the disk.
 
 ```
 regraft-server --listen 0.0.0.0:7443 --cert FILE --key FILE --secrets FILE [--max-sessions 8]
