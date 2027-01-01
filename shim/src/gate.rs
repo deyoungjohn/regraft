@@ -5,6 +5,7 @@
 //! it holds everything else.
 
 use regraft_proto::timeout::CAPTURE_HOLD;
+use std::hash::{BuildHasher, Hasher, RandomState};
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -114,10 +115,18 @@ impl Gate {
     /// Start the thread that answers `regraft-guest`.
     pub fn listen(self: &Arc<Self>, run_dir: &Path) -> std::io::Result<()> {
         std::fs::create_dir_all(run_dir)?;
-        let path = run_dir.join(format!("{}.sock", std::process::id()));
-        // Only a dead process with a reused ID can have left this file.
+        let pid = std::process::id();
+        let path = run_dir.join(format!("{pid}.sock"));
+        // Left by a dead process with a reused ID, or made by another user to take the name. Only root can remove the
+        // second kind, so then this process takes a name that nobody can guess.
         let _ = std::fs::remove_file(&path);
-        let listener = bind_private(&path)?;
+        let listener = match bind_private(&path) {
+            Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+                let random = RandomState::new().build_hasher().finish();
+                bind_private(&run_dir.join(format!("{pid}-{random:016x}.sock")))?
+            }
+            bound => bound?,
+        };
         let gate = self.clone();
         let old = block_signals();
         let thread = std::thread::Builder::new().name("regraft-hooks".into()).spawn(move || {
@@ -202,6 +211,27 @@ fn restore_signals(old: &libc::sigset_t) {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn hooks_arrive_although_the_usual_name_is_taken() {
+        let dir = std::env::temp_dir().join(format!("regraft-shim-{}-taken", std::process::id()));
+        // Like another user's file, a folder cannot be removed as a file, and `bind` finds it in use.
+        let taken = dir.join(format!("{}.sock", std::process::id()));
+        std::fs::create_dir_all(&taken).unwrap();
+        let listening = Arc::new(Gate::default()).listen(&dir);
+        let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|f| f.unwrap().path()).collect();
+        let other = files.iter().find(|path| **path != taken).cloned();
+        let answer = other.map(|path| {
+            let mut stream = UnixStream::connect(path).unwrap();
+            stream.write_all(b"after-wake\n").unwrap();
+            let mut answer = String::new();
+            stream.read_to_string(&mut answer).unwrap();
+            answer
+        });
+        std::fs::remove_dir_all(&dir).unwrap();
+        listening.unwrap();
+        assert_eq!(answer.as_deref(), Some("ok\n"));
+    }
 
     #[test]
     fn the_hook_socket_is_never_open_to_others() {

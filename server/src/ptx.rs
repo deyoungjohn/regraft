@@ -1,5 +1,8 @@
 //! PTX static validation per PROTOCOL.md section 3 (`LOADED`).
 //!
+//! Refuses every control character except tab, line feed, form feed and carriage return. NVIDIA's compiler takes one
+//! more of them, 0x1A, for a space, so the words here would not end where its words end.
+//!
 //! After removing comments, refuses:
 //! - Any directive `.global` or `.common` where the preceding word is not `.ptr`
 //!   (allows instructions like `ld.global.f32` and params like `.param .u64 .ptr .global .align 4 x`).
@@ -18,6 +21,9 @@ fn is_system_function(name: &str) -> bool {
 /// Validate PTX text bytes before passing them to `cuModuleLoadData`.
 pub fn validate_ptx(ptx: &[u8]) -> Result<(), String> {
     let text = std::str::from_utf8(ptx).map_err(|_| "PTX is not valid UTF-8".to_owned())?;
+    if text.bytes().any(|b| b.is_ascii_control() && !b.is_ascii_whitespace()) {
+        return Err("PTX contains a control character".into());
+    }
     let stripped = strip_comments(text);
     let tokens = tokenize(&stripped);
 
@@ -266,6 +272,21 @@ mod tests {
         ] {
             assert!(validate_ptx(declaration.as_bytes()).is_err(), "{declaration}");
         }
+    }
+
+    // NVIDIA's compiler (libnvJitLink 12.9) accepts all of these declarations with 0x1A, and none with the others.
+    #[test]
+    fn refuses_control_characters_that_are_not_spaces() {
+        for c in ['\x01', '\x08', '\x0b', '\x1a', '\x1c', '\x7f'] {
+            for declaration in [
+                format!(".func{c}(.param .b64 r) malloc (.param .b64 a);"),
+                format!(".func (.param .b64 r){c}malloc (.param .b64 a);"),
+                format!(".func (.param .b64 r){c}__cuda_syscall_malloc (.param .b64 a);"),
+            ] {
+                assert!(validate_ptx(declaration.as_bytes()).is_err(), "{declaration:?}");
+            }
+        }
+        assert!(validate_ptx(b".version\t7.0\r\n\x0c.target sm_75\n").is_ok());
     }
 
     #[test]

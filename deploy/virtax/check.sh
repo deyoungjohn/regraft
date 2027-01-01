@@ -37,6 +37,15 @@ check guest-ready told "$original" "ready in machine $original"
 check shim-listens one_socket "$original"
 must probe-runs counts "$original"
 
+# shellcheck disable=SC2317,SC2329  # these are called through check
+{
+# connects MACHINE HOST PORT: whether the machine can open a TCP connection
+connects() { in_machine "$1" timeout 5 bash -c "exec 3<> /dev/tcp/$2/$3"; }
+# The server answers the same command, so a command that never works does not pass.
+registry_is_closed() { connects "$1" "$gpu" 7443 && ! connects "$1" "${REGRAFT_MACHINE_IMAGE%%:*}" 5000; }
+}
+check registry-is-closed-to-machines registry_is_closed "$original"
+
 echo "== Capture and fork"
 take_point
 check original-hears-before-capture told "$original" "hook before-capture: 1 shims answered"

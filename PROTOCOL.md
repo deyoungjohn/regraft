@@ -129,6 +129,7 @@ The server must refuse PTX with `UNSUPPORTED_PTX` in these cases, after removing
 | A module variable in `.global` or `.common` | It lives outside the arena, so a checkpoint would silently lose it |
 | `.extern`, except the function `__assertfail` | `malloc` and `vprintf` keep state outside the arena |
 | `.func` with the name `malloc`, `free` or `vprintf` | The same. NVIDIA's compiler finds these functions without `.extern` too |
+| A control character other than tab, line feed, form feed and carriage return, also in a comment | NVIDIA's compiler takes 0x1A for a space. A check that does not would read other words |
 | `.func` with a name that starts with `__cuda_syscall` | NVIDIA's compiler leaves any such name to the driver, so the function may keep state too |
 
 For the first case, look for the directive `.global` or `.common` where the word before it is not `.ptr`. Instructions such as `ld.global.f32` and arguments such as `.param .u64 .ptr .global .align 4 x` are allowed. NVIDIA's compiler needs no space around a directive, so `.visible.global.u32 x` and `.align 0x4.global .u32 x` must be refused too. In a string, a backslash does not stop a quote from ending it. This also refuses constant tables in `.global`, which is stricter than necessary but safe.
@@ -362,7 +363,7 @@ The shim connects at the first call that needs a server, not when it is loaded.
 
 ## 9. Points, forks and hibernation
 
-The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. From the moment the socket exists, only root and the program's own user can connect to it, whatever the program's umask is. The socket of `regraft-guest` itself, on which Virtax's init calls it, is private in the same way. `regraft-guest` connects to every socket there at once, sends one line and waits for the line `ok`. Sockets that refuse the connection belong to dead processes and are skipped. So are links of both kinds, even if a file is swapped for one at the last moment, and sockets that another user than the file's owner listens on. For users other than root and the one `regraft-guest` runs as, it asks at most 64 sockets each, and one that fails is logged and does not fail the hook.
+The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. If another user has taken that name, it is `PID-RANDOM.sock`, with 16 random hex digits. From the moment the socket exists, only root and the program's own user can connect to it, whatever the program's umask is. The socket of `regraft-guest` itself, on which Virtax's init calls it, is private in the same way. `regraft-guest` connects to every socket there at once, sends one line and waits for the line `ok`. Sockets that refuse the connection belong to dead processes and are skipped. So are links of both kinds, even if a file is swapped for one at the last moment, and sockets that another user than the file's owner listens on. For users other than root and the one `regraft-guest` runs as, it asks at most 64 sockets each and waits at most 1 s, and one that fails is logged and does not fail the hook. So they cannot use up the 2 s hold of root's shims, below.
 
 | Line | What the shim does before answering `ok` |
 | --- | --- |
@@ -384,7 +385,8 @@ The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. From the moment 
 - Any client with the secret can run any GPU code on the server.
 - Without the secret, nobody gets a session or GPU memory. A flood of new connections can still cost the server's CPU time and slow down or break off new sessions. It takes many addresses, or more connections per second than the server can start processes for. Sessions that already run keep their connections. Let only known addresses reach the port where the provider allows it.
 - `deploy/gpu-server/` runs the server as a user of its own, not as root. A flaw in the server or in NVIDIA's compiler, used by someone with the secret, could still reach the server's key, the other clients' secrets and other sessions, which all belong to that user.
-- Any user in a machine can delay its hooks by up to 4.5 s, with a socket that never answers, but cannot make them fail. For the same reason, a hook succeeds although a real program of such a user did not answer. That program is still protected as in section 9, under "If a hook is lost".
+- Any user in a machine can delay its hooks by 1 s, with a socket that never answers, but cannot make them fail that way. Hundreds of thousands of files in `$REGRAFT_RUN_DIR` delay them too, because `regraft-guest` reads the whole folder first: 500,000 took about 1 s. Millions could make a hook fail. For the same reason, a hook succeeds although a real program of such a user did not answer. That program is still protected as in section 9, under "If a hook is lost".
+- The shim trusts its server to be honest about being alive. `ALIVE` keeps a call waiting for as long as it arrives, because a long queue of kernels is normal and a limit would end programs that work. So a hostile server can make a call wait for ever. It could also return wrong results.
 - The shim keeps its secret in memory, because every rebuild needs it. So a point of a running machine holds the secret, like the rest of the program's memory.
 
 ## 11. Changing this file
