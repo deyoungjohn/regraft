@@ -5,12 +5,15 @@
 //!   (allows instructions like `ld.global.f32` and params like `.param .u64 .ptr .global .align 4 x`).
 //! - Any `.extern` declaration except the function `__assertfail`.
 //! - Any `.func` named like a system function of CUDA that keeps state, because `.extern` is optional there.
+//!   NVIDIA's compiler also leaves every name that starts with `__cuda_syscall` to the driver, so all of those too.
 //!
 //! NVIDIA's compiler needs no space before a directive: `.visible.global.u32 x` and `.align 0x4.global .u32 x` declare
 //! variables. So the words here end where its words end, and not only at a space.
 
 /// They keep the heap and the printed text outside the arena.
-const STATEFUL_FUNCTIONS: [&str; 3] = ["malloc", "free", "vprintf"];
+fn is_system_function(name: &str) -> bool {
+    matches!(name, "malloc" | "free" | "vprintf") || name.starts_with("__cuda_syscall")
+}
 
 /// Validate PTX text bytes before passing them to `cuModuleLoadData`.
 pub fn validate_ptx(ptx: &[u8]) -> Result<(), String> {
@@ -34,7 +37,7 @@ pub fn validate_ptx(ptx: &[u8]) -> Result<(), String> {
                         return Err("PTX contains an unsupported .extern declaration".into());
                     }
                 }
-                if func_name(&tokens[i..]).is_some_and(|name| STATEFUL_FUNCTIONS.contains(&name)) {
+                if func_name(&tokens[i..]).is_some_and(is_system_function) {
                     return Err("PTX uses a function that keeps state outside the arena".into());
                 }
                 prev_word = Some(w);
@@ -257,6 +260,9 @@ mod tests {
             ".visible .func(.param .b64 r)malloc(.param .b64 a);",
             ".weak.func (.param .b32 r) vprintf (.param .b64 a, .param .b64 b);",
             ".func free (.param .b64 a);",
+            ".func (.param .b64 r) __cuda_syscall_malloc (.param .b64 a);",
+            ".func(.param .b64 r)__cuda_syscall_anything(.param .b64 a);",
+            ".visible.func __cuda_syscall (.param .b64 a);",
         ] {
             assert!(validate_ptx(declaration.as_bytes()).is_err(), "{declaration}");
         }
@@ -271,6 +277,7 @@ mod tests {
             .file 1 "malloc.global.c"
             .extern.func __assertfail(.param .b64 a, .param .b64 b, .param .b32 c, .param .b64 d, .param .b64 e);
             .func (.param .b32 r) my_malloc (.param .b32 a);
+            .func (.param .b32 r) my__cuda_syscall_malloc (.param .b32 a);
             .visible .entry k(.param .u64.ptr.global.align 4 a) {
                 .reg .pred p, %p<2>;
                 .loc 1 2 3
