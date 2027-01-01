@@ -340,9 +340,12 @@ def load(c: Client, module: int, ptx: bytes) -> tuple[int, bytes]:
 
 
 def unread(port: int) -> int:
-    """Bytes that wait in the sockets of the server on `port`."""
+    """Bytes that the server on `port` has not read. Linux keeps them on both ends: some still wait at the client."""
     rows = [line.split() for line in Path("/proc/net/tcp").read_text().splitlines()[1:]]
-    return sum(int(r[4].split(":")[1], 16) for r in rows if r[1].endswith(f":{port:04X}") and r[3] == "01")
+    at = f":{port:04X}"
+    received = sum(int(r[4].split(":")[1], 16) for r in rows if r[1].endswith(at) and r[3] == "01")
+    unsent = sum(int(r[4].split(":")[0], 16) for r in rows if r[2].endswith(at) and r[3] == "01")
+    return received + unsent
 
 
 def sessions_have_limits(port: int, ca_pem: str, secret: bytes) -> None:
