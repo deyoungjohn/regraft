@@ -10,9 +10,13 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 use tokio::task::JoinSet;
+use tokio::time::{timeout_at, Instant};
 
 /// A shim answers within 4 s, and Virtax waits 5 s for this service.
 pub const WAIT: Duration = Duration::from_millis(4500);
+/// The same for shims of other users. Root's shims start their 2 s hold when they answer, and Virtax captures the machine
+/// only after the last answer, so a socket that never answers must not use up that time.
+const WAIT_FOR_OTHERS: Duration = Duration::from_secs(1);
 /// Sockets asked for one user, so that nobody can use up this service's open files. Root has no limit.
 const MAX_PER_USER: usize = 64;
 
@@ -28,22 +32,19 @@ pub struct Outcome {
     pub ignored: Vec<String>,
 }
 
-/// Send `line` to every shim at once, and wait for each to answer `ok`.
+/// Send `line` to every shim at once, and wait for each to answer `ok`. `wait` includes the time to read the folder.
 pub async fn tell(run_dir: &Path, line: &'static str, wait: Duration) -> std::io::Result<Outcome> {
     // SAFETY: this call only returns a number.
     let me = unsafe { libc::geteuid() };
     let trusted = |owner: u32| owner == 0 || owner == me;
+    let start = Instant::now();
     let mut outcome = Outcome::default();
     let mut asked = JoinSet::new();
-    let mut per_user = HashMap::new();
-    for (path, owner) in sockets(run_dir)? {
-        let count = per_user.entry(owner).or_insert(0);
-        *count += 1;
-        if *count > MAX_PER_USER && !trusted(owner) {
-            continue;
-        }
+    let (found, left_out) = sockets(run_dir, trusted)?;
+    for (path, owner) in found {
+        let wait = if trusted(owner) { wait } else { wait.min(WAIT_FOR_OTHERS) };
         asked.spawn(async move {
-            let answer = tokio::time::timeout(wait, ask(&path, owner, line)).await;
+            let answer = timeout_at(start + wait, ask(&path, owner, line)).await;
             let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
             let answer = match answer {
                 Ok(Ok(answered)) => Ok(answered),
@@ -60,19 +61,20 @@ pub async fn tell(run_dir: &Path, line: &'static str, wait: Duration) -> std::io
             Err(why) => outcome.ignored.push(format!("{why} (user {owner})")),
         }
     }
-    for (owner, count) in per_user {
-        if count > MAX_PER_USER && !trusted(owner) {
-            outcome.ignored.push(format!("{} more sockets of user {owner} were not asked", count - MAX_PER_USER));
-        }
+    for (owner, count) in left_out {
+        outcome.ignored.push(format!("{count} more sockets of user {owner} were not asked"));
     }
     outcome.failed.sort();
     outcome.ignored.sort();
     Ok(outcome)
 }
 
-/// Every socket with its owner. Any user can write to this folder, so links to other sockets are left out.
-fn sockets(run_dir: &Path) -> std::io::Result<Vec<(PathBuf, u32)>> {
-    let mut found = Vec::new();
+type Found = (Vec<(PathBuf, u32)>, HashMap<u32, usize>);
+
+/// Every socket with its owner, and how many were left out for users with more than `MAX_PER_USER`. Any user can write to
+/// this folder, so links to other sockets are left out too.
+fn sockets(run_dir: &Path, trusted: impl Fn(u32) -> bool) -> std::io::Result<Found> {
+    let (mut found, mut per_user, mut left_out) = (Vec::new(), HashMap::new(), HashMap::new());
     for entry in std::fs::read_dir(run_dir)? {
         let path = entry?.path();
         if path.extension().is_none_or(|e| e != "sock") {
@@ -80,12 +82,20 @@ fn sockets(run_dir: &Path) -> std::io::Result<Vec<(PathBuf, u32)>> {
         }
         // This does not follow links. A file that is gone by now belonged to a shim that has ended.
         if let Ok(file) = std::fs::symlink_metadata(&path) {
-            if is_own_socket(&file, file.uid()) {
-                found.push((path, file.uid()));
+            let owner = file.uid();
+            if !is_own_socket(&file, owner) {
+                continue;
+            }
+            let count = per_user.entry(owner).or_insert(0);
+            *count += 1;
+            if trusted(owner) || *count <= MAX_PER_USER {
+                found.push((path, owner));
+            } else {
+                *left_out.entry(owner).or_insert(0) += 1;
             }
         }
     }
-    Ok(found)
+    Ok((found, left_out))
 }
 
 /// Whether this is a socket of `owner` and not a link. A second link means that it may be another user's socket, linked
@@ -128,7 +138,6 @@ mod tests {
     use super::*;
     use std::io::{BufRead, BufReader, Write};
     use std::os::unix::net::UnixListener;
-    use std::time::Instant;
 
     struct Dir(PathBuf);
 
@@ -231,10 +240,13 @@ mod tests {
             .unwrap();
         BufReader::new(other.stdout.take().unwrap()).read_line(&mut String::new()).unwrap();
         dir.shim(1, NOW, "ok\n");
-        let outcome = tell(&dir.0, "before-capture", Duration::from_millis(300)).await.unwrap();
+        let start = Instant::now();
+        let outcome = tell(&dir.0, "before-capture", WAIT).await.unwrap();
+        let took = start.elapsed();
         other.kill().unwrap();
         other.wait().unwrap();
         assert_eq!((outcome.answered, outcome.failed.len(), outcome.ignored.len()), (1, 0, 65));
+        assert!(took < Duration::from_millis(1500), "root's shim waited {took:?} of its 2 s hold for another user");
     }
 
     #[tokio::test]

@@ -15,6 +15,9 @@ use tonic::{Request, Response, Status};
 use virtax::guest_server::{Guest, GuestServer};
 use virtax::{ConfigureAnswer, ConfigureRequest, HookAnswer, HookRequest, Moment};
 
+/// Shims of other users that one line of the log names. They choose the names, and the log is never emptied.
+const MAX_NAMED: usize = 8;
+
 struct Service {
     run_dir: PathBuf,
 }
@@ -53,7 +56,7 @@ impl Guest for Service {
             .map_err(|e| Status::internal(format!("cannot read {}: {e}", self.run_dir.display())));
         if let Ok(o) = &outcome {
             if !o.ignored.is_empty() {
-                self.log(&format!("hook {line}: went on without {}", o.ignored.join(", ")));
+                self.log(&format!("hook {line}: went on without {}", first_few(&o.ignored)));
             }
         }
         let result = outcome.and_then(|o| match o.failed.is_empty() {
@@ -71,6 +74,13 @@ impl Guest for Service {
                 Err(e)
             }
         }
+    }
+}
+
+fn first_few(names: &[String]) -> String {
+    match names.len().saturating_sub(MAX_NAMED) {
+        0 => names.join(", "),
+        more => format!("{}, and {more} more", names[..MAX_NAMED].join(", ")),
     }
 }
 
@@ -134,6 +144,14 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_log_names_only_a_few_shims() {
+        let names: Vec<String> = (0..70).map(|i| i.to_string()).collect();
+        assert_eq!(first_few(&names[..2]), "0, 1");
+        assert_eq!(first_few(&names[..8]), "0, 1, 2, 3, 4, 5, 6, 7");
+        assert_eq!(first_few(&names), "0, 1, 2, 3, 4, 5, 6, 7, and 62 more");
+    }
 
     #[tokio::test]
     async fn the_control_socket_is_never_open_to_others() {
