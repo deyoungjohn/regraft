@@ -91,7 +91,8 @@ fi
 rule() { sudo iptables -C DOCKER-USER "$@" 2> /dev/null || sudo iptables -I DOCKER-USER "$@"; }
 rule -s 10.64.0.0/10 -j ACCEPT
 rule -d 10.64.0.0/10 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
-# Last, so that it comes first. Else every machine could replace the images in the registry, which has no password.
+# Last, so that it comes first. Docker 28 and later keep machines away from the registry, which has no password. With an
+# older one, the first rule would let every machine replace the images in it.
 rule -s 10.64.0.0/10 -d 172.31.98.0/24 -j DROP
 
 cat > env.sh <<END
