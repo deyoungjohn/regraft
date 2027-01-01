@@ -57,7 +57,7 @@ def outside_the_arena(ptx):
     function = rb"\.func ?(\([^)]*\))? ?"
     if re.search(rb"\.extern(?![\w$%])(?! ?" + function + rb"__assertfail(?![\w$%]))", plain):
         return "an external function"
-    if re.search(function + rb"(malloc|free|vprintf)(?![\w$%])", plain):
+    if re.search(function + rb"((malloc|free|vprintf)(?![\w$%])|__cuda_syscall)", plain):
         return "a function that keeps state"
 
 
