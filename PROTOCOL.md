@@ -302,6 +302,7 @@ There is no limit on how long an idle session may stay open.
 8. It writes no session data to disk.
 9. At most 64 connections may wait at steps 1 and 2. For one more, the server closes the oldest one of the address that has the most, where all IPv6 addresses of a /64 count as one. No address is refused as such, because forks may share one.
 10. It refuses to start if other users can read the `--key` or `--secrets` file, or if its group can write to it. It overwrites the secrets in memory once `HELLO` is checked, before it runs any GPU code for the client, and issues no TLS session tickets.
+11. It logs at most 10 lines a minute about connections that have not shown a secret, whatever address they come from, and counts the rest. Otherwise anyone who reaches the port could fill the disk.
 
 ```
 regraft-server --listen 0.0.0.0:7443 --cert FILE --key FILE --secrets FILE [--max-sessions 8]

@@ -21,6 +21,8 @@ pub const CONTROL_FD: RawFd = 4;
 pub const ASK_SLOT: u8 = b'A';
 pub const SLOT_YOURS: u8 = b'Y';
 pub const SLOT_BUSY: u8 = b'B';
+/// Instead of `ASK_SLOT`, with the reason as text after it. The parent decides whether to print it.
+pub const FAILED: u8 = b'F';
 
 const MAX_ADDRESS_ATTEMPTS: u32 = 5;
 
@@ -82,6 +84,12 @@ impl FatalError {
     }
 }
 
+/// For a client that has not shown a secret. Returns the exit code.
+fn failed(mut control: UnixStream, why: &str) -> i32 {
+    let _ = control.write_all(&[FAILED]).and_then(|()| control.write_all(why.as_bytes()));
+    1
+}
+
 pub fn run_child(cfg: ChildConfig) -> i32 {
     bind_to_parent(cfg.parent_pid);
     // SAFETY: the parent put this descriptor here for us, and nothing else uses it.
@@ -90,15 +98,13 @@ pub fn run_child(cfg: ChildConfig) -> i32 {
     let tls = match load_tls_config(&cfg.cert, &cfg.key) {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("regraft-server child: {e}");
-            return 1;
+            return failed(control, &e);
         }
     };
     let secrets = match Secrets::load(&cfg.secrets) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("regraft-server child: {e}");
-            return 1;
+            return failed(control, &e);
         }
     };
 
@@ -107,8 +113,7 @@ pub fn run_child(cfg: ChildConfig) -> i32 {
     let mut conn = match TlsConn::accept(SOCKET_FD, tls, hello_deadline) {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("regraft-server: TLS handshake failed: {e}");
-            return 1;
+            return failed(control, &format!("TLS handshake failed: {e}"));
         }
     };
 
@@ -120,8 +125,7 @@ pub fn run_child(cfg: ChildConfig) -> i32 {
             return 1;
         }
         Err(IoError::Timeout) => {
-            eprintln!("regraft-server: timed out waiting for HELLO");
-            return 1;
+            return failed(control, "timed out waiting for HELLO");
         }
         Err(_) => return 1,
     };

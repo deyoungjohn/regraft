@@ -16,6 +16,7 @@ Tests:
   7k. A server with a secrets file or key that others can read does not start
   7l. A first frame longer than HELLO is refused at its header, before the server takes in its payload
   7m. Module IDs must count up: a lower or repeated one is a BAD_ARGUMENT, also after a failed load
+  7n. 300 connections without TLS add at most 10 lines to the server's log
   7. Wrong secret (BAD_SECRET), child kill, parent kill (PR_SET_PDEATHSIG)
   8. (--long) 66 kernels of 1 s each followed by SYNC -> stays open past 60 s and completes
 
@@ -425,6 +426,25 @@ def module_ids_count_up(port: int, ca_pem: str, secret: bytes) -> None:
     print("PASS 7m: Module IDs 2, 5, then 5, 3 or 0 -> BAD_ARGUMENT, also when loading 5 failed")
 
 
+def strangers_cannot_fill_the_log(bin_path, tmp, cert, key, secrets) -> None:
+    port, err = find_free_port(), tmp / "strangers.err"
+    proc, *files = start_server(bin_path, tmp, port, cert, key, secrets, tmp / "strangers.out", err)
+    try:
+        before = len(err.read_text().splitlines())
+        for _ in range(300):
+            with socket.create_connection(("127.0.0.1", port), timeout=10) as sock:
+                sock.sendall(b"not TLS\n")
+        wait_until("their children end", lambda: not descendants(proc.pid))
+        lines = err.read_text().splitlines()[before:]
+        assert 1 <= len(lines) <= 10 and all("TLS handshake failed" in line for line in lines), lines[:12]
+    finally:
+        proc.kill()
+        proc.wait()
+        for f in files:
+            f.close()
+    print(f"PASS 7n: 300 connections without TLS -> {len(lines)} lines in the log")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--long", action="store_true", help="Also run the 66 x 1 s kernel queue (>60 s) test")
@@ -642,6 +662,7 @@ def main() -> int:
             open_files_are_refused(bin_path, tmp, srv_pem, srv_key, secrets)
             long_first_frames_are_refused(port, str(ca_pem))
             module_ids_count_up(port, str(ca_pem), secret)
+            strangers_cannot_fill_the_log(bin_path, tmp, srv_pem, srv_key, secrets)
 
             # 8. Kill child directly (parent survives), then kill parent (active child dies)
             c = Client(port, str(ca_pem))
