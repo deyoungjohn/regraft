@@ -46,6 +46,21 @@ def text(s):
     return struct.pack("<H", len(s)) + s
 
 
+def outside_the_arena(ptx):
+    """Why the PTX needs memory outside the arena, or None. A directive may follow the word before it without a space."""
+    plain = re.sub(rb'"[^"]*"|//[^\n]*|/\*.*?\*/', b" ", ptx, flags=re.S)
+    # Instructions such as ld.global.f32 start a statement, or follow a guard or the numbers of .loc.
+    plain = re.sub(rb"([;{}:]|[@!][\w$%]+\s|\b\d+\s)\s*[A-Za-z][\w$%.]*", rb"\1", plain)
+    plain = re.sub(rb"\s+", b" ", plain)
+    if re.search(rb"(?<!\.ptr)(?<!\.ptr )\.(global|common)(?![\w$%])", plain):
+        return "a variable outside the arena"
+    function = rb"\.func ?(\([^)]*\))? ?"
+    if re.search(rb"\.extern(?![\w$%])(?! ?" + function + rb"__assertfail(?![\w$%]))", plain):
+        return "an external function"
+    if re.search(function + rb"(malloc|free|vprintf)(?![\w$%])", plain):
+        return "a function that keeps state"
+
+
 class Gpu:
     """The CUDA driver, on one stream, with the arena at its fixed address."""
 
@@ -98,12 +113,8 @@ class Gpu:
         return result == NOT_READY
 
     def load(self, module, ptx):
-        plain = re.sub(rb"//[^\n]*", b"", re.sub(rb"/\*.*?\*/", b" ", ptx, flags=re.S))
-        if re.search(rb"(?<!\.ptr)\s\.(global|common)\b", b" " + re.sub(rb"\s+", b" ", plain)):
-            refuse(UNSUPPORTED_PTX, "a variable outside the arena", False)
-        for line in re.findall(rb"\.extern[^;]*", plain):
-            if b"__assertfail" not in line:
-                refuse(UNSUPPORTED_PTX, "an external function", False)
+        if why := outside_the_arena(ptx):
+            refuse(UNSUPPORTED_PTX, why, False)
         handle, count = C.c_void_p(), C.c_uint()
         self.call("cuModuleLoadData", C.byref(handle), C.c_char_p(ptx), fatal=False)
         self.call("cuModuleGetFunctionCount", C.byref(count), handle)

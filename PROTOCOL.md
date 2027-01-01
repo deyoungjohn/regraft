@@ -128,8 +128,9 @@ The server must refuse PTX with `UNSUPPORTED_PTX` in these cases, after removing
 | --- | --- |
 | A module variable in `.global` or `.common` | It lives outside the arena, so a checkpoint would silently lose it |
 | `.extern`, except the function `__assertfail` | `malloc` and `vprintf` keep state outside the arena |
+| `.func` with the name `malloc`, `free` or `vprintf` | The same. NVIDIA's compiler finds these functions without `.extern` too |
 
-For the first case, look for the whole word `.global` or `.common` where the word before it is not `.ptr`. Instructions such as `ld.global.f32` and arguments such as `.param .u64 .ptr .global .align 4 x` are allowed. This also refuses constant tables in `.global`, which is stricter than necessary but safe.
+For the first case, look for the directive `.global` or `.common` where the word before it is not `.ptr`. Instructions such as `ld.global.f32` and arguments such as `.param .u64 .ptr .global .align 4 x` are allowed. NVIDIA's compiler needs no space around a directive, so `.visible.global.u32 x` and `.align 0x4.global .u32 x` must be refused too. In a string, a backslash does not stop a quote from ending it. This also refuses constant tables in `.global`, which is stricter than necessary but safe.
 
 ### SET, 24 bytes
 
