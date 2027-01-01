@@ -362,7 +362,7 @@ The shim connects at the first call that needs a server, not when it is loaded.
 
 ## 9. Points, forks and hibernation
 
-The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. `regraft-guest` connects to every socket there at once, sends one line and waits for the line `ok`. Sockets that refuse the connection belong to dead processes and are skipped. So are links of both kinds, and sockets that another user than the file's owner listens on. For users other than root and the one `regraft-guest` runs as, it asks at most 64 sockets each, and one that fails is logged and does not fail the hook.
+The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. From the moment the socket exists, only root and the program's own user can connect to it, whatever the program's umask is. `regraft-guest` connects to every socket there at once, sends one line and waits for the line `ok`. Sockets that refuse the connection belong to dead processes and are skipped. So are links of both kinds, and sockets that another user than the file's owner listens on. For users other than root and the one `regraft-guest` runs as, it asks at most 64 sockets each, and one that fails is logged and does not fail the hook.
 
 | Line | What the shim does before answering `ok` |
 | --- | --- |
