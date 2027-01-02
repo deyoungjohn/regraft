@@ -45,7 +45,7 @@ Every message is one frame: a 24-byte header, then the payload. All integers are
 | --- | --- |
 | Data in one `PUT` or `DATA` | 1 MiB (1,048,576 bytes) |
 | PTX in one `LOAD` | 16 MiB |
-| Any payload | 16 MiB + 64 bytes. Check `length` before allocating |
+| Any payload | 16 MiB + 64 bytes. Check `length` before allocating. Until the server has checked the secret, it takes in at most the 64 bytes of `HELLO`, and answers a longer first frame with `BAD_FRAME` as soon as it has the header |
 | Packed kernel arguments | 32,764 bytes |
 | Requests waiting for a reply | 64 digest reads, or 1 of anything else |
 | Modules in one session | 4,096, with 256 MiB of PTX in total. For one more, `LOAD` fails with the non-fatal CUDA error 2, out of memory. The server keeps every module until the session ends |
@@ -128,8 +128,11 @@ The server must refuse PTX with `UNSUPPORTED_PTX` in these cases, after removing
 | --- | --- |
 | A module variable in `.global` or `.common` | It lives outside the arena, so a checkpoint would silently lose it |
 | `.extern`, except the function `__assertfail` | `malloc` and `vprintf` keep state outside the arena |
+| `.func` with the name `malloc`, `free` or `vprintf` | The same. NVIDIA's compiler finds these functions without `.extern` too |
+| A control character other than tab, line feed, form feed and carriage return, also in a comment | NVIDIA's compiler takes 0x1A for a space. A check that does not would read other words |
+| `.func` with a name that starts with `__cuda_syscall` | NVIDIA's compiler leaves any such name to the driver, so the function may keep state too |
 
-For the first case, look for the whole word `.global` or `.common` where the word before it is not `.ptr`. Instructions such as `ld.global.f32` and arguments such as `.param .u64 .ptr .global .align 4 x` are allowed. This also refuses constant tables in `.global`, which is stricter than necessary but safe.
+For the first case, look for the directive `.global` or `.common` where the word before it is not `.ptr`. Instructions such as `ld.global.f32` and arguments such as `.param .u64 .ptr .global .align 4 x` are allowed. NVIDIA's compiler needs no space around a directive, so `.visible.global.u32 x` and `.align 0x4.global .u32 x` must be refused too. In a string, a backslash does not stop a quote from ending it. This also refuses constant tables in `.global`, which is stricter than necessary but safe.
 
 ### SET, 24 bytes
 
@@ -215,7 +218,7 @@ All three have an empty payload. For `GET`, `CHECKPOINT` and `SYNC`, the server 
 
 | ID | Chosen by | Rule |
 | --- | --- | --- |
-| Module ID | Shim | Counts up from 1. Never reused in the program's life, even after a failed load. The same after every rebuild |
+| Module ID | Shim | Counts up from 1. Never reused in the program's life, even after a failed load. The same after every rebuild, which leaves out modules that are gone. The server refuses an ID that is not higher than the last one with `BAD_ARGUMENT` |
 | Kernel index | Server | Position in the sorted `LOADED` list |
 | GPU address | Shim | Absolute, inside the arena, aligned to at least 256 bytes. `cuMemAlloc` and `cuMemFree` send nothing |
 | Log index | Shim | Counts up from 0 and never restarts. Not sent |
@@ -264,7 +267,7 @@ When the shim stops, the stderr line is exactly `regraft: stopped: REASON: detai
 | `REPLAY_DIVERGED` | A replayed result differs from what the program already saw |
 | `CHECKPOINT_DAMAGED` | The stored checkpoint no longer matches its SHA-256 |
 | `LOG_DAMAGED` | A log entry is missing or altered |
-| `NO_SERVER` | No usable server was found within the limits in section 6 |
+| `NO_SERVER` | No usable server was found within the limits in section 6, or a setting in section 8 is missing or refused |
 | `PROTOCOL_BUG` | The two sides disagree about this file |
 
 ## 6. Timeouts
@@ -300,7 +303,8 @@ There is no limit on how long an idle session may stay open.
 7. For each session it prints `session ID pid PID` to stdout, with the process from step 4, so that tests can kill either that or the parent.
 8. It writes no session data to disk.
 9. At most 64 connections may wait at steps 1 and 2. For one more, the server closes the oldest one of the address that has the most, where all IPv6 addresses of a /64 count as one. No address is refused as such, because forks may share one.
-10. It refuses to start if other users can read the `--key` or `--secrets` file, or if its group can write to it. It overwrites the secrets in memory once `HELLO` is checked, before it runs any GPU code for the client, and issues no TLS session tickets.
+10. It refuses to start if other users can read the `--key` or `--secrets` file, or if its group can write to it. It overwrites the secrets in memory once `HELLO` is checked, before it runs any GPU code for the client. That includes the secret that the client sent. It issues no TLS session tickets.
+11. It logs at most 10 lines a minute about connections that have not shown a secret, whatever address they come from, and counts the rest. Otherwise anyone who reaches the port could fill the disk.
 
 ```
 regraft-server --listen 0.0.0.0:7443 --cert FILE --key FILE --secrets FILE [--max-sessions 8]
@@ -336,7 +340,7 @@ If the server dies during a rebuild, start again at step 1 with the next server.
 | --- | --- |
 | `REGRAFT_SERVERS` | `host:port`, separated by commas, in order of preference |
 | `REGRAFT_CA_FILE` | CA certificate, PEM |
-| `REGRAFT_SECRET_FILE` | This machine's secret, 64 hex digits |
+| `REGRAFT_SECRET_FILE` | This machine's secret, 64 hex digits. Its file mode matters, see below |
 | `REGRAFT_LOG_LIMIT_MIB` | Default 64 |
 | `REGRAFT_CHECKPOINT_SECS` | Default 30. After a read or sync, take a checkpoint if the oldest log entry is at least this old and 20 times as old as the last checkpoint took. 0 leaves only the size limit |
 | `REGRAFT_LOG` | `off` disables the log and recovery, for measurements only |
@@ -345,6 +349,8 @@ If the server dies during a rebuild, start again at step 1 with the next server.
 | `REGRAFT_FAULT` | Only with the Cargo feature `fault-injection`: `drop-log-entry` or `damage-checkpoint`, applied once, at the next rebuild |
 
 The shim connects at the first call that needs a server, not when it is loaded.
+
+**The secret file's mode.** The shim refuses the file, like the server its own, if other users have any access to it or if its group can write to it, as with `0644` or `0660`. The program then gets `CUDA_ERROR_UNKNOWN` (999) from its first call and every later one, and one line on stderr, `regraft: stopped: NO_SERVER: ` and the reason. The shim contacts no server. With `0640` or `0440`, where the group can only read the file, it prints a warning and goes on. `0600` and `0400` are right.
 
 **Stats lines** have `event` and `t_ms` (monotonic clock), plus:
 
@@ -357,7 +363,7 @@ The shim connects at the first call that needs a server, not when it is loaded.
 
 ## 9. Points, forks and hibernation
 
-The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. `regraft-guest` connects to every socket there at once, sends one line and waits for the line `ok`. Sockets that refuse the connection belong to dead processes and are skipped. So are links of both kinds, and sockets that another user than the file's owner listens on. For users other than root and the one `regraft-guest` runs as, it asks at most 64 sockets each, and one that fails is logged and does not fail the hook.
+The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. If another user has taken that name, it is `PID-RANDOM.sock`, with 16 random hex digits. From the moment the socket exists, only root and the program's own user can connect to it, whatever the program's umask is. The socket of `regraft-guest` itself, on which Virtax's init calls it, is private in the same way. `regraft-guest` connects to every socket there at once, sends one line and waits for the line `ok`. Sockets that refuse the connection belong to dead processes and are skipped. So are links of both kinds, even if a file is swapped for one at the last moment, and sockets that another user than the file's owner listens on. For users other than root and the one `regraft-guest` runs as, it asks at most 64 sockets each and waits at most 1 s, and one that fails is logged and does not fail the hook. So they cannot use up the 2 s hold of root's shims, below.
 
 | Line | What the shim does before answering `ok` |
 | --- | --- |
@@ -379,7 +385,8 @@ The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. `regraft-guest` 
 - Any client with the secret can run any GPU code on the server.
 - Without the secret, nobody gets a session or GPU memory. A flood of new connections can still cost the server's CPU time and slow down or break off new sessions. It takes many addresses, or more connections per second than the server can start processes for. Sessions that already run keep their connections. Let only known addresses reach the port where the provider allows it.
 - `deploy/gpu-server/` runs the server as a user of its own, not as root. A flaw in the server or in NVIDIA's compiler, used by someone with the secret, could still reach the server's key, the other clients' secrets and other sessions, which all belong to that user.
-- Any user in a machine can delay its hooks by up to 4.5 s, with a socket that never answers, but cannot make them fail. For the same reason, a hook succeeds although a real program of such a user did not answer. That program is still protected as in section 9, under "If a hook is lost".
+- Any user in a machine can delay its hooks by 1 s, with a socket that never answers, but cannot make them fail that way. Hundreds of thousands of files in `$REGRAFT_RUN_DIR` delay them too, because `regraft-guest` reads the whole folder first: 500,000 took about 1 s. Millions could make a hook fail. For the same reason, a hook succeeds although a real program of such a user did not answer. That program is still protected as in section 9, under "If a hook is lost".
+- The shim trusts its server to be honest about being alive. `ALIVE` keeps a call waiting for as long as it arrives, because a long queue of kernels is normal and a limit would end programs that work. So a hostile server can make a call wait for ever. It could also return wrong results.
 - The shim keeps its secret in memory, because every rebuild needs it. So a point of a running machine holds the secret, like the rest of the program's memory.
 
 ## 11. Changing this file

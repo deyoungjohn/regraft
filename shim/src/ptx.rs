@@ -65,7 +65,8 @@ fn number(word: &[u8]) -> Option<u32> {
     std::str::from_utf8(word).ok().filter(|s| !s.starts_with('0'))?.parse().ok()
 }
 
-/// Words and single punctuation characters, without comments and strings.
+/// Words and single punctuation characters, without comments and strings. A word ends before the next `.`, because
+/// NVIDIA's compiler needs no space before a directive: `.visible.entry k(.param.u64 a)` is a kernel.
 struct Tokens<'a>(&'a [u8]);
 
 impl<'a> Iterator for Tokens<'a> {
@@ -78,11 +79,13 @@ impl<'a> Iterator for Tokens<'a> {
                 [] => return None,
                 [b'/', b'/', ..] => text.iter().position(|b| *b == b'\n').unwrap_or(text.len()),
                 [b'/', b'*', ..] => text[2..].windows(2).position(|w| w == b"*/").map_or(text.len(), |i| i + 4),
-                [b'"', ..] => string_end(text),
+                // In PTX, a backslash does not keep a string from ending.
+                [b'"', ..] => text[1..].iter().position(|b| *b == b'"').map_or(text.len(), |i| i + 2),
                 [b, ..] if b.is_ascii_whitespace() => 1,
                 _ => {
-                    let word = |b: &u8| b.is_ascii_alphanumeric() || b"_.$%".contains(b);
-                    let end = text.iter().position(|b| !word(b)).unwrap_or(text.len()).max(1);
+                    let word = |b: &u8| b.is_ascii_alphanumeric() || b"_$%".contains(b);
+                    let more = text[1..].iter().take_while(|b| word(b)).count();
+                    let end = if text[0] == b'.' || word(&text[0]) { 1 + more } else { 1 };
                     self.0 = &text[end..];
                     return Some(&text[..end]);
                 }
@@ -90,15 +93,6 @@ impl<'a> Iterator for Tokens<'a> {
             self.0 = &text[skip..];
         }
     }
-}
-
-/// `text` starts with a quote. Returns the length of the string with both quotes.
-fn string_end(text: &[u8]) -> usize {
-    let mut i = 1;
-    while i < text.len() && text[i] != b'"' {
-        i += if text[i] == b'\\' { 2 } else { 1 };
-    }
-    text.len().min(i + 1)
 }
 
 #[cfg(test)]
@@ -114,7 +108,7 @@ mod tests {
         let ptx = r#"
             // .entry comment(.param .u8 a)
             /* .entry block(.param .u8 a) */
-            .file 1 "a \" .entry quoted("
+            .file 1 ".entry quoted("
             .func helper(.param .u32 a) { ret; }
             .visible .entry all(
                 .param .u64 .ptr .global .align 4 a, // ) and ,
@@ -131,6 +125,21 @@ mod tests {
         assert_eq!(sizes(ptx, "empty"), Some(vec![]));
         assert_eq!(sizes(ptx, "bare"), Some(vec![]));
         assert_eq!(argument_sizes(ptx.as_bytes()).len(), 3);
+    }
+
+    /// NVIDIA's compiler (libnvJitLink 12.9) accepts each of these, with these arguments.
+    #[test]
+    fn words_and_strings_end_where_they_do_in_ptx() {
+        for (ptx, arguments) in [
+            (r#".file 1 "C:\src\" .visible .entry k(.param .u32 a) { ret; }"#, vec![4]),
+            (r#".file 1 "\" .entry k(.param .u32 a) { ret; } .file 2 ".entry k(.param .u64 a)""#, vec![4]),
+            (r#".file 1 "a\\".visible.entry k(.param.u32 a) { ret; }"#, vec![4]),
+            (".visible.entry k(.param.u64.ptr.global.align 4 a,.param .align 0x4.b8 b[24]) { ret; }", vec![8, 24]),
+            (".weak.entry k.maxntid 1, 2, 3 { ret; }", vec![]),
+        ] {
+            assert_eq!(sizes(ptx, "k"), Some(arguments), "{ptx}");
+            assert_eq!(argument_sizes(ptx.as_bytes()).len(), 1, "{ptx}");
+        }
     }
 
     #[test]

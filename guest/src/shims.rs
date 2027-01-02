@@ -1,16 +1,22 @@
 //! Tells every shim in the machine about a hook. See PROTOCOL.md section 9.
 
 use std::collections::HashMap;
+use std::fs::{Metadata, OpenOptions};
 use std::io::ErrorKind;
-use std::os::unix::fs::{FileTypeExt, MetadataExt};
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::{FileTypeExt, MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 use tokio::task::JoinSet;
+use tokio::time::{timeout_at, Instant};
 
 /// A shim answers within 4 s, and Virtax waits 5 s for this service.
 pub const WAIT: Duration = Duration::from_millis(4500);
+/// The same for shims of other users. Root's shims start their 2 s hold when they answer, and Virtax captures the machine
+/// only after the last answer, so a socket that never answers must not use up that time.
+const WAIT_FOR_OTHERS: Duration = Duration::from_secs(1);
 /// Sockets asked for one user, so that nobody can use up this service's open files. Root has no limit.
 const MAX_PER_USER: usize = 64;
 
@@ -26,22 +32,19 @@ pub struct Outcome {
     pub ignored: Vec<String>,
 }
 
-/// Send `line` to every shim at once, and wait for each to answer `ok`.
+/// Send `line` to every shim at once, and wait for each to answer `ok`. `wait` includes the time to read the folder.
 pub async fn tell(run_dir: &Path, line: &'static str, wait: Duration) -> std::io::Result<Outcome> {
     // SAFETY: this call only returns a number.
     let me = unsafe { libc::geteuid() };
     let trusted = |owner: u32| owner == 0 || owner == me;
+    let start = Instant::now();
     let mut outcome = Outcome::default();
     let mut asked = JoinSet::new();
-    let mut per_user = HashMap::new();
-    for (path, owner) in sockets(run_dir)? {
-        let count = per_user.entry(owner).or_insert(0);
-        *count += 1;
-        if *count > MAX_PER_USER && !trusted(owner) {
-            continue;
-        }
+    let (found, left_out) = sockets(run_dir, trusted)?;
+    for (path, owner) in found {
+        let wait = if trusted(owner) { wait } else { wait.min(WAIT_FOR_OTHERS) };
         asked.spawn(async move {
-            let answer = tokio::time::timeout(wait, ask(&path, owner, line)).await;
+            let answer = timeout_at(start + wait, ask(&path, owner, line)).await;
             let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
             let answer = match answer {
                 Ok(Ok(answered)) => Ok(answered),
@@ -58,19 +61,20 @@ pub async fn tell(run_dir: &Path, line: &'static str, wait: Duration) -> std::io
             Err(why) => outcome.ignored.push(format!("{why} (user {owner})")),
         }
     }
-    for (owner, count) in per_user {
-        if count > MAX_PER_USER && !trusted(owner) {
-            outcome.ignored.push(format!("{} more sockets of user {owner} were not asked", count - MAX_PER_USER));
-        }
+    for (owner, count) in left_out {
+        outcome.ignored.push(format!("{count} more sockets of user {owner} were not asked"));
     }
     outcome.failed.sort();
     outcome.ignored.sort();
     Ok(outcome)
 }
 
-/// Every socket with its owner. Any user can write to this folder, so links to other sockets are left out.
-fn sockets(run_dir: &Path) -> std::io::Result<Vec<(PathBuf, u32)>> {
-    let mut found = Vec::new();
+type Found = (Vec<(PathBuf, u32)>, HashMap<u32, usize>);
+
+/// Every socket with its owner, and how many were left out for users with more than `MAX_PER_USER`. Any user can write to
+/// this folder, so links to other sockets are left out too.
+fn sockets(run_dir: &Path, trusted: impl Fn(u32) -> bool) -> std::io::Result<Found> {
+    let (mut found, mut per_user, mut left_out) = (Vec::new(), HashMap::new(), HashMap::new());
     for entry in std::fs::read_dir(run_dir)? {
         let path = entry?.path();
         if path.extension().is_none_or(|e| e != "sock") {
@@ -78,22 +82,45 @@ fn sockets(run_dir: &Path) -> std::io::Result<Vec<(PathBuf, u32)>> {
         }
         // This does not follow links. A file that is gone by now belonged to a shim that has ended.
         if let Ok(file) = std::fs::symlink_metadata(&path) {
-            // A second link means that it may be another user's socket, linked here.
-            if file.file_type().is_socket() && file.nlink() == 1 {
-                found.push((path, file.uid()));
+            let owner = file.uid();
+            if !is_own_socket(&file, owner) {
+                continue;
+            }
+            let count = per_user.entry(owner).or_insert(0);
+            *count += 1;
+            if trusted(owner) || *count <= MAX_PER_USER {
+                found.push((path, owner));
+            } else {
+                *left_out.entry(owner).or_insert(0) += 1;
             }
         }
     }
-    Ok(found)
+    Ok((found, left_out))
 }
 
-/// False if the socket was left behind by a process that has ended, or was swapped for a link to another user's.
+/// Whether this is a socket of `owner` and not a link. A second link means that it may be another user's socket, linked
+/// here.
+fn is_own_socket(file: &Metadata, owner: u32) -> bool {
+    file.file_type().is_socket() && file.nlink() == 1 && file.uid() == owner
+}
+
+/// False if the socket was left behind by a process that has ended, or was swapped for another file.
 async fn ask(path: &Path, owner: u32, line: &str) -> std::io::Result<bool> {
-    let mut stream = match UnixStream::connect(path).await {
-        Ok(stream) => stream,
-        Err(e) if matches!(e.kind(), ErrorKind::ConnectionRefused | ErrorKind::NotFound) => return Ok(false),
+    // Its owner can swap the file at any moment, so what is checked here is also what the connection goes to.
+    let file = match OpenOptions::new().read(true).custom_flags(libc::O_PATH | libc::O_NOFOLLOW).open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(false),
         Err(e) => return Err(e),
     };
+    if !is_own_socket(&file.metadata()?, owner) {
+        return Ok(false);
+    }
+    let mut stream = match UnixStream::connect(format!("/proc/self/fd/{}", file.as_raw_fd())).await {
+        Ok(stream) => stream,
+        Err(e) if e.kind() == ErrorKind::ConnectionRefused => return Ok(false),
+        Err(e) => return Err(e),
+    };
+    drop(file);
     if stream.peer_cred()?.uid() != owner {
         return Ok(false);
     }
@@ -111,7 +138,6 @@ mod tests {
     use super::*;
     use std::io::{BufRead, BufReader, Write};
     use std::os::unix::net::UnixListener;
-    use std::time::Instant;
 
     struct Dir(PathBuf);
 
@@ -184,6 +210,13 @@ mod tests {
         std::fs::write(dir.0.join("2.sock"), "").unwrap();
         std::fs::hard_link(&target, dir.0.join("3.sock")).unwrap();
         assert_eq!(tell(&dir.0, "after-wake", WAIT).await.unwrap(), Outcome::default());
+        // Nor if the file is swapped after the folder is read.
+        let owner = std::fs::metadata(&target).unwrap().uid();
+        for swapped in ["1.sock", "2.sock", "3.sock", "4.sock"] {
+            let path = dir.0.join(swapped);
+            let answer = tokio::time::timeout(Duration::from_secs(1), ask(&path, owner, "after-wake")).await;
+            assert!(!answer.expect("it waits for an answer from the link's target").unwrap(), "{swapped}");
+        }
         assert_eq!(listener.accept().unwrap_err().kind(), ErrorKind::WouldBlock);
     }
 
@@ -207,10 +240,13 @@ mod tests {
             .unwrap();
         BufReader::new(other.stdout.take().unwrap()).read_line(&mut String::new()).unwrap();
         dir.shim(1, NOW, "ok\n");
-        let outcome = tell(&dir.0, "before-capture", Duration::from_millis(300)).await.unwrap();
+        let start = Instant::now();
+        let outcome = tell(&dir.0, "before-capture", WAIT).await.unwrap();
+        let took = start.elapsed();
         other.kill().unwrap();
         other.wait().unwrap();
         assert_eq!((outcome.answered, outcome.failed.len(), outcome.ignored.len()), (1, 0, 65));
+        assert!(took < Duration::from_millis(1500), "root's shim waited {took:?} of its 2 s hold for another user");
     }
 
     #[tokio::test]

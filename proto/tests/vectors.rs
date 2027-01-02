@@ -15,6 +15,12 @@ fn vectors() -> Vec<(&'static str, Vec<u8>)> {
         .collect()
 }
 
+#[test]
+fn hello_has_a_fixed_length() {
+    let (_, frame) = vectors().into_iter().find(|(name, _)| *name == "HELLO").unwrap();
+    assert_eq!(frame.len(), HEADER_LEN + HELLO_LEN);
+}
+
 fn examples() -> Vec<(&'static str, Message)> {
     let a = ARENA_BASE;
     let kernel = |name: &str, args_len, args: &[(u32, u32)]| Kernel { name: name.into(), args_len, args: args.into() };

@@ -1,0 +1,9 @@
+=== RTT ===
+bash: line 1: ping: command not found
+Welcome to vast.ai. If authentication fails, try again after a few seconds, and double check your ssh key.
+Have fun!
+
+real	0m3.048s
+user	0m0.129s
+sys	0m0.013s
+tcp_connect_ms: [233.14, 232.35, 232.47, 232.74, 232.46] median: 232.47

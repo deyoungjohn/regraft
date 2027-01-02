@@ -2,13 +2,15 @@
 
 mod config;
 mod cuda;
+mod log;
 mod ptx;
 mod session;
 mod strangers;
 mod tls_io;
 
 use config::{load_tls_config, parse_args, Mode, ParentConfig, Secrets};
-use session::{ASK_SLOT, CONTROL_FD, SLOT_BUSY, SLOT_YOURS, SOCKET_FD};
+use log::{say, StrangerLog};
+use session::{ASK_SLOT, CONTROL_FD, FAILED, SLOT_BUSY, SLOT_YOURS, SOCKET_FD};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::fd::{AsRawFd, RawFd};
@@ -24,7 +26,7 @@ fn main() {
     let mode = match parse_args(std::env::args()) {
         Ok(m) => m,
         Err(msg) => {
-            eprintln!("{msg}");
+            say(&msg);
             std::process::exit(2);
         }
     };
@@ -43,23 +45,24 @@ struct Shared {
     /// Sessions whose client has shown a secret.
     active: AtomicUsize,
     strangers: Strangers,
+    log: StrangerLog,
 }
 
 fn run_parent(cfg: ParentConfig) -> i32 {
     // Validate TLS certs, key and secrets up front so misconfiguration fails fast.
     if let Err(e) = load_tls_config(&cfg.cert, &cfg.key) {
-        eprintln!("regraft-server: {e}");
+        say(&format!("regraft-server: {e}"));
         return 1;
     }
     if let Err(e) = Secrets::load(&cfg.secrets) {
-        eprintln!("regraft-server: {e}");
+        say(&format!("regraft-server: {e}"));
         return 1;
     }
 
     let exe = match std::env::current_exe() {
         Ok(p) => p,
         Err(e) => {
-            eprintln!("regraft-server: cannot locate current executable: {e}");
+            say(&format!("regraft-server: cannot locate current executable: {e}"));
             return 1;
         }
     };
@@ -67,22 +70,28 @@ fn run_parent(cfg: ParentConfig) -> i32 {
     let listener = match TcpListener::bind(&cfg.listen) {
         Ok(l) => l,
         Err(e) => {
-            eprintln!("regraft-server: cannot bind {}: {e}", cfg.listen);
+            say(&format!("regraft-server: cannot bind {}: {e}", cfg.listen));
             return 1;
         }
     };
 
     let local_addr = listener.local_addr().map(|a| a.to_string()).unwrap_or_else(|_| cfg.listen.clone());
-    eprintln!("regraft-server: listening on {local_addr} (max sessions {})", cfg.max_sessions);
+    say(&format!("regraft-server: listening on {local_addr} (max sessions {})", cfg.max_sessions));
 
-    let shared = Arc::new(Shared { cfg, exe, active: AtomicUsize::new(0), strangers: Strangers::default() });
+    let shared = Arc::new(Shared {
+        cfg,
+        exe,
+        active: AtomicUsize::new(0),
+        strangers: Strangers::default(),
+        log: StrangerLog::default(),
+    });
 
     for incoming in listener.incoming() {
         let stream = match incoming {
             Ok(s) => s,
             Err(e) => {
-                eprintln!("regraft-server: accept error: {e}");
-                // Such as too many open files. Trying again at once would only fill the log.
+                shared.log.say(&format!("regraft-server: accept error: {e}"));
+                // Such as too many open files, which trying again at once would not change.
                 std::thread::sleep(std::time::Duration::from_millis(50));
                 continue;
             }
@@ -93,12 +102,12 @@ fn run_parent(cfg: ParentConfig) -> i32 {
         // The thread lives as long as the child, because PR_SET_PDEATHSIG fires when the thread that made it ends.
         let started = std::thread::Builder::new().spawn(move || {
             if let Err(e) = serve_connection(stream, ticket, &for_thread) {
-                eprintln!("regraft-server: cannot serve a connection: {e}");
+                for_thread.log.say(&format!("regraft-server: cannot serve a connection: {e}"));
             }
             for_thread.strangers.ended(ticket);
         });
         if let Err(e) = started {
-            eprintln!("regraft-server: cannot start a thread: {e}");
+            shared.log.say(&format!("regraft-server: cannot start a thread: {e}"));
             shared.strangers.ended(ticket);
         }
     }
@@ -128,6 +137,11 @@ fn serve_connection(stream: TcpStream, ticket: u64, shared: &Shared) -> std::io:
     let mut asked = [0u8];
     let known = matches!(control.read(&mut asked), Ok(1)) && asked[0] == ASK_SLOT;
     if !known {
+        if asked[0] == FAILED {
+            let mut why = Vec::new();
+            let _ = control.take(300).read_to_end(&mut why);
+            shared.log.say(&format!("regraft-server: {}", String::from_utf8_lossy(&why)));
+        }
         let _ = child.wait();
         return Ok(());
     }

@@ -1,0 +1,18 @@
+{
+  "gpus": [
+    [
+      "GPU-fc09de6d-f76a-824b-8470-f6ebdf9b5704"
+    ],
+    [
+      "GPU-6c77c814-9a08-7da5-3272-4da1dbdd1afe"
+    ]
+  ],
+  "results": [
+    {
+      "test": "Soak with tinygrad",
+      "passed": true,
+      "detail": "6 kills hit, 2 during a checkpoint, 2 runs: 2 matched, 0 stopped"
+    }
+  ],
+  "seed": 595507377
+}

@@ -1,0 +1,5 @@
+seed 595507377, results in /root/g1/results/20270101-175429
+  run 1: match, 3 kills hit, 1 during a checkpoint, 1588.2 s
+  run 2: match, 3 kills hit, 1 during a checkpoint, 1660.2 s
+PASS  Soak with tinygrad: 6 kills hit, 2 during a checkpoint, 2 runs: 2 matched, 0 stopped
+exit 0

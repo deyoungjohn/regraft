@@ -14,6 +14,12 @@ Tests:
   7i. A session holds at most 4,096 modules and 256 MiB of PTX; one more fails as out of memory, and it goes on
   7j. 10,000 operations behind a slow kernel: the server stops reading, keeps saying ALIVE, and then runs them all
   7k. A server with a secrets file or key that others can read does not start
+  7l. A first frame longer than HELLO is refused at its header, before the server takes in its payload
+  7m. Module IDs must count up: a lower or repeated one is a BAD_ARGUMENT, also after a failed load
+  7n. 300 connections without TLS add at most 10 lines to the server's log
+  7o. The process that runs a client's GPU code holds no client's secret in memory, not even that client's
+  7p. A server whose log cannot be written starts and serves clients
+  7q. setup.sh leaves no second copy of a secret on the server, even if its last step fails
   7. Wrong secret (BAD_SECRET), child kill, parent kill (PR_SET_PDEATHSIG)
   8. (--long) 66 kernels of 1 s each followed by SYNC -> stays open past 60 s and completes
 
@@ -335,9 +341,12 @@ def load(c: Client, module: int, ptx: bytes) -> tuple[int, bytes]:
 
 
 def unread(port: int) -> int:
-    """Bytes that wait in the sockets of the server on `port`."""
+    """Bytes that the server on `port` has not read. Linux keeps them on both ends: some still wait at the client."""
     rows = [line.split() for line in Path("/proc/net/tcp").read_text().splitlines()[1:]]
-    return sum(int(r[4].split(":")[1], 16) for r in rows if r[1].endswith(f":{port:04X}") and r[3] == "01")
+    at = f":{port:04X}"
+    received = sum(int(r[4].split(":")[1], 16) for r in rows if r[1].endswith(at) and r[3] == "01")
+    unsent = sum(int(r[4].split(":")[0], 16) for r in rows if r[2].endswith(at) and r[3] == "01")
+    return received + unsent
 
 
 def sessions_have_limits(port: int, ca_pem: str, secret: bytes) -> None:
@@ -395,6 +404,132 @@ def open_files_are_refused(bin_path, tmp, cert, key, secrets) -> None:
             for f in files:
                 f.close()
     print("PASS 7k: A server with a secrets file or key that others can read does not start")
+
+
+def long_first_frames_are_refused(port: int, ca_pem: str) -> None:
+    for kind, length in ((0x01, 65), (0x01, 16 << 20), (0x02, 16 << 20)):
+        c = Client(port, ca_pem)
+        # Only the header. A server that waits for the payload does not answer.
+        c.tls.sendall(struct.pack("<IHHQII", length, kind, 0, 0, 0, 0))
+        c.tls.settimeout(3)
+        answer, _, _, payload = c.recv_frame()
+        assert answer == 0x8F and struct.unpack_from("<QHHI", payload, 0) == (SEQ_UNKNOWN, 2, 1, 1), f"{answer:#x}"
+        c.close()
+    print("PASS 7l: A first frame longer than HELLO -> BAD_FRAME, without waiting for its payload")
+
+
+def module_ids_count_up(port: int, ca_pem: str, secret: bytes) -> None:
+    good = b".version 8.0\n.visible .entry alpha_add(.param .u64 .ptr .global a){}\n"
+    bad = b".version 8.0\n.visible .global .u32 g[4];\n"
+    # A rebuild leaves out the IDs of failed and unloaded modules, so gaps are fine.
+    for ptx, then in ((good, 5), (good, 3), (bad, 5), (bad, 3), (good, 0)):
+        c, _, _ = open_session(port, ca_pem, secret)
+        assert load(c, 2, good)[0] == 0x82
+        assert load(c, 5, ptx)[0] == (0x82 if ptx is good else 0x8F)
+        kind, payload = load(c, then, good)
+        assert kind == 0x8F and struct.unpack_from("<QHHI", payload, 0)[1:] == (2, 1, 8), f"module {then}: {kind:#x}"
+        c.close()
+    print("PASS 7m: Module IDs 2, 5, then 5, 3 or 0 -> BAD_ARGUMENT, also when loading 5 failed")
+
+
+def strangers_cannot_fill_the_log(bin_path, tmp, cert, key, secrets) -> None:
+    port, err = find_free_port(), tmp / "strangers.err"
+    proc, *files = start_server(bin_path, tmp, port, cert, key, secrets, tmp / "strangers.out", err)
+    try:
+        before = len(err.read_text().splitlines())
+        for _ in range(300):
+            with socket.create_connection(("127.0.0.1", port), timeout=10) as sock:
+                sock.sendall(b"not TLS\n")
+        wait_until("their children end", lambda: not descendants(proc.pid))
+        lines = err.read_text().splitlines()[before:]
+        assert 1 <= len(lines) <= 10 and all("TLS handshake failed" in line for line in lines), lines[:12]
+    finally:
+        proc.kill()
+        proc.wait()
+        for f in files:
+            f.close()
+    print(f"PASS 7n: 300 connections without TLS -> {len(lines)} lines in the log")
+
+
+def memory(pid: int) -> bytes:
+    """What the process can read, except mappings as large as the arena."""
+    found = []
+    with open(f"/proc/{pid}/mem", "rb", 0) as mem:
+        for line in Path(f"/proc/{pid}/maps").read_text().splitlines():
+            span, mode = line.split()[:2]
+            start, end = (int(x, 16) for x in span.split("-"))
+            if mode[0] == "r" and end - start < ARENA_LEN and "[v" not in line:
+                mem.seek(start)
+                found.append(mem.read(end - start))
+    return b"|".join(found)
+
+
+def secrets_are_gone(bin_path, tmp, ca_pem, cert, key, secret) -> None:
+    others = [os.urandom(32) for _ in range(32)]
+    listed = tmp / "many_secrets.txt"
+    listed.write_text("\n".join([secret.hex(), *(other.hex() for other in others)]) + "\n")
+    listed.chmod(0o600)
+    port = find_free_port()
+    proc, *files = start_server(bin_path, tmp, port, cert, key, listed, tmp / "many.out", tmp / "many.err")
+    try:
+        c, kind, _ = open_session(port, ca_pem, secret)
+        assert kind == 0x81
+        session = next(filter(has_cuda, descendants(proc.pid)))
+        held = memory(session)
+        left = [i for i, other in enumerate(others) if other in held or other.hex().encode() in held]
+        assert not left, f"secrets {left} of 32 other clients are still in the session's memory"
+        own = held.count(secret) + held.count(secret.hex().encode())
+        assert not own, f"the client's own secret is still in the session's memory, {own} times"
+        # The scan does find what the process holds: here, the last thing it received.
+        marker = os.urandom(32)
+        c.send(0x04, struct.pack("<Q", ARENA_BASE) + marker)
+        s, ch = c.send(0x09)
+        assert c.recv_reply(s, ch)[0] == 0x89
+        assert marker in memory(session), "the scan does not find what the session has just received"
+        c.close()
+    finally:
+        proc.kill()
+        proc.wait()
+        for f in files:
+            f.close()
+    print("PASS 7o: Neither the client's secret nor 32 others are in the memory of a session's process")
+
+
+def a_full_disk_stops_nobody(bin_path, tmp, ca_pem, cert, key, secrets, secret) -> None:
+    port, full = find_free_port(), Path("/dev/full")
+    proc, *files = start_server(bin_path, tmp, port, cert, key, secrets, full, full)
+    try:
+        for _ in range(80):
+            with socket.create_connection(("127.0.0.1", port), timeout=10) as sock:
+                sock.sendall(b"not TLS\n")
+        c, kind, _ = open_session(port, ca_pem, secret)
+        assert kind == 0x81 and c.recv_reply(*c.send(0x09))[0] == 0x89
+        c.close()
+        assert proc.poll() is None
+    finally:
+        proc.kill()
+        proc.wait()
+        for f in files:
+            f.close()
+    print("PASS 7p: A server whose log is on a full disk starts, and a client gets WELCOME and SYNCED")
+
+
+def setup_leaves_no_copy_of_a_secret(tmp: Path, repo: Path) -> None:
+    """Runs the last step of setup.sh, the GPU address test, which fails here because no server listens."""
+    script = (repo / "deploy/gpu-server/setup.sh").read_text()
+    last = script[script.index('echo "== GPU address test') :]
+    home = tmp / "setup"
+    home.mkdir()
+    (home / "secrets").write_text(SECRET_HEX + "\n")
+    (home / "server.log").write_text("the log\n")
+    (home / "ca.pem").write_bytes((tmp / "ca.pem").read_bytes())
+    last = last.replace("127.0.0.1:7443", f"127.0.0.1:{find_free_port()}")
+    start = 'set -euo pipefail; fail() { echo "setup: $*" >&2; exit 1; }; src=$1; home=$2\n'
+    done = subprocess.run(["bash", "-c", start + last, "setup", str(repo), str(home)], capture_output=True, text=True)
+    assert done.returncode == 1 and "the GPU address test failed" in done.stderr, done.stderr
+    holders = [f.name for f in home.iterdir() if SECRET_HEX in f.read_text()]
+    assert holders == ["secrets"], f"after a failed test, these files hold the secret: {holders}"
+    print("PASS 7q: setup.sh leaves no second copy of a secret when its last step fails")
 
 
 def main() -> int:
@@ -612,6 +747,12 @@ def main() -> int:
             kills_during_setup(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secrets, secret)
             sessions_have_limits(port, str(ca_pem), secret)
             open_files_are_refused(bin_path, tmp, srv_pem, srv_key, secrets)
+            long_first_frames_are_refused(port, str(ca_pem))
+            module_ids_count_up(port, str(ca_pem), secret)
+            strangers_cannot_fill_the_log(bin_path, tmp, srv_pem, srv_key, secrets)
+            secrets_are_gone(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secret)
+            a_full_disk_stops_nobody(bin_path, tmp, str(ca_pem), srv_pem, srv_key, secrets, secret)
+            setup_leaves_no_copy_of_a_secret(tmp, repo_root)
 
             # 8. Kill child directly (parent survives), then kill parent (active child dies)
             c = Client(port, str(ca_pem))

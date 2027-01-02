@@ -1,6 +1,6 @@
 //! Non-blocking TLS 1.3 framing with timeouts, `MSG_NOSIGNAL` writes, and running CRC-32 `chain`.
 
-use regraft_proto::{Chain, Header, Malformed, Message, HEADER_LEN};
+use regraft_proto::{Chain, Header, Malformed, Message, HEADER_LEN, HELLO_LEN, MAX_PAYLOAD};
 use std::io::{self, ErrorKind, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd, RawFd};
 use std::sync::Arc;
@@ -57,6 +57,16 @@ impl Write for NoSigpipeFd {
     }
 }
 
+/// Overwrites the buffer that it should read into, and reads nothing.
+struct WipeOnly;
+
+impl Read for WipeOnly {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        buf.zeroize();
+        Err(ErrorKind::WouldBlock.into())
+    }
+}
+
 pub struct TlsConn {
     socket: socket2::Socket,
     tls: rustls::ServerConnection,
@@ -65,6 +75,8 @@ pub struct TlsConn {
     eof: bool,
     chain: Chain,
     last_sent: Instant,
+    /// Longest payload taken in. Only `HELLO` fits until the client has shown a secret.
+    max_payload: usize,
 }
 
 /// Outcome of one non-blocking / bounded-deadline attempt to read the next frame.
@@ -121,7 +133,13 @@ impl TlsConn {
             eof: false,
             chain: Chain::default(),
             last_sent: Instant::now(),
+            max_payload: HELLO_LEN,
         })
+    }
+
+    /// Take frames of any allowed length from here on. Call this only for a client that knows a secret.
+    pub fn allow_long_frames(&mut self) {
+        self.max_payload = MAX_PAYLOAD;
     }
 
     pub fn chain_value(&self) -> u32 {
@@ -202,6 +220,9 @@ impl TlsConn {
         let hdr_bytes: [u8; HEADER_LEN] =
             self.inbox[self.taken..self.taken + HEADER_LEN].try_into().expect("HEADER_LEN slice");
         let header = Header::decode(&hdr_bytes).map_err(IoError::Malformed)?;
+        if header.length as usize > self.max_payload {
+            return Err(IoError::Malformed(Malformed("the first frame is longer than HELLO")));
+        }
         let total = HEADER_LEN + header.length as usize;
         if self.available() < total {
             return Ok(None);
@@ -217,6 +238,8 @@ impl TlsConn {
 
     /// Overwrite the frames already handled. Bytes received after them stay.
     pub fn wipe_received(&mut self) {
+        // rustls decrypts inside its own buffer. It offers the unused part of that buffer to the next read.
+        let _ = self.tls.read_tls(&mut WipeOnly);
         let rest = self.inbox[self.taken..].to_vec();
         self.inbox.zeroize();
         self.inbox = rest;

@@ -1,13 +1,29 @@
 //! PTX static validation per PROTOCOL.md section 3 (`LOADED`).
 //!
+//! Refuses every control character except tab, line feed, form feed and carriage return. NVIDIA's compiler takes one
+//! more of them, 0x1A, for a space, so the words here would not end where its words end.
+//!
 //! After removing comments, refuses:
-//! - Any whole word `.global` or `.common` where the preceding word is not `.ptr`
+//! - Any directive `.global` or `.common` where the preceding word is not `.ptr`
 //!   (allows instructions like `ld.global.f32` and params like `.param .u64 .ptr .global .align 4 x`).
 //! - Any `.extern` declaration except the function `__assertfail`.
+//! - Any `.func` named like a system function of CUDA that keeps state, because `.extern` is optional there.
+//!   NVIDIA's compiler also leaves every name that starts with `__cuda_syscall` to the driver, so all of those too.
+//!
+//! NVIDIA's compiler needs no space before a directive: `.visible.global.u32 x` and `.align 0x4.global .u32 x` declare
+//! variables. So the words here end where its words end, and not only at a space.
+
+/// They keep the heap and the printed text outside the arena.
+fn is_system_function(name: &str) -> bool {
+    matches!(name, "malloc" | "free" | "vprintf") || name.starts_with("__cuda_syscall")
+}
 
 /// Validate PTX text bytes before passing them to `cuModuleLoadData`.
 pub fn validate_ptx(ptx: &[u8]) -> Result<(), String> {
     let text = std::str::from_utf8(ptx).map_err(|_| "PTX is not valid UTF-8".to_owned())?;
+    if text.bytes().any(|b| b.is_ascii_control() && !b.is_ascii_whitespace()) {
+        return Err("PTX contains a control character".into());
+    }
     let stripped = strip_comments(text);
     let tokens = tokenize(&stripped);
 
@@ -23,9 +39,12 @@ pub fn validate_ptx(ptx: &[u8]) -> Result<(), String> {
                     return Err("PTX contains a module variable in .global".into());
                 }
                 if w == ".extern" {
-                    if !is_extern_assertfail(&tokens[i + 1..]) {
+                    if func_name(&tokens[i + 1..]) != Some("__assertfail") {
                         return Err("PTX contains an unsupported .extern declaration".into());
                     }
+                }
+                if func_name(&tokens[i..]).is_some_and(is_system_function) {
+                    return Err("PTX uses a function that keeps state outside the arena".into());
                 }
                 prev_word = Some(w);
             }
@@ -47,20 +66,12 @@ fn strip_comments(src: &str) -> String {
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'"' {
-            // Preserve string literal contents as spaces so tokens inside strings don't trigger rules.
-            out.push(' ');
+            // Words inside strings don't trigger rules. In PTX, a backslash does not keep a string from ending.
             i += 1;
-            while i < bytes.len() {
-                if bytes[i] == b'\\' && i + 1 < bytes.len() {
-                    i += 2;
-                    continue;
-                }
-                let ch = bytes[i];
+            while i < bytes.len() && bytes[i] != b'"' {
                 i += 1;
-                if ch == b'"' {
-                    break;
-                }
             }
+            i += 1;
             out.push(' ');
         } else if bytes[i] == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
             i += 2;
@@ -99,6 +110,8 @@ fn is_word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'$' | b'%')
 }
 
+/// Split into words and punctuation. An instruction such as `ld.global.f32` stays one word. Everywhere else a word ends
+/// before the next `.`, so that `.global.u32` becomes `.global` and `.u32`.
 fn tokenize(s: &str) -> Vec<Token<'_>> {
     let bytes = s.as_bytes();
     let mut out = Vec::new();
@@ -109,7 +122,9 @@ fn tokenize(s: &str) -> Vec<Token<'_>> {
             i += 1;
         } else if is_word_byte(b) {
             let start = i;
-            while i < bytes.len() && is_word_byte(bytes[i]) {
+            let whole = b.is_ascii_alphabetic() && instruction_may_follow(&out);
+            i += 1;
+            while i < bytes.len() && is_word_byte(bytes[i]) && (whole || bytes[i] != b'.') {
                 i += 1;
             }
             out.push(Token::Word(&s[start..i]));
@@ -121,36 +136,32 @@ fn tokenize(s: &str) -> Vec<Token<'_>> {
     out
 }
 
-/// Check whether the tokens immediately following `.extern` declare `.func [ ( ... ) ] __assertfail`.
-fn is_extern_assertfail(rest: &[Token<'_>]) -> bool {
-    let mut idx = 0;
-    if rest.get(idx) != Some(&Token::Word(".func")) {
-        return false;
+/// Whether the next word can be an instruction: at the start of a statement, after a guard such as `@%p1` or `@!%p1`,
+/// or after the numbers of `.loc 1 2 3`, which has no semicolon.
+fn instruction_may_follow(before: &[Token<'_>]) -> bool {
+    match before {
+        [.., Token::Punct(b';' | b'{' | b'}' | b':')] => true,
+        [.., Token::Punct(b'@' | b'!'), Token::Word(_)] => true,
+        [.., Token::Word(w)] => w.starts_with(|c: char| c.is_ascii_digit()),
+        _ => false,
     }
-    idx += 1;
+}
+
+/// The name in `.func [ ( ... ) ] NAME`, if the tokens start with that.
+fn func_name<'a>(tokens: &[Token<'a>]) -> Option<&'a str> {
+    let mut rest = match tokens {
+        [Token::Word(".func"), rest @ ..] => rest,
+        _ => return None,
+    };
     // Optional return parameter list: `(.param ...)`
-    if rest.get(idx) == Some(&Token::Punct(b'(')) {
-        let mut depth = 0usize;
-        while idx < rest.len() {
-            match rest[idx] {
-                Token::Punct(b'(') => depth += 1,
-                Token::Punct(b')') => {
-                    depth -= 1;
-                    idx += 1;
-                    if depth == 0 {
-                        break;
-                    }
-                    continue;
-                }
-                _ => {}
-            }
-            idx += 1;
-        }
-        if depth != 0 {
-            return false;
-        }
+    if rest.first() == Some(&Token::Punct(b'(')) {
+        let end = rest.iter().position(|t| *t == Token::Punct(b')'))?;
+        rest = &rest[end + 1..];
     }
-    rest.get(idx) == Some(&Token::Word("__assertfail"))
+    match rest.first() {
+        Some(Token::Word(name)) => Some(name),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -215,5 +226,91 @@ mod tests {
 
         let ptx_ext_global = ".version 8.0\n.extern .global .u32 foo;\n";
         assert!(validate_ptx(ptx_ext_global.as_bytes()).is_err());
+    }
+
+    // NVIDIA's compiler (libnvJitLink 12.9) accepts each of these, and its output holds the variable or the function.
+    #[test]
+    fn refuses_a_directive_without_a_space_before_or_after_it() {
+        for declaration in [
+            ".global.u32 x;",
+            ".visible.global .u32 x;",
+            ".weak.global.u32 x;",
+            ".global.align 0x4.u32 x;",
+            ".align 0x4.global .u32 x;",
+            ".align 4U.global .u32 x;",
+            ".global.texref x;",
+            ".visible .entry k() { L: .global.u32 x; ret; }",
+            ".visible .entry k() { .loc 1 2 0x3.global .u32 x; ret; }",
+            ".extern.func (.param .b64 r) malloc (.param .b64 a);",
+            ".extern.func(.param.b32 r)vprintf(.param.b64 a,.param.b64 b);",
+        ] {
+            let ptx = format!(".version 7.0\n.target sm_75\n.address_size 64\n{declaration}\n");
+            assert!(validate_ptx(ptx.as_bytes()).is_err(), "{declaration}");
+        }
+        for start in [".target sm_75", ".target sm_75, texmode_independent", ".target sm_75\n.address_size 0x40"] {
+            let ptx = format!(".version 7.0\n{start}.global .u32 x;\n");
+            assert!(validate_ptx(ptx.as_bytes()).is_err(), "{start}");
+        }
+    }
+
+    #[test]
+    fn refuses_a_variable_after_a_string_that_ends_in_a_backslash() {
+        let ptx = ".version 7.0\n.target sm_75\n.file 1 \"a\\\"\n.global .u32 x;\n.file 2 \"b\"\n";
+        assert!(validate_ptx(ptx.as_bytes()).is_err());
+    }
+
+    #[test]
+    fn refuses_malloc_and_vprintf_without_extern() {
+        for declaration in [
+            ".func (.param .b64 r) malloc (.param .b64 a);",
+            ".visible .func(.param .b64 r)malloc(.param .b64 a);",
+            ".weak.func (.param .b32 r) vprintf (.param .b64 a, .param .b64 b);",
+            ".func free (.param .b64 a);",
+            ".func (.param .b64 r) __cuda_syscall_malloc (.param .b64 a);",
+            ".func(.param .b64 r)__cuda_syscall_anything(.param .b64 a);",
+            ".visible.func __cuda_syscall (.param .b64 a);",
+        ] {
+            assert!(validate_ptx(declaration.as_bytes()).is_err(), "{declaration}");
+        }
+    }
+
+    // NVIDIA's compiler (libnvJitLink 12.9) accepts all of these declarations with 0x1A, and none with the others.
+    #[test]
+    fn refuses_control_characters_that_are_not_spaces() {
+        for c in ['\x01', '\x08', '\x0b', '\x1a', '\x1c', '\x7f'] {
+            for declaration in [
+                format!(".func{c}(.param .b64 r) malloc (.param .b64 a);"),
+                format!(".func (.param .b64 r){c}malloc (.param .b64 a);"),
+                format!(".func (.param .b64 r){c}__cuda_syscall_malloc (.param .b64 a);"),
+            ] {
+                assert!(validate_ptx(declaration.as_bytes()).is_err(), "{declaration:?}");
+            }
+        }
+        assert!(validate_ptx(b".version\t7.0\r\n\x0c.target sm_75\n").is_ok());
+    }
+
+    #[test]
+    fn allows_instructions_and_declarations_without_spaces() {
+        let ptx = r#"
+            .version 7.0
+            .target sm_75
+            .address_size 64
+            .file 1 "malloc.global.c"
+            .extern.func __assertfail(.param .b64 a, .param .b64 b, .param .b32 c, .param .b64 d, .param .b64 e);
+            .func (.param .b32 r) my_malloc (.param .b32 a);
+            .func (.param .b32 r) my__cuda_syscall_malloc (.param .b32 a);
+            .visible .entry k(.param .u64.ptr.global.align 4 a) {
+                .reg .pred p, %p<2>;
+                .loc 1 2 3
+                ld.global.u32 %r1, [%rd1];
+                .loc 1 3 3, function_name L_name, inlined_at 1 2 3
+                st.global.u32 [%rd1], %r1;
+                @%p1 st.global.u32 [%rd1], %r1;
+                @!p atom.global.add.u32 %r2, [%rd1], 1;
+                L:ld.global.u32 %r1,[%rd1];{st.volatile.global.u32 [%rd1],%r1;}cvta.to.global.u64 %rd2,%rd1;
+                ret;
+            }
+        "#;
+        assert_eq!(validate_ptx(ptx.as_bytes()), Ok(()));
     }
 }

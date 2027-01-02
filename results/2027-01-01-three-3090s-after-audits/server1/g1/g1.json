@@ -1,0 +1,38 @@
+{
+  "gpus": [
+    [
+      "GPU-fc09de6d-f76a-824b-8470-f6ebdf9b5704"
+    ],
+    [
+      "GPU-6c77c814-9a08-7da5-3272-4da1dbdd1afe"
+    ]
+  ],
+  "results": [
+    {
+      "test": "direct run repeats",
+      "passed": true,
+      "detail": "25.7 s"
+    },
+    {
+      "test": "G1 test 2: transformer through libcuda.so.1 over TLS",
+      "passed": true,
+      "detail": "match, 1 session(s), 26.9 s"
+    },
+    {
+      "test": "G1 test 3: random kills",
+      "passed": true,
+      "detail": "match, 10 of 10 kills hit, 9 moves between servers, 9 finished rebuilds, 180.9 s"
+    },
+    {
+      "test": "G1 test 4: varying kernel is caught",
+      "passed": true,
+      "detail": "5 of 5 stopped with REPLAY_DIVERGED. Endings: ['stopped: REPLAY_DIVERGED']"
+    },
+    {
+      "test": "Control: the same program with a steady kernel goes on",
+      "passed": true,
+      "detail": "5 of 5. Endings: ['finished']"
+    }
+  ],
+  "seed": 3735409123
+}

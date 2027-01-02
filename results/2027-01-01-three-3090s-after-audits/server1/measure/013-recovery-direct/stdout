@@ -1,0 +1,12 @@
+gpu: NVIDIA GeForce RTX 3090, CUDA 13.3
+model: 4 layers, width 160, 5 heads, 1260960 parameters
+gpu memory: 37.6 MB
+step 1 loss 4.789966
+step 10 loss 3.909536
+step 20 loss 3.531059
+step 30 loss 3.169019
+step 40 loss 2.819464
+step 50 loss 2.556945
+step 60 loss 2.415358
+step 70 loss 2.370283
+done: 5043840 bytes written

@@ -37,6 +37,15 @@ check guest-ready told "$original" "ready in machine $original"
 check shim-listens one_socket "$original"
 must probe-runs counts "$original"
 
+# shellcheck disable=SC2317,SC2329  # these are called through check
+{
+# connects MACHINE HOST PORT: whether the machine can open a TCP connection
+connects() { in_machine "$1" timeout 5 bash -c "exec 3<> /dev/tcp/$2/$3"; }
+# The server answers the same command, so a command that never works does not pass.
+registry_is_closed() { connects "$1" "$gpu" 7443 && ! connects "$1" "${REGRAFT_MACHINE_IMAGE%%:*}" 5000; }
+}
+check registry-is-closed-to-machines registry_is_closed "$original"
+
 echo "== Capture and fork"
 take_point
 check original-hears-before-capture told "$original" "hook before-capture: 1 shims answered"
@@ -66,13 +75,16 @@ gap() {
     local answered
     answered=$(in_machine "$1" cat /run/regraft/guest.log | awk '/hook before-capture/ { t = $1 } END { print t }')
     # The capture can come before the next time is written, so the longest pause that ends after the answer counts.
-    # Adding one step of the clock makes the result an upper limit.
+    # Steps of the clock differ, so the longest one makes the result an upper limit. The answer is in the log of the
+    # fork, so the capture came after it, also when the last time before the pause is a little older.
     in_machine "$1" cat /tmp/clock | awk -v answered="$answered" '
-        $1 > answered && $1 - last > pause { pause = $1 - last; gap = last + step - answered; from = last; to = $1 }
-        { step = $1 - last; last = $1 }
+        $1 > answered && $1 - last > pause {
+            pause = $1 - last; gap = (last > answered ? last - answered : 0) + step; from = last; to = $1
+        }
+        { if ($1 - last < 0.1 && $1 - last > step) step = $1 - last; last = $1 }
         END {
             printf "at most %.3f s (answered %.3f, clock paused from %.3f to %.3f)\n", gap, answered, from, to
-            exit !(answered && pause > 0.1 && gap >= 0 && gap < 2)
+            exit !(answered && pause > 0.1 && answered - from < 0.1 && gap < 2)
         }'
 }
 for round in 1 2 3 4 5; do

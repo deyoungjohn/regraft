@@ -1,0 +1,815 @@
+﻿2027-01-01T18:57:45.6798812Z Current runner version: '2.338.2'
+2027-01-01T18:57:45.6817417Z ##[group]Runner Image Provisioner
+2027-01-01T18:57:45.6818368Z Hosted Compute Agent
+2027-01-01T18:57:45.6819026Z Version: 20261111.635
+2027-01-01T18:57:45.6819710Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2027-01-01T18:57:45.6820549Z Build Date: 2026-11-11T01:49:01Z
+2027-01-01T18:57:45.6821293Z Worker ID: {359f8147-5d2c-406e-a25f-43e5579c9d33}
+2027-01-01T18:57:45.6822076Z Region: centralus
+2027-01-01T18:57:45.6822739Z Cloud: Azure
+2027-01-01T18:57:45.6823357Z ##[endgroup]
+2027-01-01T18:57:45.6824454Z ##[group]Operating System
+2027-01-01T18:57:45.6825454Z Ubuntu
+2027-01-01T18:57:45.6826124Z 24.04.5
+2027-01-01T18:57:45.6826695Z LTS
+2027-01-01T18:57:45.6827322Z ##[endgroup]
+2027-01-01T18:57:45.6828024Z ##[group]Runner Image
+2027-01-01T18:57:45.6828685Z Image: ubuntu-24.04
+2027-01-01T18:57:45.6829389Z Version: 20261129.29.1
+2027-01-01T18:57:45.6830548Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2027-01-01T18:57:45.6831825Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2027-01-01T18:57:45.6832666Z ##[endgroup]
+2027-01-01T18:57:45.6833887Z ##[group]GITHUB_TOKEN Permissions
+2027-01-01T18:57:45.6835536Z Contents: read
+2027-01-01T18:57:45.6836294Z Metadata: read
+2027-01-01T18:57:45.6836923Z ##[endgroup]
+2027-01-01T18:57:45.6838533Z Secret source: Actions
+2027-01-01T18:57:45.6839841Z Cache mode: write
+2027-01-01T18:57:45.6840556Z Prepare workflow directory
+2027-01-01T18:57:45.7186200Z Prepare all required actions
+2027-01-01T18:57:45.7232004Z Getting action download info
+2027-01-01T18:57:46.0178911Z Download action repository 'actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09' (SHA:fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09)
+2027-01-01T18:57:46.2091145Z Complete job name: gpu
+2027-01-01T18:57:46.2610099Z ##[group]Run actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+2027-01-01T18:57:46.2610812Z with:
+2027-01-01T18:57:46.2611252Z   repository: deyoungjohn/regraft
+2027-01-01T18:57:46.2613629Z   token: ***
+2027-01-01T18:57:46.2614044Z   ssh-strict: true
+2027-01-01T18:57:46.2614474Z   ssh-user: git
+2027-01-01T18:57:46.2615031Z   persist-credentials: true
+2027-01-01T18:57:46.2615480Z   clean: true
+2027-01-01T18:57:46.2615909Z   sparse-checkout-cone-mode: true
+2027-01-01T18:57:46.2616380Z   fetch-depth: 1
+2027-01-01T18:57:46.2616802Z   fetch-tags: false
+2027-01-01T18:57:46.2617227Z   show-progress: true
+2027-01-01T18:57:46.2617657Z   lfs: false
+2027-01-01T18:57:46.2618069Z   submodules: false
+2027-01-01T18:57:46.2618501Z   set-safe-directory: true
+2027-01-01T18:57:46.2618961Z   allow-unsafe-pr-checkout: false
+2027-01-01T18:57:46.2619507Z env:
+2027-01-01T18:57:46.2619907Z   TEST: forks.sh
+2027-01-01T18:57:46.2620323Z   CASE: 
+2027-01-01T18:57:46.2620723Z ##[endgroup]
+2027-01-01T18:57:46.5062287Z Syncing repository: deyoungjohn/regraft
+2027-01-01T18:57:46.5064172Z ##[group]Getting Git version info
+2027-01-01T18:57:46.5065269Z Working directory is '/home/runner/work/regraft/regraft'
+2027-01-01T18:57:46.5066592Z [command]/usr/bin/git version
+2027-01-01T18:57:46.5077578Z git version 2.56.1
+2027-01-01T18:57:46.5089856Z ##[endgroup]
+2027-01-01T18:57:46.5099674Z Temporarily overriding HOME='/home/runner/work/_temp/330dcdb0-d8dd-4345-8241-b96459d24a31' before making global git config changes
+2027-01-01T18:57:46.5101419Z Adding repository directory to the temporary git global config as a safe directory
+2027-01-01T18:57:46.5102755Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/regraft/regraft
+2027-01-01T18:57:46.5146730Z Deleting the contents of '/home/runner/work/regraft/regraft'
+2027-01-01T18:57:46.5149050Z ##[group]Initializing the repository
+2027-01-01T18:57:46.5151393Z [command]/usr/bin/git init /home/runner/work/regraft/regraft
+2027-01-01T18:57:46.5251862Z hint: Using 'master' as the name for the initial branch. This default branch name
+2027-01-01T18:57:46.5252848Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2027-01-01T18:57:46.5253826Z hint: to use in all of your new repositories, which will suppress this warning,
+2027-01-01T18:57:46.5254598Z hint: call:
+2027-01-01T18:57:46.5255190Z hint:
+2027-01-01T18:57:46.5255684Z hint: 	git config --global init.defaultBranch <name>
+2027-01-01T18:57:46.5256430Z hint:
+2027-01-01T18:57:46.5257204Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2027-01-01T18:57:46.5258305Z hint: 'development'. The just-created branch can be renamed via this command:
+2027-01-01T18:57:46.5259270Z hint:
+2027-01-01T18:57:46.5259891Z hint: 	git branch -m <name>
+2027-01-01T18:57:46.5260565Z hint:
+2027-01-01T18:57:46.5261400Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2027-01-01T18:57:46.5262652Z Initialized empty Git repository in /home/runner/work/regraft/regraft/.git/
+2027-01-01T18:57:46.5268337Z [command]/usr/bin/git remote add origin https://github.com/deyoungjohn/regraft
+2027-01-01T18:57:46.5336422Z ##[endgroup]
+2027-01-01T18:57:46.5337880Z ##[group]Disabling automatic garbage collection
+2027-01-01T18:57:46.5344681Z [command]/usr/bin/git config --local gc.auto 0
+2027-01-01T18:57:46.5374439Z ##[endgroup]
+2027-01-01T18:57:46.5375401Z ##[group]Setting up auth
+2027-01-01T18:57:46.5382680Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2027-01-01T18:57:46.5418931Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2027-01-01T18:57:46.5745877Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2027-01-01T18:57:46.5783646Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2027-01-01T18:57:46.5975198Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2027-01-01T18:57:46.6011735Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2027-01-01T18:57:46.6197849Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2027-01-01T18:57:46.6240387Z ##[endgroup]
+2027-01-01T18:57:46.6241496Z ##[group]Fetching the repository
+2027-01-01T18:57:46.6250213Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +2f6678bbe9e2f93ac0ffaca7c945892530824edd:refs/remotes/origin/main
+2027-01-01T18:57:46.9133803Z From https://github.com/deyoungjohn/regraft
+2027-01-01T18:57:46.9134813Z  * [new ref]         2f6678bbe9e2f93ac0ffaca7c945892530824edd -> origin/main
+2027-01-01T18:57:46.9139270Z ##[endgroup]
+2027-01-01T18:57:46.9141390Z ##[group]Determining the checkout info
+2027-01-01T18:57:46.9142141Z ##[endgroup]
+2027-01-01T18:57:46.9145933Z [command]/usr/bin/git sparse-checkout disable
+2027-01-01T18:57:46.9202811Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2027-01-01T18:57:46.9236218Z ##[group]Checking out the ref
+2027-01-01T18:57:46.9244824Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2027-01-01T18:57:46.9385350Z Switched to a new branch 'main'
+2027-01-01T18:57:46.9389626Z branch 'main' set up to track 'origin/main'.
+2027-01-01T18:57:46.9395074Z ##[endgroup]
+2027-01-01T18:57:46.9434171Z [command]/usr/bin/git log -1 --format=%H
+2027-01-01T18:57:46.9463148Z 2f6678bbe9e2f93ac0ffaca7c945892530824edd
+2027-01-01T18:57:46.9646133Z ##[group]Run deploy/virtax/"$TEST" --check
+2027-01-01T18:57:46.9646702Z [36;1mdeploy/virtax/"$TEST" --check[0m
+2027-01-01T18:57:46.9684023Z shell: /usr/bin/bash -e {0}
+2027-01-01T18:57:46.9684471Z env:
+2027-01-01T18:57:46.9684857Z   TEST: forks.sh
+2027-01-01T18:57:46.9685480Z   CASE: 
+2027-01-01T18:57:46.9686109Z   REGRAFT_SERVERS: ***
+2027-01-01T18:57:46.9693356Z   REGRAFT_CA: ***
+2027-01-01T18:57:46.9694098Z   REGRAFT_SECRET: ***
+2027-01-01T18:57:46.9697443Z   REGRAFT_CONTROL: ***
+2027-01-01T18:57:46.9697852Z ##[endgroup]
+2027-01-01T18:57:47.0005109Z == Reach every server from here
+2027-01-01T18:57:49.4797095Z PASS control-1 (2478 ms)
+2027-01-01T18:57:50.6372925Z PASS server-answers-1 (1157 ms)
+2027-01-01T18:57:50.6384719Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=610.57.04 cuda=13030
+2027-01-01T18:57:51.4700196Z PASS control-2 (831 ms)
+2027-01-01T18:57:51.9449661Z PASS server-answers-2 (474 ms)
+2027-01-01T18:57:51.9459509Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=610.57.04 cuda=13030
+2027-01-01T18:57:54.2541997Z PASS control-3 (2307 ms)
+2027-01-01T18:57:55.1373085Z PASS server-answers-3 (882 ms)
+2027-01-01T18:57:55.1382734Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=610.57.04 cuda=13030
+2027-01-01T18:57:55.1478154Z ##[group]Run sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+2027-01-01T18:57:55.1478737Z [36;1msudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL[0m
+2027-01-01T18:57:55.1515226Z shell: /usr/bin/bash -e {0}
+2027-01-01T18:57:55.1515532Z env:
+2027-01-01T18:57:55.1515791Z   TEST: forks.sh
+2027-01-01T18:57:55.1516057Z   CASE: 
+2027-01-01T18:57:55.1516324Z ##[endgroup]
+2027-01-01T18:59:53.6542934Z ##[group]Run deploy/virtax/install.sh "$RUNNER_TEMP/virtax"
+2027-01-01T18:59:53.6543355Z [36;1mdeploy/virtax/install.sh "$RUNNER_TEMP/virtax"[0m
+2027-01-01T18:59:53.6580452Z shell: /usr/bin/bash -e {0}
+2027-01-01T18:59:53.6580696Z env:
+2027-01-01T18:59:53.6580906Z   TEST: forks.sh
+2027-01-01T18:59:53.6581111Z   CASE: 
+2027-01-01T18:59:53.6581316Z ##[endgroup]
+2027-01-01T18:59:53.6690025Z == Virtax 0.1.27
+2027-01-01T18:59:54.8640675Z == Images
+2027-01-01T18:59:56.6210466Z mirror.gcr.io/library/registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+2027-01-01T19:00:16.5989359Z mirror.gcr.io/library/rust:1.101.0-bookworm@sha256:2c873f08f668851095c2df73442a1a3097ba696d5a3ad46b05b52b69cf6b2e19
+2027-01-01T19:00:18.1109669Z mirror.gcr.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
+2027-01-01T19:00:52.0202817Z sha256:5e3701834e237d9dbadec5fe7d357da448a73c499fadab1f55f129c60bd455e7
+2027-01-01T19:00:52.1812094Z sha256:419a98390433cce679fc6429a4d7807f8c43404f24972f946737623766b9c18f
+2027-01-01T19:00:54.2120731Z localhost:5000/regraft-machine:latest
+2027-01-01T19:00:54.3462098Z localhost:5000/regraft-guest:latest
+2027-01-01T19:01:00.9757808Z == Cluster
+2027-01-01T19:01:01.1111567Z Warning: Permanently added '127.0.0.1' (ED25519) to the list of known hosts.
+2027-01-01T19:01:02.2622379Z virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+2027-01-01T19:01:02.4873093Z virtax-install: target release 0.1.27 (the host module built on each worker from virtax-host-dkms_0.1.27_all.deb)
+2027-01-01T19:01:02.4876165Z virtax-install: running preflight checks over SSH...
+2027-01-01T19:01:02.7151025Z   ok: control-0 (regraft-virtax)
+2027-01-01T19:01:10.5945445Z   ok: worker-0 (regraft-virtax)
+2027-01-01T19:01:10.8032216Z   warning: regraft-virtax: the host forwards nothing unless a rule lets it (iptables' FORWARD policy is DROP, as Docker or ufw sets it, and FORWARD, or the DOCKER-USER it jumps to, has no rule of the two below's shapes letting 10.64.0.0/10 out and back before anything that may drop them), so machines reach nothing outside; let them, in Docker's chain for the host's own rules: iptables -I DOCKER-USER -s 10.64.0.0/10 -j ACCEPT; iptables -I DOCKER-USER -d 10.64.0.0/10 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT. Rules added so are gone at the host's next start unless kept (iptables-persistent, or the firewall's own files)
+2027-01-01T19:01:10.8494674Z virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.1.1.120:7400
+2027-01-01T19:01:10.8850186Z virtax-install: converging control node 'control-0' on regraft-virtax (control.toml missing, console.env missing, server release not installed, control binaries missing, virtax-control.service inactive, virtax-console.service inactive)...
+2027-01-01T19:01:16.3095071Z   virtax-node[control]: downloading virtax-server-linux-x86_64.tar.gz
+2027-01-01T19:01:16.3096593Z   virtax-node[control]: the single node's network is made
+2027-01-01T19:01:16.3097365Z   virtax-node[control]: virtax-control.service started
+2027-01-01T19:01:16.3098008Z   virtax-node[control]: virtax-console.service started
+2027-01-01T19:01:16.3297420Z virtax-install: minting operator API key on 'control-0'...
+2027-01-01T19:01:16.3476168Z   saved operator API key to ./.virtax-state/api-key
+2027-01-01T19:01:16.7957001Z virtax-install: connected to control plane leader control-0
+2027-01-01T19:01:16.8370612Z virtax-install: adding worker node 'worker-0' on regraft-virtax...
+2027-01-01T19:02:08.9770607Z   virtax-node[worker]: downloading manifest.json
+2027-01-01T19:02:08.9771439Z   virtax-node[worker]: downloading virtax-server-linux-x86_64.tar.gz
+2027-01-01T19:02:08.9772159Z   virtax-node[worker]: downloading virtax-host-dkms_0.1.27_all.deb
+2027-01-01T19:02:08.9787945Z   virtax-node[worker]: installing virtax-host-dkms_0.1.27_all.deb: DKMS builds the host module for kernel 7.0.0-1020-azure
+2027-01-01T19:02:08.9789547Z   virtax-node[worker]: the host module DKMS built for kernel 7.0.0-1020-azure is loaded: ABI 2, source 3e0e4824860261181ae1f0ac42622632d3787df7dc1b79e33959c40934783ec7
+2027-01-01T19:02:08.9795957Z   virtax-node[worker]: warning: kvm_amd has avic=N and CPU does not advertise avic/x2avic; skipping reload
+2027-01-01T19:02:08.9796953Z   virtax-node[worker]: this host forwards packets already: left as it is
+2027-01-01T19:02:08.9797724Z   virtax-node[worker]: downloading virtax-guest-x86_64.tar.gz
+2027-01-01T19:02:08.9809596Z   virtax-node[worker]: the single node's network is already up to date
+2027-01-01T19:02:08.9810431Z   virtax-node[worker]: virtax-storage and virtax-worker restarted
+2027-01-01T19:02:11.1109185Z   joined worker 'worker-0' to cluster
+2027-01-01T19:02:21.5729728Z   worker 'worker-0' is healthy and ready
+2027-01-01T19:02:21.6144148Z 
+2027-01-01T19:02:21.6144702Z Virtax 0.1.27 is up!
+2027-01-01T19:02:21.6145817Z   control nodes: 1
+2027-01-01T19:02:21.6146134Z   joined learners: 1
+2027-01-01T19:02:21.6149554Z   state directory: ./.virtax-state
+2027-01-01T19:02:21.6150148Z   operator API key: ./.virtax-state/api-key
+2027-01-01T19:02:21.6150738Z   control API for callers: 10.1.1.120:7400
+2027-01-01T19:02:21.6151319Z   web console: http://10.255.255.251:7480
+2027-01-01T19:02:21.6607319Z Ready. Run: source /home/runner/work/_temp/virtax/env.sh
+2027-01-01T19:02:21.6646268Z ##[group]Run source "$RUNNER_TEMP/virtax/env.sh"
+2027-01-01T19:02:21.6646822Z [36;1msource "$RUNNER_TEMP/virtax/env.sh"[0m
+2027-01-01T19:02:21.6647176Z [36;1mdeploy/virtax/"$TEST" $CASE[0m
+2027-01-01T19:02:21.6681834Z shell: /usr/bin/bash -e {0}
+2027-01-01T19:02:21.6682069Z env:
+2027-01-01T19:02:21.6682266Z   TEST: forks.sh
+2027-01-01T19:02:21.6682470Z   CASE: 
+2027-01-01T19:02:21.6682991Z   REGRAFT_SERVERS: ***
+2027-01-01T19:02:21.6687129Z   REGRAFT_CA: ***
+2027-01-01T19:02:21.6687440Z   REGRAFT_SECRET: ***
+2027-01-01T19:02:21.6689225Z   REGRAFT_CONTROL: ***
+2027-01-01T19:02:21.6689437Z ##[endgroup]
+2027-01-01T19:02:21.6984542Z == Reach every server from here
+2027-01-01T19:02:24.1178534Z PASS control-1 (2419 ms)
+2027-01-01T19:02:25.2461444Z PASS server-answers-1 (1128 ms)
+2027-01-01T19:02:25.2472429Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=610.57.04 cuda=13030
+2027-01-01T19:02:26.0872227Z PASS control-2 (839 ms)
+2027-01-01T19:02:26.5594451Z PASS server-answers-2 (472 ms)
+2027-01-01T19:02:26.5605588Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=610.57.04 cuda=13030
+2027-01-01T19:02:28.8443528Z PASS control-3 (2283 ms)
+2027-01-01T19:02:29.7392774Z PASS server-answers-3 (894 ms)
+2027-01-01T19:02:29.7403782Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=610.57.04 cuda=13030
+2027-01-01T19:02:29.7444641Z 
+2027-01-01T19:02:29.7444997Z === An undisturbed run to compare with
+2027-01-01T19:02:29.7510716Z PASS network (6 ms)
+2027-01-01T19:02:29.7578758Z PASS store (4 ms)
+2027-01-01T19:02:29.7647261Z PASS secret-ca (4 ms)
+2027-01-01T19:02:29.7696052Z PASS secret (4 ms)
+2027-01-01T19:02:29.7745444Z PASS disk (4 ms)
+2027-01-01T19:02:33.0804215Z PASS disk-ready (3303 ms)
+2027-01-01T19:02:34.0087679Z PASS create (925 ms)
+2027-01-01T19:02:34.0110190Z $ ls /dev/nvidia*    # in the machine
+2027-01-01T19:02:34.0277264Z ls: cannot access '/dev/nvidia*': No such file or directory
+2027-01-01T19:04:24.5306401Z PASS undisturbed (110500 ms)
+2027-01-01T19:04:24.5375699Z gpu: NVIDIA GeForce RTX 3090, CUDA 13.3
+2027-01-01T19:04:24.5376063Z model: 4 layers, width 160, 5 heads, 1260960 parameters
+2027-01-01T19:04:24.5376356Z gpu memory: 37.6 MB
+2027-01-01T19:04:24.5385834Z step 3000 loss 1.156070
+2027-01-01T19:04:24.5386152Z done: 5043840 bytes written
+2027-01-01T19:04:24.5386499Z ended 0
+2027-01-01T19:04:24.5645088Z 
+2027-01-01T19:04:24.5645728Z === Case: hooks
+2027-01-01T19:04:26.9881802Z PASS start-1 (2423 ms)
+2027-01-01T19:04:27.8291242Z PASS start-2 (840 ms)
+2027-01-01T19:04:27.8353033Z PASS network (6 ms)
+2027-01-01T19:04:27.8421162Z PASS store (4 ms)
+2027-01-01T19:04:27.8491996Z PASS secret-ca (5 ms)
+2027-01-01T19:04:27.8539192Z PASS secret (4 ms)
+2027-01-01T19:04:27.8591797Z PASS disk (5 ms)
+2027-01-01T19:04:27.8666476Z PASS disk-ready (5 ms)
+2027-01-01T19:04:28.8356680Z PASS create (964 ms)
+2027-01-01T19:04:31.6990488Z     step 1 loss 4.789966
+2027-01-01T19:04:32.0130243Z     step 10 loss 3.909536
+2027-01-01T19:04:32.3235238Z     step 20 loss 3.531059
+2027-01-01T19:04:32.6334577Z     step 30 loss 3.169019
+2027-01-01T19:04:32.9432536Z     step 40 loss 2.819464
+2027-01-01T19:04:33.2540456Z     step 50 loss 2.556945
+2027-01-01T19:04:39.8200900Z     step 60 loss 2.415358
+2027-01-01T19:04:40.6355730Z     step 70 loss 2.370283
+2027-01-01T19:04:41.1024440Z     step 80 loss 2.274225
+2027-01-01T19:04:41.4963384Z     step 90 loss 2.235912
+2027-01-01T19:04:41.8062720Z     step 100 loss 2.110012
+2027-01-01T19:04:42.1156586Z     step 110 loss 2.005413
+2027-01-01T19:04:42.4286243Z     step 120 loss 1.808994
+2027-01-01T19:04:42.7398172Z     step 130 loss 1.755138
+2027-01-01T19:04:43.0505281Z     step 140 loss 1.738125
+2027-01-01T19:04:43.3607347Z     step 150 loss 1.697924
+2027-01-01T19:04:43.6709086Z     step 160 loss 1.654542
+2027-01-01T19:04:43.9819360Z     step 170 loss 1.647124
+2027-01-01T19:04:44.2923505Z     step 180 loss 1.617412
+2027-01-01T19:04:44.6041417Z     step 190 loss 1.607832
+2027-01-01T19:04:44.9142598Z     step 200 loss 1.653805
+2027-01-01T19:04:45.2242104Z     step 210 loss 1.596760
+2027-01-01T19:04:45.5392263Z     step 220 loss 1.600458
+2027-01-01T19:04:45.8456017Z     step 230 loss 1.564947
+2027-01-01T19:04:46.1573011Z     step 240 loss 1.549945
+2027-01-01T19:04:46.4681093Z     step 250 loss 1.582141
+2027-01-01T19:04:46.7794636Z     step 260 loss 1.605940
+2027-01-01T19:04:47.0897462Z     step 270 loss 1.599245
+2027-01-01T19:04:47.3999782Z     step 280 loss 1.613575
+2027-01-01T19:04:47.7115833Z     step 290 loss 1.620296
+2027-01-01T19:04:48.0224407Z     step 300 loss 1.549171
+2027-01-01T19:04:48.3018551Z PASS trains (19463 ms)
+2027-01-01T19:04:48.3020175Z == Kill server 1
+2027-01-01T19:04:48.3348312Z     step 310 loss 1.557489
+2027-01-01T19:04:48.6471038Z     step 320 loss 1.538519
+2027-01-01T19:04:48.9573780Z     step 330 loss 1.610027
+2027-01-01T19:04:49.2683910Z     step 340 loss 1.577976
+2027-01-01T19:04:49.5801276Z     step 350 loss 1.599411
+2027-01-01T19:04:49.8918289Z     step 360 loss 1.590035
+2027-01-01T19:04:50.2016551Z     step 370 loss 1.597077
+2027-01-01T19:04:50.5144363Z     step 380 loss 1.554863
+2027-01-01T19:04:50.7651745Z PASS kill-1 (2463 ms)
+2027-01-01T19:04:50.7758490Z     {"event":"server_lost","t_ms":22313,"reason":"connection closed"}
+2027-01-01T19:04:57.0791366Z     {"event":"rebuilt","t_ms":28615,"server":"***","connect_ms":388,"restore_ms":1741,"replay_ms":4172,"entries":38973}
+2027-01-01T19:04:57.1310358Z     step 390 loss 1.552071
+2027-01-01T19:04:57.4031273Z     step 400 loss 1.553746
+2027-01-01T19:04:57.4051706Z PASS goes-on-on-server-2 (6639 ms)
+2027-01-01T19:04:57.4140187Z recovered in 6.3 s: connect 0.4, restore 1.7, replay 4.2 for 38973 entries (connection closed)
+2027-01-01T19:04:57.5759090Z     step 410 loss 1.546413
+2027-01-01T19:04:57.7517541Z     step 420 loss 1.546243
+2027-01-01T19:04:57.9276217Z     step 430 loss 1.544925
+2027-01-01T19:04:58.1027172Z     step 440 loss 1.558534
+2027-01-01T19:04:58.2778840Z     step 450 loss 1.538231
+2027-01-01T19:04:58.4529598Z     step 460 loss 1.568817
+2027-01-01T19:04:58.6291101Z     step 470 loss 1.539579
+2027-01-01T19:04:58.8044613Z     step 480 loss 1.568102
+2027-01-01T19:04:58.9828914Z     step 490 loss 1.584043
+2027-01-01T19:04:59.1558834Z     step 500 loss 1.516635
+2027-01-01T19:04:59.3311227Z     step 510 loss 1.605676
+2027-01-01T19:04:59.4739085Z PASS trains-there (2059 ms)
+2027-01-01T19:04:59.4742989Z == Take a point, and kill server 2
+2027-01-01T19:04:59.4804751Z PASS capture (5 ms)
+2027-01-01T19:04:59.4860661Z     {"event":"server_lost","t_ms":31022,"reason":"closed by a hook"}
+2027-01-01T19:05:00.5052410Z PASS point-ready (1023 ms)
+2027-01-01T19:05:00.5101131Z PASS point (4 ms)
+2027-01-01T19:05:00.5645923Z PASS original-hears-before-capture (54 ms)
+2027-01-01T19:05:01.4535948Z PASS kill-2 (888 ms)
+2027-01-01T19:05:01.4615497Z PASS copy-fork-1 (5 ms)
+2027-01-01T19:05:01.6032112Z PASS fork-1 (138 ms)
+2027-01-01T19:05:01.6336842Z PASS fork-1-hears-after-start (27 ms)
+2027-01-01T19:05:01.6424583Z PASS copy-fork-2 (6 ms)
+2027-01-01T19:05:01.8441267Z PASS fork-2 (199 ms)
+2027-01-01T19:05:01.8718113Z PASS fork-2-hears-after-start (24 ms)
+2027-01-01T19:05:01.8798730Z PASS copy-fork-3 (6 ms)
+2027-01-01T19:05:02.0391670Z PASS fork-3 (155 ms)
+2027-01-01T19:05:02.0631670Z PASS fork-3-hears-after-start (21 ms)
+2027-01-01T19:05:02.0704854Z PASS copy-fork-4 (5 ms)
+2027-01-01T19:05:02.2186616Z PASS fork-4 (145 ms)
+2027-01-01T19:05:02.2483932Z PASS fork-4-hears-after-start (27 ms)
+2027-01-01T19:05:02.2485289Z == Every copy must end with the weights of the undisturbed run
+2027-01-01T19:05:54.2184019Z     {"event":"rebuilt","t_ms":85678,"server":"***","connect_ms":752,"restore_ms":31961,"replay_ms":19881,"entries":54326}
+2027-01-01T19:05:54.3726443Z     step 520 loss 1.563538
+2027-01-01T19:05:55.1442817Z     step 530 loss 1.523700
+2027-01-01T19:05:55.7036729Z     step 540 loss 1.525543
+2027-01-01T19:05:56.2598408Z     step 550 loss 1.497564
+2027-01-01T19:05:56.8056986Z     step 560 loss 1.554380
+2027-01-01T19:05:57.2471296Z     step 570 loss 1.468586
+2027-01-01T19:05:57.6059043Z     step 580 loss 1.527910
+2027-01-01T19:05:58.1088540Z     step 590 loss 1.505235
+2027-01-01T19:05:58.5882333Z     step 600 loss 1.488516
+2027-01-01T19:05:59.0698415Z     step 610 loss 1.502966
+2027-01-01T19:05:59.5660248Z     step 620 loss 1.516332
+2027-01-01T19:06:00.0878684Z     step 630 loss 1.571725
+2027-01-01T19:06:00.6183616Z     step 640 loss 1.470917
+2027-01-01T19:06:01.1431835Z     step 650 loss 1.493928
+2027-01-01T19:06:01.6934670Z     step 660 loss 1.495631
+2027-01-01T19:06:02.2589668Z     step 670 loss 1.476516
+2027-01-01T19:06:02.7952391Z     step 680 loss 1.473874
+2027-01-01T19:06:03.2988972Z     step 690 loss 1.469946
+2027-01-01T19:06:03.7855084Z     step 700 loss 1.490608
+2027-01-01T19:06:04.2979606Z     step 710 loss 1.515685
+2027-01-01T19:06:04.8044217Z     step 720 loss 1.456665
+2027-01-01T19:06:05.3002991Z     step 730 loss 1.468435
+2027-01-01T19:06:05.8157935Z     step 740 loss 1.448702
+2027-01-01T19:06:06.3365826Z     step 750 loss 1.489628
+2027-01-01T19:06:06.8315945Z     step 760 loss 1.426952
+2027-01-01T19:06:07.3123379Z     step 770 loss 1.449480
+2027-01-01T19:06:07.7996736Z     step 780 loss 1.482921
+2027-01-01T19:06:08.3032668Z     step 790 loss 1.446343
+2027-01-01T19:06:08.7849227Z     step 800 loss 1.419671
+2027-01-01T19:06:09.1929890Z     step 810 loss 1.429870
+2027-01-01T19:06:09.4762322Z     step 820 loss 1.468859
+2027-01-01T19:06:09.7560714Z     step 830 loss 1.402895
+2027-01-01T19:06:10.0450861Z     step 840 loss 1.419067
+2027-01-01T19:06:10.3888848Z     step 850 loss 1.404812
+2027-01-01T19:06:10.7635456Z     step 860 loss 1.359108
+2027-01-01T19:06:11.2683319Z     step 870 loss 1.429784
+2027-01-01T19:06:11.7590534Z     step 880 loss 1.412970
+2027-01-01T19:06:12.2947711Z     step 890 loss 1.431733
+2027-01-01T19:06:12.8119770Z     step 900 loss 1.371389
+2027-01-01T19:06:13.3185910Z     step 910 loss 1.351465
+2027-01-01T19:06:14.0197717Z     step 920 loss 1.374764
+2027-01-01T19:06:14.6423269Z     step 930 loss 1.382236
+2027-01-01T19:06:15.3910158Z     step 940 loss 1.396035
+2027-01-01T19:06:15.8695486Z     step 950 loss 1.346720
+2027-01-01T19:06:16.3148779Z     step 960 loss 1.377257
+2027-01-01T19:06:16.8231927Z     step 970 loss 1.374579
+2027-01-01T19:06:17.4336615Z     step 980 loss 1.374112
+2027-01-01T19:06:17.9574529Z     step 990 loss 1.385476
+2027-01-01T19:06:18.3990349Z     step 1000 loss 1.327630
+2027-01-01T19:06:18.7792869Z     step 1010 loss 1.331143
+2027-01-01T19:06:19.2157170Z     step 1020 loss 1.345689
+2027-01-01T19:06:19.6725131Z     step 1030 loss 1.307458
+2027-01-01T19:06:20.1283601Z     step 1040 loss 1.317862
+2027-01-01T19:06:20.5760862Z     step 1050 loss 1.323399
+2027-01-01T19:06:21.0583735Z     step 1060 loss 1.348331
+2027-01-01T19:06:21.4959939Z     step 1070 loss 1.342624
+2027-01-01T19:06:21.9287104Z     step 1080 loss 1.259952
+2027-01-01T19:06:22.4459076Z     step 1090 loss 1.243482
+2027-01-01T19:06:23.0175255Z     step 1100 loss 1.265239
+2027-01-01T19:06:23.5181763Z     step 1110 loss 1.263159
+2027-01-01T19:06:23.9691668Z     step 1120 loss 1.311711
+2027-01-01T19:06:24.4053043Z     step 1130 loss 1.306273
+2027-01-01T19:06:24.8706384Z     step 1140 loss 1.364934
+2027-01-01T19:06:25.3590791Z     step 1150 loss 1.408880
+2027-01-01T19:06:25.8455991Z     step 1160 loss 1.228138
+2027-01-01T19:06:26.3253736Z     step 1170 loss 1.269260
+2027-01-01T19:06:26.7868415Z     step 1180 loss 1.278719
+2027-01-01T19:06:27.2644585Z     step 1190 loss 1.236717
+2027-01-01T19:06:27.7809664Z     step 1200 loss 1.236019
+2027-01-01T19:06:28.3471291Z     step 1210 loss 1.239209
+2027-01-01T19:06:28.8411190Z     step 1220 loss 1.251668
+2027-01-01T19:06:29.3160467Z     step 1230 loss 1.173678
+2027-01-01T19:06:29.8025281Z     step 1240 loss 1.250665
+2027-01-01T19:06:30.3063551Z     step 1250 loss 1.254116
+2027-01-01T19:06:30.7937145Z     step 1260 loss 1.215633
+2027-01-01T19:06:31.2696622Z     step 1270 loss 1.200727
+2027-01-01T19:06:31.7787059Z     step 1280 loss 1.227435
+2027-01-01T19:06:32.2855419Z     step 1290 loss 1.242393
+2027-01-01T19:06:32.9399324Z     step 1300 loss 1.247140
+2027-01-01T19:06:33.3982652Z     step 1310 loss 1.160298
+2027-01-01T19:06:34.1258248Z     step 1320 loss 1.150097
+2027-01-01T19:06:34.8986688Z     step 1330 loss 1.184106
+2027-01-01T19:06:35.4773598Z     step 1340 loss 1.233860
+2027-01-01T19:06:36.1431871Z     step 1350 loss 1.184501
+2027-01-01T19:06:36.7226028Z     step 1360 loss 1.126361
+2027-01-01T19:06:37.2332099Z     step 1370 loss 1.190915
+2027-01-01T19:06:37.8657647Z     step 1380 loss 1.225466
+2027-01-01T19:06:38.3939448Z     step 1390 loss 1.182604
+2027-01-01T19:06:38.9621227Z     step 1400 loss 1.193576
+2027-01-01T19:06:39.5807040Z     step 1410 loss 1.221555
+2027-01-01T19:06:40.0881368Z     step 1420 loss 1.209975
+2027-01-01T19:06:40.6206305Z     step 1430 loss 1.202707
+2027-01-01T19:06:41.2080750Z     step 1440 loss 1.195037
+2027-01-01T19:06:46.1390052Z     step 1450 loss 1.178984
+2027-01-01T19:06:47.0738314Z     step 1460 loss 1.134260
+2027-01-01T19:06:47.7171371Z     step 1470 loss 1.121482
+2027-01-01T19:06:48.3559297Z     step 1480 loss 1.230137
+2027-01-01T19:06:48.9942592Z     step 1490 loss 1.143753
+2027-01-01T19:06:49.6352841Z     step 1500 loss 1.252776
+2027-01-01T19:06:50.2779427Z     step 1510 loss 1.224979
+2027-01-01T19:06:51.0536427Z     step 1520 loss 1.215790
+2027-01-01T19:06:51.8204642Z     step 1530 loss 1.175742
+2027-01-01T19:06:52.4628752Z     step 1540 loss 1.190732
+2027-01-01T19:06:53.0929850Z     step 1550 loss 1.308455
+2027-01-01T19:06:53.7129156Z     step 1560 loss 1.210839
+2027-01-01T19:06:54.3223871Z     step 1570 loss 1.256906
+2027-01-01T19:06:54.9576898Z     step 1580 loss 1.183184
+2027-01-01T19:06:55.5906038Z     step 1590 loss 1.176038
+2027-01-01T19:06:56.2259067Z     step 1600 loss 1.275893
+2027-01-01T19:06:56.8571017Z     step 1610 loss 1.156688
+2027-01-01T19:06:57.4841500Z     step 1620 loss 1.193653
+2027-01-01T19:06:58.0983662Z     step 1630 loss 1.137730
+2027-01-01T19:06:58.7180547Z     step 1640 loss 1.156655
+2027-01-01T19:06:59.3372103Z     step 1650 loss 1.202394
+2027-01-01T19:06:59.9424659Z     step 1660 loss 1.192631
+2027-01-01T19:07:00.4500454Z     step 1670 loss 1.215455
+2027-01-01T19:07:01.1174438Z     step 1680 loss 1.170118
+2027-01-01T19:07:01.7525951Z     step 1690 loss 1.158216
+2027-01-01T19:07:02.3359321Z     step 1700 loss 1.219922
+2027-01-01T19:07:02.9338218Z     step 1710 loss 1.252127
+2027-01-01T19:07:03.4377970Z     step 1720 loss 1.150512
+2027-01-01T19:07:04.0421070Z     step 1730 loss 1.185610
+2027-01-01T19:07:04.7009686Z     step 1740 loss 1.260499
+2027-01-01T19:07:05.2751881Z     step 1750 loss 1.176557
+2027-01-01T19:07:05.7996077Z     step 1760 loss 1.269012
+2027-01-01T19:07:06.3578049Z     step 1770 loss 1.275824
+2027-01-01T19:07:06.9486350Z     step 1780 loss 1.221508
+2027-01-01T19:07:07.5046282Z     step 1790 loss 1.265251
+2027-01-01T19:07:08.0409730Z     step 1800 loss 1.169047
+2027-01-01T19:07:08.6300092Z     step 1810 loss 1.220290
+2027-01-01T19:07:09.1987031Z     step 1820 loss 1.133148
+2027-01-01T19:07:09.7071908Z     step 1830 loss 1.099532
+2027-01-01T19:07:10.3079030Z     step 1840 loss 1.142087
+2027-01-01T19:07:11.3297042Z     step 1850 loss 1.144992
+2027-01-01T19:07:12.1965315Z     step 1860 loss 1.191416
+2027-01-01T19:07:13.0627123Z     step 1870 loss 1.138318
+2027-01-01T19:07:14.5641910Z     step 1880 loss 1.187763
+2027-01-01T19:07:16.8873015Z     step 1890 loss 1.190180
+2027-01-01T19:07:19.1660846Z     step 1900 loss 1.200747
+2027-01-01T19:07:20.8640095Z     step 1910 loss 1.136121
+2027-01-01T19:07:22.3146858Z     step 1920 loss 1.136580
+2027-01-01T19:07:24.6365706Z     step 1930 loss 1.170683
+2027-01-01T19:07:27.8067101Z     step 1940 loss 1.220803
+2027-01-01T19:07:31.5557181Z     step 1950 loss 1.185944
+2027-01-01T19:07:33.7259023Z     step 1960 loss 1.163561
+2027-01-01T19:07:35.4266202Z     step 1970 loss 1.136560
+2027-01-01T19:07:37.1017708Z     step 1980 loss 1.208104
+2027-01-01T19:07:38.6224804Z     step 1990 loss 1.142835
+2027-01-01T19:07:40.7936716Z     step 2000 loss 1.168931
+2027-01-01T19:07:43.9850061Z     step 2010 loss 1.160277
+2027-01-01T19:07:46.5747259Z     step 2020 loss 1.182534
+2027-01-01T19:07:48.7451488Z     step 2030 loss 1.240253
+2027-01-01T19:07:50.2601354Z     step 2040 loss 1.181139
+2027-01-01T19:07:51.4869258Z     step 2050 loss 1.265890
+2027-01-01T19:07:52.5624205Z     step 2060 loss 1.166594
+2027-01-01T19:07:53.4810616Z     step 2070 loss 1.159798
+2027-01-01T19:07:54.5893220Z     step 2080 loss 1.135030
+2027-01-01T19:07:55.6843479Z     step 2090 loss 1.132168
+2027-01-01T19:07:57.0515592Z     step 2100 loss 1.157303
+2027-01-01T19:07:58.1576187Z     step 2110 loss 1.179435
+2027-01-01T19:07:59.2569863Z     step 2120 loss 1.195539
+2027-01-01T19:08:00.3200396Z     step 2130 loss 1.171812
+2027-01-01T19:08:01.2442610Z     step 2140 loss 1.177835
+2027-01-01T19:08:02.0209988Z     step 2150 loss 1.097169
+2027-01-01T19:08:02.9393417Z     step 2160 loss 1.234410
+2027-01-01T19:08:03.8562449Z     step 2170 loss 1.199871
+2027-01-01T19:08:04.6307372Z     step 2180 loss 1.131306
+2027-01-01T19:08:05.5576599Z     step 2190 loss 1.222613
+2027-01-01T19:08:06.6657697Z     step 2200 loss 1.182212
+2027-01-01T19:08:07.9889110Z     step 2210 loss 1.119361
+2027-01-01T19:08:09.3586969Z     step 2220 loss 1.142657
+2027-01-01T19:08:10.5860073Z     step 2230 loss 1.165001
+2027-01-01T19:08:11.6616473Z     step 2240 loss 1.159417
+2027-01-01T19:08:17.2142817Z     step 2250 loss 1.121973
+2027-01-01T19:08:18.1418815Z     step 2260 loss 1.193073
+2027-01-01T19:08:18.9326950Z     step 2270 loss 1.148806
+2027-01-01T19:08:19.5704740Z     step 2280 loss 1.122013
+2027-01-01T19:08:20.2084678Z     step 2290 loss 1.155116
+2027-01-01T19:08:20.7302539Z     step 2300 loss 1.126460
+2027-01-01T19:08:21.2361319Z     step 2310 loss 1.142028
+2027-01-01T19:08:21.7127229Z     step 2320 loss 1.169697
+2027-01-01T19:08:22.0795058Z     step 2330 loss 1.159568
+2027-01-01T19:08:22.4738251Z     step 2340 loss 1.121748
+2027-01-01T19:08:22.9417170Z     step 2350 loss 1.183172
+2027-01-01T19:08:23.3465443Z     step 2360 loss 1.189246
+2027-01-01T19:08:23.7398168Z     step 2370 loss 1.168908
+2027-01-01T19:08:24.1208143Z     step 2380 loss 1.200133
+2027-01-01T19:08:24.5101904Z     step 2390 loss 1.141754
+2027-01-01T19:08:24.9058173Z     step 2400 loss 1.088454
+2027-01-01T19:08:25.2984107Z     step 2410 loss 1.124821
+2027-01-01T19:08:25.6912864Z     step 2420 loss 1.126704
+2027-01-01T19:08:26.0605552Z     step 2430 loss 1.172920
+2027-01-01T19:08:26.4578800Z     step 2440 loss 1.158499
+2027-01-01T19:08:26.8499613Z     step 2450 loss 1.146381
+2027-01-01T19:08:27.2397087Z     step 2460 loss 1.109598
+2027-01-01T19:08:27.6236703Z     step 2470 loss 1.136943
+2027-01-01T19:08:27.9946871Z     step 2480 loss 1.188868
+2027-01-01T19:08:28.3753675Z     step 2490 loss 1.155287
+2027-01-01T19:08:28.7403004Z     step 2500 loss 1.170792
+2027-01-01T19:08:29.1123459Z     step 2510 loss 1.225296
+2027-01-01T19:08:29.4855112Z     step 2520 loss 1.177600
+2027-01-01T19:08:30.0451639Z     step 2530 loss 1.151118
+2027-01-01T19:08:30.3862700Z     step 2540 loss 1.179026
+2027-01-01T19:08:30.7657881Z     step 2550 loss 1.180649
+2027-01-01T19:08:31.1417355Z     step 2560 loss 1.171046
+2027-01-01T19:08:31.5215520Z     step 2570 loss 1.117446
+2027-01-01T19:08:31.8915287Z     step 2580 loss 1.165887
+2027-01-01T19:08:32.2737228Z     step 2590 loss 1.156031
+2027-01-01T19:08:32.6507333Z     step 2600 loss 1.167153
+2027-01-01T19:08:33.0297145Z     step 2610 loss 1.155305
+2027-01-01T19:08:33.4098811Z     step 2620 loss 1.200826
+2027-01-01T19:08:33.7790539Z     step 2630 loss 1.197564
+2027-01-01T19:08:34.1485090Z     step 2640 loss 1.166044
+2027-01-01T19:08:34.5205310Z     step 2650 loss 1.206535
+2027-01-01T19:08:34.8410771Z     step 2660 loss 1.231692
+2027-01-01T19:08:35.2096014Z     step 2670 loss 1.223303
+2027-01-01T19:08:35.5598558Z     step 2680 loss 1.196227
+2027-01-01T19:08:36.0933497Z     step 2690 loss 1.113322
+2027-01-01T19:08:36.4828638Z     step 2700 loss 1.193247
+2027-01-01T19:08:36.8713560Z     step 2710 loss 1.097913
+2027-01-01T19:08:37.2610228Z     step 2720 loss 1.158787
+2027-01-01T19:08:37.6401067Z     step 2730 loss 1.087935
+2027-01-01T19:08:37.9930756Z     step 2740 loss 1.150768
+2027-01-01T19:08:38.4036115Z     step 2750 loss 1.181807
+2027-01-01T19:08:38.7898437Z     step 2760 loss 1.097367
+2027-01-01T19:08:39.1937998Z     step 2770 loss 1.151724
+2027-01-01T19:08:39.5879615Z     step 2780 loss 1.134287
+2027-01-01T19:08:39.9195540Z     step 2790 loss 1.143121
+2027-01-01T19:08:40.3177041Z     step 2800 loss 1.090628
+2027-01-01T19:08:40.7023567Z     step 2810 loss 1.029831
+2027-01-01T19:08:41.0699706Z     step 2820 loss 1.219236
+2027-01-01T19:08:41.4133474Z     step 2830 loss 1.146427
+2027-01-01T19:08:41.8018255Z     step 2840 loss 1.134466
+2027-01-01T19:08:42.1971089Z     step 2850 loss 1.250337
+2027-01-01T19:08:42.6920481Z     step 2860 loss 1.221780
+2027-01-01T19:08:43.0957043Z     step 2870 loss 1.142467
+2027-01-01T19:08:43.5069082Z     step 2880 loss 1.196127
+2027-01-01T19:08:43.9134730Z     step 2890 loss 1.245623
+2027-01-01T19:08:44.2195427Z     step 2900 loss 1.232241
+2027-01-01T19:08:44.7906013Z     step 2910 loss 1.156917
+2027-01-01T19:08:45.2138663Z     step 2920 loss 1.194318
+2027-01-01T19:08:45.6421328Z     step 2930 loss 1.188367
+2027-01-01T19:08:45.9851874Z     step 2940 loss 1.117438
+2027-01-01T19:08:46.4081226Z     step 2950 loss 1.248345
+2027-01-01T19:08:47.1632595Z     step 2960 loss 1.144020
+2027-01-01T19:08:47.6342961Z     step 2970 loss 1.197417
+2027-01-01T19:08:48.0984550Z     step 2980 loss 1.155085
+2027-01-01T19:08:48.4583979Z     step 2990 loss 1.151932
+2027-01-01T19:08:48.8829619Z     step 3000 loss 1.156070
+2027-01-01T19:08:50.9181123Z PASS original-has-the-same-weights (228669 ms)
+2027-01-01T19:08:50.9189046Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+2027-01-01T19:08:50.9273210Z recovered in 6.3 s: connect 0.4, restore 1.7, replay 4.2 for 38973 entries (connection closed)
+2027-01-01T19:08:50.9273716Z recovered in 54.7 s: connect 0.8, restore 32.0, replay 19.9 for 54326 entries (closed by a hook)
+2027-01-01T19:08:50.9353126Z PASS original-on-server-3 (7 ms)
+2027-01-01T19:08:50.9835849Z PASS fork-1-has-the-same-weights (47 ms)
+2027-01-01T19:08:50.9845193Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+2027-01-01T19:08:50.9943813Z recovered in 6.3 s: connect 0.4, restore 1.7, replay 4.2 for 38973 entries (connection closed)
+2027-01-01T19:08:50.9945122Z recovered in 52.6 s: connect 0.7, restore 35.3, replay 16.4 for 54326 entries (closed by a hook)
+2027-01-01T19:08:51.0032964Z PASS fork-1-on-server-3 (8 ms)
+2027-01-01T19:08:51.0620705Z PASS fork-1-copied-connection-unused (58 ms)
+2027-01-01T19:08:51.0631042Z pause 2.16 s, next longest 0.13 s, not open in the fork
+2027-01-01T19:12:58.3418763Z PASS fork-2-has-the-same-weights (247277 ms)
+2027-01-01T19:12:58.3427118Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+2027-01-01T19:12:58.3522024Z recovered in 6.3 s: connect 0.4, restore 1.7, replay 4.2 for 38973 entries (connection closed)
+2027-01-01T19:12:58.3522753Z recovered in 250.9 s: connect 0.6, restore 190.6, replay 35.1 for 54326 entries (closed by a hook)
+2027-01-01T19:12:58.3625339Z PASS fork-2-on-server-3 (9 ms)
+2027-01-01T19:12:58.4121519Z PASS fork-2-copied-connection-unused (49 ms)
+2027-01-01T19:12:58.4131597Z pause 2.38 s, next longest 0.13 s, not open in the fork
+2027-01-01T19:24:31.1202863Z PASS fork-3-has-the-same-weights (692706 ms)
+2027-01-01T19:24:31.1211141Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+2027-01-01T19:24:31.1289278Z recovered in 6.3 s: connect 0.4, restore 1.7, replay 4.2 for 38973 entries (connection closed)
+2027-01-01T19:24:31.1290259Z recovered in 576.8 s: connect 1.1, restore 485.8, replay 89.7 for 54326 entries (closed by a hook)
+2027-01-01T19:24:31.1394324Z PASS fork-3-on-server-3 (10 ms)
+2027-01-01T19:24:31.2321265Z PASS fork-3-copied-connection-unused (92 ms)
+2027-01-01T19:24:31.2332481Z pause 2.58 s, next longest 0.13 s, not open in the fork
+2027-01-01T19:24:31.2752640Z PASS fork-4-has-the-same-weights (41 ms)
+2027-01-01T19:24:31.2759652Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+2027-01-01T19:24:31.2838877Z recovered in 6.3 s: connect 0.4, restore 1.7, replay 4.2 for 38973 entries (connection closed)
+2027-01-01T19:24:31.2839694Z recovered in 55.1 s: connect 0.6, restore 37.4, replay 17.0 for 54326 entries (closed by a hook)
+2027-01-01T19:24:31.2927784Z PASS fork-4-on-server-3 (8 ms)
+2027-01-01T19:24:31.4138240Z PASS fork-4-copied-connection-unused (120 ms)
+2027-01-01T19:24:31.4148441Z pause 2.78 s, next longest 0.11 s, not open in the fork
+2027-01-01T19:24:31.4149889Z SHA-256 of the weights
+2027-01-01T19:24:31.4150425Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  undisturbed run
+2027-01-01T19:24:31.4361299Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  original
+2027-01-01T19:24:31.4550773Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 1
+2027-01-01T19:24:31.4735145Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 2
+2027-01-01T19:24:31.4913825Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 3
+2027-01-01T19:24:31.5092539Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 4
+2027-01-01T19:24:31.5465841Z 
+2027-01-01T19:24:31.5466727Z === Case: no-hooks
+2027-01-01T19:24:34.0817789Z PASS start-1 (2535 ms)
+2027-01-01T19:24:35.0620703Z PASS start-2 (980 ms)
+2027-01-01T19:24:35.0679955Z PASS network (5 ms)
+2027-01-01T19:24:35.0747389Z PASS store (4 ms)
+2027-01-01T19:24:35.0816709Z PASS secret-ca (5 ms)
+2027-01-01T19:24:35.0861697Z PASS secret (4 ms)
+2027-01-01T19:24:35.0909785Z PASS disk (4 ms)
+2027-01-01T19:24:35.0993313Z PASS disk-ready (5 ms)
+2027-01-01T19:24:35.8519421Z PASS create (750 ms)
+2027-01-01T19:24:55.3006737Z PASS trains (19445 ms)
+2027-01-01T19:24:55.3007198Z == Kill server 1
+2027-01-01T19:24:57.7883741Z PASS kill-1 (2488 ms)
+2027-01-01T19:25:04.4362742Z PASS goes-on-on-server-2 (6647 ms)
+2027-01-01T19:25:04.4450330Z recovered in 6.6 s: connect 0.4, restore 2.0, replay 4.2 for 38973 entries (connection closed)
+2027-01-01T19:25:06.5007200Z PASS trains-there (2055 ms)
+2027-01-01T19:25:06.5011613Z == Take a point, and kill server 2
+2027-01-01T19:25:06.5075448Z PASS capture (6 ms)
+2027-01-01T19:25:07.5069563Z PASS point-ready (996 ms)
+2027-01-01T19:25:07.5120390Z PASS point (5 ms)
+2027-01-01T19:25:08.3915115Z PASS kill-2 (879 ms)
+2027-01-01T19:25:08.4010846Z PASS copy-fork-1 (6 ms)
+2027-01-01T19:25:08.5083648Z PASS fork-1 (105 ms)
+2027-01-01T19:25:08.5185713Z PASS copy-fork-2 (5 ms)
+2027-01-01T19:25:08.6306046Z PASS fork-2 (109 ms)
+2027-01-01T19:25:08.6451480Z PASS copy-fork-3 (7 ms)
+2027-01-01T19:25:08.7595501Z PASS fork-3 (111 ms)
+2027-01-01T19:25:08.7720527Z PASS copy-fork-4 (6 ms)
+2027-01-01T19:25:08.8844675Z PASS fork-4 (109 ms)
+2027-01-01T19:25:08.8878046Z == Every copy must end with the weights of the undisturbed run
+2027-01-01T19:27:22.3207666Z PASS original-has-the-same-weights (133431 ms)
+2027-01-01T19:27:22.3217202Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+2027-01-01T19:27:22.3303074Z recovered in 6.6 s: connect 0.4, restore 2.0, replay 4.2 for 38973 entries (connection closed)
+2027-01-01T19:27:22.3303758Z recovered in 14.5 s: connect 0.7, restore 6.5, replay 7.3 for 64955 entries (connection closed)
+2027-01-01T19:27:22.3385713Z PASS original-on-server-3 (7 ms)
+2027-01-01T19:33:04.9916983Z PASS fork-1-has-the-same-weights (342652 ms)
+2027-01-01T19:33:04.9925792Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+2027-01-01T19:33:05.0005454Z recovered in 6.6 s: connect 0.4, restore 2.0, replay 4.2 for 38973 entries (connection closed)
+2027-01-01T19:33:05.0006097Z recovered in 218.4 s: connect 0.6, restore 144.3, replay 47.7 for 53145 entries (timeout)
+2027-01-01T19:33:05.0083090Z PASS fork-1-on-server-3 (7 ms)
+2027-01-01T19:33:05.0499074Z PASS fork-1-copied-connection-unused (41 ms)
+2027-01-01T19:33:05.0514118Z pause 2.08 s, next longest 0.11 s, open for 9.9 s after the start: received nothing, counted 0 segments as sent
+2027-01-01T19:33:05.1147897Z PASS fork-2-has-the-same-weights (62 ms)
+2027-01-01T19:33:05.1154791Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+2027-01-01T19:33:05.1239120Z recovered in 6.6 s: connect 0.4, restore 2.0, replay 4.2 for 38973 entries (connection closed)
+2027-01-01T19:33:05.1239820Z recovered in 23.3 s: connect 0.6, restore 6.2, replay 16.4 for 53145 entries (timeout)
+2027-01-01T19:33:05.1326569Z PASS fork-2-on-server-3 (8 ms)
+2027-01-01T19:33:05.1893196Z PASS fork-2-copied-connection-unused (56 ms)
+2027-01-01T19:33:05.1903603Z pause 2.21 s, next longest 0.11 s, open for 9.8 s after the start: received nothing, counted 0 segments as sent
+2027-01-01T19:40:24.3456534Z PASS fork-3-has-the-same-weights (439154 ms)
+2027-01-01T19:40:24.3464287Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+2027-01-01T19:40:24.3560915Z recovered in 6.6 s: connect 0.4, restore 2.0, replay 4.2 for 38973 entries (connection closed)
+2027-01-01T19:40:24.3561476Z recovered in 470.2 s: connect 0.6, restore 392.8, replay 76.7 for 53145 entries (timeout)
+2027-01-01T19:40:24.3672158Z PASS fork-3-on-server-3 (10 ms)
+2027-01-01T19:40:24.4509278Z PASS fork-3-copied-connection-unused (83 ms)
+2027-01-01T19:40:24.4519798Z pause 2.35 s, next longest 0.11 s, open for 9.8 s after the start: received nothing, counted 0 segments as sent
+2027-01-01T19:40:24.5205586Z PASS fork-4-has-the-same-weights (67 ms)
+2027-01-01T19:40:24.5215876Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+2027-01-01T19:40:24.5320468Z recovered in 6.6 s: connect 0.4, restore 2.0, replay 4.2 for 38973 entries (connection closed)
+2027-01-01T19:40:24.5321083Z recovered in 22.6 s: connect 0.6, restore 5.5, replay 16.4 for 53145 entries (timeout)
+2027-01-01T19:40:24.5436529Z PASS fork-4-on-server-3 (11 ms)
+2027-01-01T19:40:24.6579667Z PASS fork-4-copied-connection-unused (114 ms)
+2027-01-01T19:40:24.6591161Z pause 2.47 s, next longest 0.11 s, open for 9.8 s after the start: received nothing, counted 0 segments as sent
+2027-01-01T19:40:24.6592613Z SHA-256 of the weights
+2027-01-01T19:40:24.6593149Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  undisturbed run
+2027-01-01T19:40:24.6840543Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  original
+2027-01-01T19:40:24.7048442Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 1
+2027-01-01T19:40:24.7449260Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 2
+2027-01-01T19:40:24.7664661Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 3
+2027-01-01T19:40:24.7900068Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 4
+2027-01-01T19:40:24.8229239Z 
+2027-01-01T19:40:24.8229923Z === Case: shared
+2027-01-01T19:40:27.3578664Z PASS start-1 (2534 ms)
+2027-01-01T19:40:28.3002557Z PASS start-2 (942 ms)
+2027-01-01T19:40:28.3071121Z PASS network (6 ms)
+2027-01-01T19:40:28.3154268Z PASS store (5 ms)
+2027-01-01T19:40:28.3223620Z PASS secret-ca (4 ms)
+2027-01-01T19:40:28.3287512Z PASS secret (5 ms)
+2027-01-01T19:40:28.3336842Z PASS disk (5 ms)
+2027-01-01T19:40:28.3412488Z PASS disk-ready (5 ms)
+2027-01-01T19:40:29.1139286Z PASS create (770 ms)
+2027-01-01T19:40:48.5737248Z PASS trains (19455 ms)
+2027-01-01T19:40:48.5741143Z == Take a point
+2027-01-01T19:40:48.5802416Z PASS capture (5 ms)
+2027-01-01T19:40:49.5509792Z PASS point-ready (968 ms)
+2027-01-01T19:40:49.5561359Z PASS point (5 ms)
+2027-01-01T19:40:49.5645848Z PASS copy-fork-1 (6 ms)
+2027-01-01T19:40:49.6820082Z PASS fork-1 (115 ms)
+2027-01-01T19:40:49.6971968Z PASS copy-fork-2 (8 ms)
+2027-01-01T19:40:49.8329962Z PASS fork-2 (133 ms)
+2027-01-01T19:40:49.8362775Z == Every copy must end with the weights of the undisturbed run
+2027-01-01T19:42:20.3941918Z PASS original-has-the-same-weights (90557 ms)
+2027-01-01T19:42:20.3950376Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+2027-01-01T19:42:20.4153910Z PASS original-kept-its-connection (9 ms)
+2027-01-01T19:42:27.1639123Z PASS fork-1-has-the-same-weights (6747 ms)
+2027-01-01T19:42:27.1648035Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+2027-01-01T19:42:27.1757302Z recovered in 9.9 s: connect 0.4, restore 2.7, replay 6.7 for 29525 entries (timeout)
+2027-01-01T19:42:27.1958032Z PASS fork-1-copied-connection-unused (19 ms)
+2027-01-01T19:42:27.1969181Z pause 1.19 s, next longest 0.12 s, open for 9.8 s after the start: received nothing, counted 0 segments as sent
+2027-01-01T19:42:29.3323082Z PASS fork-2-has-the-same-weights (2134 ms)
+2027-01-01T19:42:29.3330635Z weights: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298, expected: 4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298
+2027-01-01T19:42:29.3436987Z recovered in 9.4 s: connect 0.3, restore 2.4, replay 6.6 for 29525 entries (timeout)
+2027-01-01T19:42:29.3680887Z PASS fork-2-copied-connection-unused (23 ms)
+2027-01-01T19:42:29.3692144Z pause 1.32 s, next longest 0.11 s, open for 9.8 s after the start: received nothing, counted 0 segments as sent
+2027-01-01T19:42:29.3693463Z SHA-256 of the weights
+2027-01-01T19:42:29.3693820Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  undisturbed run
+2027-01-01T19:42:29.3905690Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  original
+2027-01-01T19:42:29.4107612Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 1
+2027-01-01T19:42:29.4319247Z   4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298  fork 2
+2027-01-01T19:42:29.4517015Z 
+2027-01-01T19:42:29.4517663Z === Case: recovery
+2027-01-01T19:42:29.4600047Z PASS network (8 ms)
+2027-01-01T19:42:29.4684022Z PASS store (6 ms)
+2027-01-01T19:42:29.4767667Z PASS secret-ca (5 ms)
+2027-01-01T19:42:29.4827730Z PASS secret (5 ms)
+2027-01-01T19:42:29.4893859Z PASS disk (5 ms)
+2027-01-01T19:42:29.4983553Z PASS disk-ready (7 ms)
+2027-01-01T19:42:30.2374884Z PASS create (736 ms)
+2027-01-01T19:42:32.6572111Z PASS server-1-runs (2417 ms)
+2027-01-01T19:42:37.2936269Z PASS step-50 (4622 ms)
+2027-01-01T19:42:39.7419712Z PASS kill-1 (2448 ms)
+2027-01-01T19:42:42.8173493Z PASS recovers (3075 ms)
+2027-01-01T19:42:45.3716539Z PASS server-1-runs (2534 ms)
+2027-01-01T19:42:49.9919954Z PASS step-50 (4609 ms)
+2027-01-01T19:42:52.4435067Z PASS kill-1 (2451 ms)
+2027-01-01T19:42:55.5123089Z PASS recovers (3068 ms)
+2027-01-01T19:42:58.0583330Z PASS server-1-runs (2528 ms)
+2027-01-01T19:43:02.6896565Z PASS step-50 (4620 ms)
+2027-01-01T19:43:05.1476566Z PASS kill-1 (2457 ms)
+2027-01-01T19:43:08.2180491Z PASS recovers (3070 ms)
+2027-01-01T19:43:10.7603717Z PASS server-1-runs (2522 ms)
+2027-01-01T19:43:19.9848909Z PASS step-200 (9214 ms)
+2027-01-01T19:43:22.4343165Z PASS kill-1 (2449 ms)
+2027-01-01T19:43:27.5482994Z PASS recovers (5113 ms)
+2027-01-01T19:43:30.0992493Z PASS server-1-runs (2529 ms)
+2027-01-01T19:43:39.3192601Z PASS step-200 (9209 ms)
+2027-01-01T19:43:41.7702509Z PASS kill-1 (2450 ms)
+2027-01-01T19:43:46.8846346Z PASS recovers (5114 ms)
+2027-01-01T19:43:49.4392455Z PASS server-1-runs (2532 ms)
+2027-01-01T19:43:58.6609791Z PASS step-200 (9211 ms)
+2027-01-01T19:44:01.1166694Z PASS kill-1 (2455 ms)
+2027-01-01T19:44:06.2295558Z PASS recovers (5112 ms)
+2027-01-01T19:44:08.8064629Z PASS server-1-runs (2554 ms)
+2027-01-01T19:44:27.2492303Z PASS step-500 (18432 ms)
+2027-01-01T19:44:29.7018223Z PASS kill-1 (2452 ms)
+2027-01-01T19:44:38.4162834Z PASS recovers (8714 ms)
+2027-01-01T19:44:40.9778453Z PASS server-1-runs (2539 ms)
+2027-01-01T19:44:59.4249208Z PASS step-500 (18434 ms)
+2027-01-01T19:45:01.8737066Z PASS kill-1 (2448 ms)
+2027-01-01T19:45:10.5698035Z PASS recovers (8696 ms)
+2027-01-01T19:45:13.1299913Z PASS server-1-runs (2537 ms)
+2027-01-01T19:45:31.6171909Z PASS step-500 (18473 ms)
+2027-01-01T19:45:34.0550235Z PASS kill-1 (2437 ms)
+2027-01-01T19:45:42.7381006Z PASS recovers (8682 ms)
+2027-01-01T19:45:45.2867038Z PASS server-1-runs (2531 ms)
+2027-01-01T19:45:54.5190639Z PASS checkpoint (9222 ms)
+2027-01-01T19:45:56.9716199Z PASS kill-1 (2452 ms)
+2027-01-01T19:46:00.5555656Z PASS recovers (3583 ms)
+2027-01-01T19:46:03.1100894Z PASS server-1-runs (2534 ms)
+2027-01-01T19:46:12.8445839Z PASS checkpoint (9723 ms)
+2027-01-01T19:46:15.2936468Z PASS kill-1 (2448 ms)
+2027-01-01T19:46:19.3865705Z PASS recovers (4092 ms)
+2027-01-01T19:46:21.9453301Z PASS server-1-runs (2537 ms)
+2027-01-01T19:46:32.1957402Z PASS checkpoint (10238 ms)
+2027-01-01T19:46:34.6450001Z PASS kill-1 (2449 ms)
+2027-01-01T19:46:38.2297936Z PASS recovers (3584 ms)
+2027-01-01T19:46:38.2587450Z | Killed after step | Log entries replayed | Connect, ms | Restore, ms | Replay, ms | From loss noticed to rebuilt, ms |
+2027-01-01T19:46:38.2591675Z | --- | --- | --- | --- | --- | --- |
+2027-01-01T19:46:38.2602186Z | 50 | 16542 | 397 | 102 | 2210 | 2710 |
+2027-01-01T19:46:38.2602507Z | 50 | 16542 | 387 | 102 | 2212 | 2702 |
+2027-01-01T19:46:38.2602882Z | 50 | 15361 | 390 | 101 | 2068 | 2561 |
+2027-01-01T19:46:38.2603269Z | 200 | 34257 | 382 | 101 | 4120 | 4605 |
+2027-01-01T19:46:38.2603568Z | 200 | 34257 | 398 | 102 | 4089 | 4591 |
+2027-01-01T19:46:38.2603970Z | 200 | 34257 | 401 | 104 | 4090 | 4597 |
+2027-01-01T19:46:38.2604363Z | 500 | 68506 | 389 | 101 | 7741 | 8233 |
+2027-01-01T19:46:38.2604745Z | 500 | 68506 | 393 | 102 | 7761 | 8257 |
+2027-01-01T19:46:38.2605240Z | 500 | 69687 | 399 | 101 | 7874 | 8376 |
+2027-01-01T19:46:38.2605633Z | checkpoint | 6968 | 401 | 1959 | 807 | 3168 |
+2027-01-01T19:46:38.2606071Z | checkpoint | 8149 | 406 | 2267 | 925 | 3599 |
+2027-01-01T19:46:38.2606454Z | checkpoint | 8149 | 394 | 2061 | 932 | 3389 |
+2027-01-01T19:46:38.2608503Z 
+2027-01-01T19:46:38.2608693Z === Result
+2027-01-01T19:46:38.2609138Z PASSED  hooks
+2027-01-01T19:46:38.2609531Z PASSED  no-hooks
+2027-01-01T19:46:38.2609953Z PASSED  shared
+2027-01-01T19:46:38.2610296Z PASSED  recovery
+2027-01-01T19:46:38.2610535Z 
+2027-01-01T19:46:38.2801697Z Post job cleanup.
+2027-01-01T19:46:38.3443090Z [command]/usr/bin/git version
+2027-01-01T19:46:38.3476065Z git version 2.56.1
+2027-01-01T19:46:38.3505806Z Temporarily overriding HOME='/home/runner/work/_temp/c03fac32-1ab5-457a-b134-45fa40355c23' before making global git config changes
+2027-01-01T19:46:38.3506550Z Adding repository directory to the temporary git global config as a safe directory
+2027-01-01T19:46:38.3507215Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/regraft/regraft
+2027-01-01T19:46:38.3556793Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2027-01-01T19:46:38.3607937Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2027-01-01T19:46:38.3847705Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2027-01-01T19:46:38.3882185Z http.https://github.com/.extraheader
+2027-01-01T19:46:38.3894027Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2027-01-01T19:46:38.3957565Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2027-01-01T19:46:38.4233204Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2027-01-01T19:46:38.4310475Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2027-01-01T19:46:38.4682108Z Cleaning up orphan processes

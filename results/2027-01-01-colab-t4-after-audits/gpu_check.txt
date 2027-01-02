@@ -1,0 +1,19 @@
+Using server binary: /content/regraft/target/release/regraft-server
+session  1/10: OK   address=0x300000000000 tries=1 gpu='Tesla T4' driver=580.82.07 cuda=13000
+session  2/10: OK   address=0x300000000000 tries=1 gpu='Tesla T4' driver=580.82.07 cuda=13000
+session  3/10: OK   address=0x300000000000 tries=1 gpu='Tesla T4' driver=580.82.07 cuda=13000
+session  4/10: OK   address=0x300000000000 tries=1 gpu='Tesla T4' driver=580.82.07 cuda=13000
+session  5/10: OK   address=0x300000000000 tries=1 gpu='Tesla T4' driver=580.82.07 cuda=13000
+session  6/10: OK   address=0x300000000000 tries=1 gpu='Tesla T4' driver=580.82.07 cuda=13000
+session  7/10: OK   address=0x300000000000 tries=1 gpu='Tesla T4' driver=580.82.07 cuda=13000
+session  8/10: OK   address=0x300000000000 tries=1 gpu='Tesla T4' driver=580.82.07 cuda=13000
+session  9/10: OK   address=0x300000000000 tries=1 gpu='Tesla T4' driver=580.82.07 cuda=13000
+session 10/10: OK   address=0x300000000000 tries=1 gpu='Tesla T4' driver=580.82.07 cuda=13000
+
+Summary: 10/10 sessions received 0x300000000000
+
+GPU: Tesla T4 | Driver: 580.82.07 | CUDA: 13000
+PASS address_10_sessions: 10/10 at 0x300000000000
+PASS ptx_kernel_readback: 128 bytes matched expected SHA-256
+PASS kernel_fault: error=700 domain=1 fatal=1 failed_seq=2 (fault_seq=2) later_call=(error=700 fatal=1 failed_seq=2) msg='CUDA error 700 while synchronizing stream'
+PASS 100k_kernels: time=0.47s rss_before=105152 KiB rss_after=105156 KiB delta=+4 KiB
