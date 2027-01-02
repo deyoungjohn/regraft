@@ -38,6 +38,7 @@ PASS  Control: the same program with a steady kernel goes on: 5 of 5. Endings: [
 PASS  drop-log-entry: 10 of 10 ended with `stopped: LOG_DAMAGED`. Endings: ['stopped: LOG_DAMAGED']
 PASS  damage-checkpoint: 10 of 10 ended with `stopped: CHECKPOINT_DAMAGED`. Endings: ['stopped: CHECKPOINT_DAMAGED']
 PASS  Control: the same library without a fault: 10 of 10 ended with `match`. Endings: ['match']
+PASS  Silent server, freeze: 3 of 3 matched, went on 10.1 to 10.1 s after the silence began, noticed by: timeout
 ```
 
 `match` means that every printed loss and the final weights are the same bytes as in a run without Regraft. "G1 test 3" is our name for the kill test on two physical GPUs, so `NOT G1 test 3` is right here.

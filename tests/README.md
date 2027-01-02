@@ -113,6 +113,7 @@ Run `python3 tests/g1.py --config /root/g1/config.json`. For `measure.py`, put s
 | `soak.py --program stress` | The same with `programs/stress.c`, which makes random valid calls: sizes round 1 MiB, unaligned ranges, reused memory, modules that come and go. Every run is another program |
 | `soak.py --program tinygrad --kills 20 --checkpoint-kills 4` | The same with the second demo program. Run `demo/tinygrad/setup.sh` first |
 | `faults.py` | A missing log entry and a damaged checkpoint, 20 times each, and a control without a fault |
+| `silent.py` | A server that stops answering but closes nothing, 5 times. `--way unplug` drops its packets instead of stopping its processes, and needs root. Both servers must be on this computer |
 | `measure.py` | Time per training step, checkpoint transfer, and recovery split into connect, restore and replay |
 
 - A kill counts as during a checkpoint if `server_lost` directly follows `checkpoint_begin` in the stats.
