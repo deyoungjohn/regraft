@@ -1,6 +1,6 @@
 # Regraft
 
-A remote GPU for [Virtax](https://virtax.dev) machines that survives losing its physical GPU.
+A remote GPU runtime for [Virtax](https://virtax.dev) machines that survives losing the GPU server.
 
 A Virtax machine has no GPU. Regraft gives a program in it a small part of CUDA over the network, on a server you rent. If that server dies in the middle of a job, Regraft rebuilds the same GPU state on a matching server and the program carries on, with the same final results, byte for byte.
 
@@ -64,7 +64,7 @@ This runs the kill and fault tests on the CPU stand-in, in about 5 to 10 minutes
 tests/reproduce.sh --stand-in
 ```
 
-It trains a small transformer directly, then through Regraft, then through Regraft with 10 random server kills, and compares the weights. Then it checks that a kernel with varying results, a missing log entry and a damaged checkpoint are all caught. [REPRODUCE.md](REPRODUCE.md#1-without-a-gpu) has the install commands and the expected output.
+It trains a small transformer three times and compares the weights: without Regraft, with Regraft, and with Regraft while 10 server kills happen at random moments. Then it checks that a kernel with varying results, a missing log entry and a damaged checkpoint are all caught. [REPRODUCE.md](REPRODUCE.md#1-without-a-gpu) has the install commands and the expected output.
 
 ## Run it with GPUs
 
@@ -201,7 +201,6 @@ Regraft did not invent GPU failover, and it is not the first GPU support for Vir
 | Project | What it does |
 | --- | --- |
 | [`virtax-gpu`](https://github.com/wezn/virtax-gpu) | GPU forks, fixed GPU addresses and PyTorch, on a modified ARM64 Virtax |
-| [`vxgpu`](https://github.com/iulio/vxgpu) | GPU virtualization for Virtax machines, with copy-on-write GPU memory |
 | [PhoenixOS](https://arxiv.org/abs/2405.12079) | Checkpoints and restores GPU programs while they run |
 | [`cuda-checkpoint`](https://github.com/NVIDIA/cuda-checkpoint) | NVIDIA's tool to checkpoint and restore the CUDA state of a process |
 | [Cricket](https://github.com/RWTH-ACS/cricket) | Runs CUDA programs on remote GPUs, with checkpoint and restart |
