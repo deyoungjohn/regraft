@@ -32,6 +32,8 @@ pub mod timeout {
     pub const TCP_CONNECT: Duration = Duration::from_secs(5);
     pub const WELCOME: Duration = Duration::from_secs(20);
     pub const HELLO: Duration = Duration::from_secs(10);
+    /// For one `DATA` frame. With 10 s, a client that takes in less than about 105 KB/s could never read 1 MiB.
+    pub const SEND_DATA: Duration = Duration::from_secs(60);
     pub const STUCK_GPU: Duration = Duration::from_secs(60);
     pub const CAPTURE_HOLD: Duration = Duration::from_secs(2);
 }

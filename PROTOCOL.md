@@ -279,6 +279,7 @@ When the shim stops, the stderr line is exactly `regraft: stopped: REASON: detai
 | TCP connect | 5 s | Shim |
 | From TCP connected to `WELCOME` | 20 s | Shim |
 | From TCP accepted to a full `HELLO` | 10 s | Server |
+| Client does not read | 60 s for one `DATA` frame, 10 s for any other, then close the connection | Server |
 | Stuck GPU | 60 s with no GPU work finishing, then close the connection | Server |
 | Rebuild attempts | 10 in a row without completing one, then `NO_SERVER`. Pause 1 s after each pass through the server list | Shim |
 

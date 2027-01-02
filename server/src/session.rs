@@ -1211,7 +1211,7 @@ fn stream_read_and_reply(
 
         if !digest_only {
             let data_msg = Message::Data { offset, data: buf };
-            if conn.send_frame(&data_msg, req_seq, chain, Some(deadline_from_now(timeout::DEAD_SERVER))).is_err() {
+            if conn.send_frame(&data_msg, req_seq, chain, Some(deadline_from_now(timeout::SEND_DATA))).is_err() {
                 return false;
             }
         } else if maybe_send_alive(conn, state).is_err() {
