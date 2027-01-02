@@ -20,6 +20,8 @@ Virtax machine, no GPU                          GPU server A (dies)
   regraft-guest (Virtax guest service)     \--->  GPU server B (rebuilds, carries on)
 ```
 
+**Try it now, in about 10 minutes:** [open this notebook in Google Colab](https://colab.research.google.com/github/deyoungjohn/regraft/blob/main/results/2027-01-01-colab-t4-after-audits/notebook.ipynb), choose a T4 GPU, and run all cells. It kills GPU servers 100 times under running programs, on a free GPU. You need only a Google account.
+
 **Check it yourself:** [REPRODUCE.md](REPRODUCE.md) repeats these results without a GPU, on one free GPU, or on three rented ones. [`results/`](results/README.md) has the raw logs and shows which one is behind each number here.
 
 ## What has been tested
