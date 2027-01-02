@@ -637,7 +637,8 @@ pub fn restore<'a>(
 ) -> Result<(), Attempt> {
     for (id, frame, expected) in modules {
         let kernels = load(c, id, frame).map_err(|e| match e {
-            Failure::Refused(r) => diverged(format!("module {id} no longer loads: {}", describe(&r))),
+            // The module loaded before, so the fault is this server's, such as a GPU without free memory. Another may do.
+            Failure::Refused(r) => Attempt::Unusable(format!("module {id} does not load there: {}", describe(&r))),
             other => before_replay(other),
         })?;
         if kernels != *expected {

@@ -327,7 +327,7 @@ The secrets file has one secret per line, as 64 hex digits. Blank lines and line
 **Rebuild,** after a dead server, starting from the next server in the list and wrapping round:
 
 1. Connect, send `HELLO`, and compare GPU model, driver version and CUDA version with those of the first session. All three must be equal. If not, try the next server.
-2. Send `LOAD` for every kept module, in ID order, and compare the replies.
+2. Send `LOAD` for every kept module, in ID order, and compare the replies. If one is an `ERROR`, such as out of memory, try the next server.
 3. Check the stored checkpoint's SHA-256. Send it with `PUT`. Then `GET` the same range with `DIGEST` and compare again.
 4. Replay the log in order. Send each logged read as a `GET` with `DIGEST` and compare it with the stored hash.
 5. Send any unanswered request again, then continue.
