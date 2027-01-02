@@ -2,6 +2,10 @@
 
 A remote GPU runtime for [Virtax](https://virtax.dev) machines that survives losing the GPU server.
 
+Built for the [Virtax Holiday Hackathon](https://virtax.dev/hackathon/).
+
+**[Watch the demo video](https://youtu.be/ZDqzEhM5MQo):** we kill two GPU servers, and the original machine and four forks finish on a third with the same weights. The [log of that run](results/2027-01-02-film/run-53293109484.log) is in this repository.
+
 A Virtax machine has no GPU. Regraft gives a program in it a small part of CUDA over the network, on a server you rent. If that server dies in the middle of a job, Regraft rebuilds the same GPU state on a matching server and the program carries on, with the same final results, byte for byte.
 
 | | |
