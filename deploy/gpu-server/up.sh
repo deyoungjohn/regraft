@@ -48,7 +48,8 @@ fi
 echo "== Connecting to $address from here"
 new=$(mktemp -d); trap 'rm -rf "$new"' EXIT
 echo "$address" > "$new/address"
-on_server 'cat /opt/regraft/ca.pem' < /dev/null > "$new/ca.pem"
+# The first line makes the shim accept this CA for this address only. Every server has a CA of its own.
+{ echo "# server $address"; on_server 'cat /opt/regraft/ca.pem' < /dev/null; } > "$new/ca.pem"
 if ! python3 "$repo/server/scripts/test_address.py" --server "$address" --ca "$new/ca.pem" \
     --secret-file "$state/secret" --sessions 1; then
     echo "The server runs, but this computer did not get a session at $address." >&2

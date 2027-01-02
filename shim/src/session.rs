@@ -523,8 +523,8 @@ impl Session {
 
     fn try_rebuild(&mut self, server: &str, epoch: u64) -> Result<(Connection, Timing), Attempt> {
         let start = Instant::now();
-        let mut c =
-            Connection::open(server, &self.config.tls, &self.gate, epoch, Side::Program).map_err(before_replay)?;
+        let mut c = Connection::open(server, self.config.tls.of(server), &self.gate, epoch, Side::Program)
+            .map_err(before_replay)?;
         self.identity = Some(greet(&mut c, &self.config, &self.identity)?);
         let connected = Instant::now();
         let Checkpoint { slots, active, sha } = &self.checkpoint;

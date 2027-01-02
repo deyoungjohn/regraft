@@ -1,6 +1,7 @@
 //! Settings and the stats file. See PROTOCOL.md section 8.
 
 use rustls::pki_types::{pem::PemObject, CertificateDer};
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::{Read as _, Write as _};
 use std::os::unix::fs::PermissionsExt;
@@ -11,7 +12,7 @@ use zeroize::Zeroizing;
 
 pub struct Config {
     pub servers: Vec<String>,
-    pub tls: Arc<rustls::ClientConfig>,
+    pub tls: Tls,
     /// Stays in memory, because every rebuild needs it.
     pub secret: Zeroizing<[u8; 32]>,
     pub log_limit: usize,
@@ -41,7 +42,7 @@ impl Config {
         };
         Ok(Self {
             servers,
-            tls: Arc::new(tls_config(&need("REGRAFT_CA_FILE")?)?),
+            tls: Tls::read(&need("REGRAFT_CA_FILE")?)?,
             secret: read_secret(&need("REGRAFT_SECRET_FILE")?)?,
             log_limit: (limit_mib as usize) << 20,
             log_on,
@@ -74,14 +75,63 @@ fn number(name: &str, default: u64) -> Result<u64, String> {
     }
 }
 
-fn tls_config(ca_file: &str) -> Result<rustls::ClientConfig, String> {
-    let bad = |e: &dyn std::fmt::Display| format!("cannot use the CA file {ca_file}: {e}");
-    let mut roots = rustls::RootCertStore::empty();
-    for cert in CertificateDer::pem_file_iter(ca_file).map_err(|e| bad(&e))? {
-        roots.add(cert.map_err(|e| bad(&e))?).map_err(|e| bad(&e))?;
+/// Which CA may sign for which server. Every GPU server has a CA of its own and the same name in its certificate, so
+/// without this any one of them, or whoever rented its computer out, could answer at the address of another.
+pub struct Tls {
+    /// Trusts every CA in the file. For a server that the file does not name.
+    any: Arc<rustls::ClientConfig>,
+    /// Trusts only the certificates that follow a line `# server HOST:PORT`.
+    named: HashMap<String, Arc<rustls::ClientConfig>>,
+}
+
+impl Tls {
+    fn read(ca_file: &str) -> Result<Self, String> {
+        let text = std::fs::read_to_string(ca_file).map_err(|e| format!("cannot use the CA file {ca_file}: {e}"))?;
+        Self::parse(&text).map_err(|e| format!("cannot use the CA file {ca_file}: {e}"))
     }
-    if roots.is_empty() {
-        return Err(bad(&"it holds no certificate"));
+
+    fn parse(text: &str) -> Result<Self, String> {
+        let (mut all, mut by_name) = (Vec::new(), HashMap::<String, Vec<_>>::new());
+        // A name counts for the next certificate only, so that one without a name never joins the server before it.
+        let (mut name, mut pem) = (None, String::new());
+        for line in text.lines() {
+            if let Some(server) = line.strip_prefix("# server ") {
+                name = Some(server.trim().to_owned());
+            }
+            pem.push_str(line);
+            pem.push('\n');
+            if line.trim_end() == "-----END CERTIFICATE-----" {
+                let cert = CertificateDer::from_pem_slice(pem.as_bytes()).map_err(|e| e.to_string())?;
+                if let Some(name) = name.take() {
+                    by_name.entry(name).or_default().push(cert.clone());
+                }
+                all.push(cert);
+                pem.clear();
+            }
+        }
+        if all.is_empty() {
+            return Err("it holds no certificate".into());
+        }
+        let named =
+            by_name.into_iter().map(|(name, certs)| Ok((name, trust(certs)?))).collect::<Result<_, String>>()?;
+        Ok(Self { any: trust(all)?, named })
+    }
+
+    /// The settings for a connection to this `HOST:PORT`.
+    pub fn of(&self, server: &str) -> &Arc<rustls::ClientConfig> {
+        self.named.get(server).unwrap_or(&self.any)
+    }
+
+    #[cfg(test)]
+    pub fn for_test(any: rustls::ClientConfig) -> Self {
+        Self { any: Arc::new(any), named: HashMap::new() }
+    }
+}
+
+fn trust(certs: Vec<CertificateDer<'static>>) -> Result<Arc<rustls::ClientConfig>, String> {
+    let mut roots = rustls::RootCertStore::empty();
+    for cert in certs {
+        roots.add(cert).map_err(|e| e.to_string())?;
     }
     // Deprecated for its lack of post-quantum key exchange. The other provider keeps a random generator
     // in the process, which copies of this machine would share (PROTOCOL.md section 1).
@@ -89,12 +139,12 @@ fn tls_config(ca_file: &str) -> Result<rustls::ClientConfig, String> {
     let provider = rustls::crypto::ring::default_provider();
     let mut config = rustls::ClientConfig::builder_with_provider(Arc::new(provider))
         .with_protocol_versions(&[&rustls::version::TLS13])
-        .map_err(|e| bad(&e))?
+        .map_err(|e| e.to_string())?
         .with_root_certificates(roots)
         .with_no_client_auth();
     // Forked machines must not share a ticket.
     config.resumption = rustls::client::Resumption::disabled();
-    Ok(config)
+    Ok(Arc::new(config))
 }
 
 /// Refuses a file that others can read, or that the group can change, like the server. The group may read it, so that
@@ -173,6 +223,28 @@ fn monotonic_ms() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const CERT: &str = "-----BEGIN CERTIFICATE-----\n\
+        MIIBeDCCAR+gAwIBAgIUS+3iy2R593Bg2YGfcc64SLdkd+QwCgYIKoZIzj0EAwIw\n\
+        ETEPMA0GA1UEAwwGdGVzdCBBMCAXDTI3MDEwMjIwMjAzNloYDzIxMjYxMjA5MjAy\n\
+        MDM2WjARMQ8wDQYDVQQDDAZ0ZXN0IEEwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNC\n\
+        AAREoDkYrMKLaTvcIwbBHSGhwLr9k5/p4rm475LbZy+sM+iUsG/E9yRQNZBQ8zmW\n\
+        NqYpui4MZI2qvJWeSjObihQ+o1MwUTAdBgNVHQ4EFgQUkCATQ30XUM4mC3cgkcp8\n\
+        lKmJAyIwHwYDVR0jBBgwFoAUkCATQ30XUM4mC3cgkcp8lKmJAyIwDwYDVR0TAQH/\n\
+        BAUwAwEB/zAKBggqhkjOPQQDAgNHADBEAiB9ORgEQs2o86AjagI9Po5RVQLX6mh9\n\
+        Nj3AsGnS4kQxuAIgX81IyERCFldbQRaKRCizmv6nX0FED0IcVSj05+2+314=\n\
+        -----END CERTIFICATE-----\n";
+
+    #[test]
+    fn a_ca_with_a_name_counts_only_for_that_server() {
+        let tls = Tls::parse(&format!("# server a:1\n{CERT}{CERT}# server b:2\n{CERT}")).unwrap();
+        assert_eq!(tls.named.len(), 2);
+        assert!(!Arc::ptr_eq(tls.of("a:1"), &tls.any) && !Arc::ptr_eq(tls.of("a:1"), tls.of("b:2")));
+        assert!(Arc::ptr_eq(tls.of("c:3"), &tls.any));
+        // Files from before have no names.
+        assert!(Tls::parse(CERT).unwrap().named.is_empty());
+        assert!(Tls::parse("# server a:1\n").is_err());
+    }
 
     #[test]
     fn a_secret_open_to_others_is_refused() {

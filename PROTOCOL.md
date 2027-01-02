@@ -16,7 +16,7 @@ The `proto/` crate implements sections 2 to 4, and `proto/vectors.txt` holds one
 ## 1. Connection
 
 - TCP with `TCP_NODELAY` on both sides, then TLS 1.3 only.
-- The server's certificate is signed by a private CA. The shim trusts only the CA file it was given, and always checks the certificate against the DNS name `regraft-server`, whatever address it dialled.
+- The server's certificate is signed by a private CA. The shim trusts only the CA file it was given, and always checks the certificate against the DNS name `regraft-server`, whatever address it dialled. All servers have that name, so the CA file says which CA belongs to which server: for an address in a line `# server HOST:PORT`, written as in `REGRAFT_SERVERS`, the shim trusts only the next certificate. For any other address it trusts all in the file.
 - The secret is 32 random bytes, sent in `HELLO` inside TLS. The server must compare it in constant time and must never print it.
 - **One connection is one session.** There is no resume message. When a connection ends, the server process for it exits and its GPU state is gone.
 - The shim ends a session by closing the connection. There is no goodbye message.
@@ -340,7 +340,7 @@ If the server dies during a rebuild, start again at step 1 with the next server.
 | Variable | Meaning |
 | --- | --- |
 | `REGRAFT_SERVERS` | `host:port`, separated by commas, in order of preference |
-| `REGRAFT_CA_FILE` | CA certificate, PEM |
+| `REGRAFT_CA_FILE` | CA certificates, PEM. A line `# server HOST:PORT` before one ties it to that server, section 1 |
 | `REGRAFT_SECRET_FILE` | This machine's secret, 64 hex digits. Its file mode matters, see below |
 | `REGRAFT_LOG_LIMIT_MIB` | Default 64 |
 | `REGRAFT_CHECKPOINT_SECS` | Default 30. After a read or sync, take a checkpoint if the oldest log entry is at least this old and 20 times as old as the last checkpoint took. 0 leaves only the size limit |

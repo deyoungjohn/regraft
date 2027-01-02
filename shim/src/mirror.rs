@@ -474,7 +474,8 @@ impl Mirror {
 
     fn follow(&self, server: &str, epoch: u64, turn: u64, identity: Option<Identity>) -> Result<(), String> {
         let begin = Instant::now();
-        let mut c = Connection::open(server, &self.config.tls, &self.gate, epoch, Side::Copy).map_err(text)?;
+        let mut c =
+            Connection::open(server, self.config.tls.of(server), &self.gate, epoch, Side::Copy).map_err(text)?;
         session::greet(&mut c, &self.config, &identity).map_err(|e| e.to_string())?;
 
         let mut s = self.lock();

@@ -490,7 +490,7 @@ mod tests {
         let run_dir = std::env::temp_dir().join(format!("regraft-shim-{}-run", std::process::id()));
         let mut session = Session::new(Config {
             servers: Vec::new(),
-            tls: Arc::new(tls),
+            tls: config::Tls::for_test(tls),
             secret: [0; 32].into(),
             log_limit: 1 << 20,
             log_on: true,
