@@ -1,0 +1,26 @@
+{"event":"checkpoint_begin","t_ms":3367086931,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":3367087041,"bytes":37594112,"ms":106}
+{"event":"server_lost","t_ms":3367089123,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":3367100387,"server":"SERVER_2:PORT","connect_ms":932,"restore_ms":7806,"replay_ms":2524,"entries":18912}
+{"event":"checkpoint_begin","t_ms":3367100857,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":3367104209,"bytes":37594112,"ms":3349}
+{"event":"server_lost","t_ms":3367113956,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":3367116596,"server":"127.0.0.1:7443","connect_ms":586,"restore_ms":189,"replay_ms":1864,"entries":17139}
+{"event":"server_lost","t_ms":3367116645,"reason":"Connection reset by peer (os error 104)"}
+{"event":"rebuilt","t_ms":3367124561,"server":"SERVER_2:PORT","connect_ms":939,"restore_ms":4671,"replay_ms":2305,"entries":17730}
+{"event":"server_lost","t_ms":3367139521,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":3367146971,"server":"127.0.0.1:7443","connect_ms":275,"restore_ms":132,"replay_ms":5024,"entries":46689}
+{"event":"server_lost","t_ms":3367148031,"reason":"Connection reset by peer (os error 104)"}
+{"event":"rebuilt","t_ms":3367159975,"server":"SERVER_2:PORT","connect_ms":942,"restore_ms":4517,"replay_ms":6484,"entries":56736}
+{"event":"server_lost","t_ms":3367160617,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":3367167560,"server":"127.0.0.1:7443","connect_ms":615,"restore_ms":123,"replay_ms":6203,"entries":57918}
+{"event":"server_lost","t_ms":3367171151,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":3367188689,"server":"SERVER_2:PORT","connect_ms":947,"restore_ms":6398,"replay_ms":10191,"entries":91014}
+{"event":"checkpoint_begin","t_ms":3367189160,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":3367192530,"bytes":37594112,"ms":3346}
+{"event":"server_lost","t_ms":3367204091,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":3367207058,"server":"127.0.0.1:7443","connect_ms":565,"restore_ms":167,"replay_ms":2234,"entries":20685}
+{"event":"server_lost","t_ms":3367207359,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":3367219077,"server":"SERVER_2:PORT","connect_ms":940,"restore_ms":7812,"replay_ms":2965,"entries":23049}
+{"event":"checkpoint_begin","t_ms":3367261705,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":3367264468,"bytes":37594112,"ms":2734}

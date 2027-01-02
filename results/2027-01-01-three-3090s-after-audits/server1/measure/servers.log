@@ -1,0 +1,14 @@
+Welcome to vast.ai. If authentication fails, try again after a few seconds, and double check your ssh key.
+Have fun!
+regraft-server: listening on 0.0.0.0:7443 (max sessions 8)
+regraft-server: listening on 0.0.0.0:7443 (max sessions 8)
+regraft-server: session 8831a4e8e81256a9288e8400967b7bdf pid 2078 base 0x300000000000 tries 1
+regraft-server: session 5ec213263ec052f27084a602f94a5ca4 pid 2085 base 0x300000000000 tries 1
+regraft-server: session 1fc888df2f94ec9cb3c45a4c99897552 pid 2092 base 0x300000000000 tries 1
+regraft-server: session 1e2a7c135a290a32091d94379695b0a3 pid 2099 base 0x300000000000 tries 1
+regraft-server: session 3602f3c1ff97d7e716f74066bdf86e9d pid 2106 base 0x300000000000 tries 1
+regraft-server: session 51bfaa68c3de61d17d73f42530e3ac76 pid 2113 base 0x300000000000 tries 1
+regraft-server: session a23fb5bef2c8e7b8eb173fd53b9dfe5e pid 2120 base 0x300000000000 tries 1
+regraft-server: session 8210e2cc8acfe821046f6d6bdbf7ee29 pid 2127 base 0x300000000000 tries 1
+regraft-server: session 8ad3ca27e8aa1391fa0af4efb1d72b57 pid 2134 base 0x300000000000 tries 1
+regraft-server: session 3cea6464fd9195d7f76cc2ed74e1ede2 pid 2141 base 0x300000000000 tries 1
