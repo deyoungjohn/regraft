@@ -20,6 +20,8 @@ COPY --from=build /src/target/x86_64-unknown-linux-gnu/release/regraft-guest /re
 FROM ${REGISTRY}/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS machine
 COPY --from=build /src/target/release/libcuda.so /usr/lib/x86_64-linux-gnu/libcuda.so.1
 COPY --from=build /src/demo/transformer/build/transformer /usr/local/bin/
+# For `regraft-guest move HOST:PORT`. The guest service itself comes from the other image.
+COPY --from=build /src/target/x86_64-unknown-linux-gnu/release/regraft-guest /usr/local/bin/
 COPY --from=build /probe /usr/local/bin/regraft-probe
 ENV REGRAFT_CA_FILE=/run/secrets/regraft-ca.pem REGRAFT_SECRET_FILE=/run/secrets/regraft-secret
 CMD ["sleep", "infinity"]

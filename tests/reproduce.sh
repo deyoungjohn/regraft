@@ -48,7 +48,7 @@ echo "== Build commit $(git rev-parse --short HEAD 2> /dev/null || echo unknown)
 build() {
     [[ -e $work/cuda/cuda.h ]] || deploy/virtax/cuda-header.sh "$work/cuda" || return
     export CUDA_INCLUDE=$work/cuda
-    cargo build --release --locked --quiet -p regraft-shim -p regraft-server || return
+    cargo build --release --locked --quiet -p regraft-shim -p regraft-server -p regraft-guest || return
     cargo build --release --locked --quiet -p regraft-shim --features fault-injection --target-dir target/fault || return
     make -s -C demo/transformer && make -s -C tests/programs || return
     if [[ $stand_in ]]; then
@@ -84,6 +84,9 @@ part "A run that nothing disturbs, without Regraft" undisturbed
 part "Random kills, and a kernel that varies" kills
 part "A missing log entry and a damaged checkpoint" faults
 [[ ! $stand_in ]] || part "A server that goes silent" python3 tests/silent.py "${config[@]}" --runs 3 -- --steps 2000 --log-every 10 "${small[@]}"
+if [[ $stand_in ]]; then
+    part "Change servers while the program runs" python3 tests/live.py "${config[@]}" --runs 1 -- --steps 5000 --log-every 10 "${small[@]}"
+fi
 if [[ $all ]]; then
     part "Install the patched tinygrad" demo/tinygrad/setup.sh
     part "tinygrad, 40 kills" python3 tests/soak.py "${config[@]}" --program tinygrad --steps 1500 --kills 40 --checkpoint-kills 8

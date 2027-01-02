@@ -8,9 +8,14 @@
 #   no-hooks  The same without regraft-guest, so every fork starts with a copy of one open connection.
 #   shared    Without regraft-guest or any kill, so the connection that the forks copy still works for the original.
 #
+#   move      Move the running program from server 1 to 2, which its settings do not name, and kill server 1. Take a
+#             point, move the machine and two forks on to server 3, and kill server 2.
+#   standby   With REGRAFT_STANDBY=on, kill server 1 and, after a point, server 2. Each time the machine, and then also
+#             two forks, must go on without a rebuild. These two run only if they are named.
+#
 #   recovery  Not a test: measures how long a machine needs to recover, against the length of its log.
 #
-# In each case but the last, every copy must end with the weights of a run that nothing disturbed, and no fork may get
+# In each case but recovery, every copy must end with the weights of a run that nothing disturbed, and no fork may get
 # a single byte through the connection it copied.
 #
 # It needs three servers with the same GPU model, driver and CUDA version, and the variables that read_settings in
@@ -29,13 +34,14 @@ case ${1-} in --check | --stand-in) option=$1; shift ;; esac
 cases=("$@")
 [[ $# != 0 ]] || cases=(hooks no-hooks shared recovery)
 for name in "${cases[@]}"; do
-    case $name in hooks | no-hooks | shared | recovery) ;; *) echo "unknown case or option: $name" >&2; exit 2 ;; esac
+    case $name in hooks | no-hooks | shared | recovery | move | standby) ;; *) echo "unknown case or option: $name" >&2; exit 2 ;; esac
 done
 read_settings "$option"
 steps=3000
 [[ -s $out/control ]] || steps=8000
 training=${TRAINING:---steps $steps --log-every 10}
-[[ ! $stand_in ]] || training="--steps 2000 --log-every 10 --width 40 --layers 2 --batch 2 --context 32"
+[[ " ${cases[*]} " != *" move "* && " ${cases[*]} " != *" standby "* ]] || small_steps=6000
+[[ ! $stand_in ]] || training="--steps ${small_steps:-2000} --log-every 10 --width 40 --layers 2 --batch 2 --context 32"
 
 echo "== Reach every server from here"
 [[ ${#addresses[@]} == 3 ]] || { echo "REGRAFT_SERVERS must name three servers, not ${#addresses[@]}" >&2; exit 2; }
@@ -54,7 +60,7 @@ ended() {
 stats_have() { within "$patience" in_machine "$1" grep -s "$2" /tmp/stats; }
 kept_connection() { in_machine "$1" sh -c '! grep server_lost /tmp/stats'; }
 # Whether the last server the copy moved to is server 3
-on_server_3() { in_machine "$1" grep '"rebuilt"' /tmp/stats | tail -n 1 | grep -F "\"${addresses[2]}\""; }
+on_server_3() { in_machine "$1" grep -E '"(rebuilt|moved)"' /tmp/stats | tail -n 1 | grep -F "\"${addresses[2]}\""; }
 # The machine notes its TCP segment counts and connections ten times a second. A fork has the same notes up to the
 # point, then a pause until it started, which must be clearly the longest between two notes. Its copied connection is
 # the one before the pause. While that is still open after it, the fork may not receive a single segment, and nothing
@@ -82,6 +88,18 @@ copied_connection_unused() {
             else print "not open in the fork"
         }'
 }
+}
+
+# shellcheck disable=SC2317,SC2329  # these are called through check
+{
+move_to() { in_machine "$1" regraft-guest move "${addresses[$2 - 1]}"; }
+# stands_by MACHINE N: whether server N follows the machine's program now
+stands_by() {
+    in_machine "$1" grep standby_ /tmp/stats | tail -n 1 | grep standby_ready | grep -F "\"${addresses[$2 - 1]}\""
+}
+ready() { within "$patience" stands_by "$@"; }
+# took_over MACHINE N: whether the last loss ended on server N without a rebuild
+took_over() { in_machine "$1" grep '"rebuilt"' /tmp/stats | tail -n 1 | grep '"standby":1' | grep -F "\"${addresses[$2 - 1]}\""; }
 }
 
 # recoveries MACHINE: for each one, the log entries, the milliseconds to connect, restore, replay and altogether, and why
@@ -168,6 +186,52 @@ run() (
     exit "$bad"
 )
 
+# live NAME: the cases move and standby
+live() (
+    bad=0 name=$1 copies=()
+    echo; echo "=== Case: $name"
+    for i in 1 2 3; do must "start-$i" control "$i" start; done
+    known=$servers options=(--env REGRAFT_STANDBY=on)
+    [[ $name != move ]] || known=${addresses[0]} options=()
+    start_original "$out/client-ca.pem" "$out/client-secret" "$known" --service regraft-guest \
+        --env REGRAFT_STATS=/tmp/stats --env REGRAFT_CHECKPOINT_SECS=3 ${options[@]+"${options[@]}"} -- sh -c "$train"
+    copies=("$original")
+    must trains reaches "$original" 300
+    if [[ $name == move ]]; then
+        echo "== Move to server 2, and kill server 1"
+        must moves-to-server-2 move_to "$original" 2
+        cat "$out/moves-to-server-2"
+        must kill-1 control 1 stop
+    else
+        echo "== Kill server 1 once server 2 is ready"
+        must server-2-ready ready "$original" 2
+        must kill-1 control 1 stop
+        must goes-on-on-server-2 within "$patience" took_over "$original" 2
+        cat "$out/goes-on-on-server-2"
+    fi
+    must trains-there reaches "$original" 800
+    echo "== Take a point and start two forks"
+    take_point
+    for i in 1 2; do fork "fork-$i"; copies+=("$fork"); done
+    for (( i = 0; i <= 2; i++ )); do
+        copy=$([[ $i == 0 ]] && echo original || echo "fork-$i")
+        if [[ $name == move ]]; then must "$copy-moves-to-server-3" move_to "${copies[i]}" 3
+        else must "$copy-has-server-3-ready" ready "${copies[i]}" 3; fi
+    done
+    echo "== Kill server 2"
+    must kill-2 control 2 stop
+    for (( i = 0; i <= 2; i++ )); do
+        copy=$([[ $i == 0 ]] && echo original || echo "fork-$i")
+        check "$copy-has-the-same-weights" matches "${copies[i]}"
+        tail -n 1 "$out/$copy-has-the-same-weights"
+        check "$copy-on-server-3" on_server_3 "${copies[i]}"
+        [[ $name == move ]] || check "$copy-needed-no-rebuild" took_over "${copies[i]}" 3
+        in_machine "${copies[i]}" grep -vE 'checkpoint_' /tmp/stats | sed 's/^/    /'
+    done
+    for copy in "${copies[@]}"; do vx machine stop "$copy" > /dev/null; done
+    exit "$bad"
+)
+
 # Kill server 1 under a program with a log of known length, three times for each, and print a table. The steps are those
 # whose loss was printed: the program is some way ahead of them, so the table counts the log entries.
 recovery() (
@@ -206,7 +270,7 @@ want=$(in_machine "$original" sha256sum /tmp/weights | cut -d' ' -f1)
 vx machine stop "$original" > /dev/null
 
 for name in "${cases[@]}"; do
-    case $name in recovery) command=(recovery) ;; *) command=(run "$name") ;; esac
+    case $name in recovery) command=(recovery) ;; move | standby) command=(live "$name") ;; *) command=(run "$name") ;; esac
     if "${command[@]}"; then result=PASSED; else result=FAILED bad=1; fi
     results+="$result  $name"$'\n'
 done

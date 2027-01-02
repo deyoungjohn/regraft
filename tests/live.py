@@ -7,10 +7,13 @@
             go on there without a rebuild
   chaos     The same, but kill one of the two servers at any moment, also while the second is being prepared
 
+  refuse    Two changes that must not happen. A move to a server that is not there has to fail while the program goes on,
+            and a second server whose kernels give other results has to be dropped
+
 Each run must end with the same output and weights as a run without Regraft.
 """
 import argparse, os, random, subprocess, sys, time
-from harness import STRESS, TRANSFORMER, Report, Tests, Trouble, judge
+from harness import STRESS, TRANSFORMER, VARY, Report, Tests, Trouble, judge
 
 
 def events(run, *names):
@@ -76,11 +79,29 @@ def chaos(args, tests, run):
         tests.wait_for_ports()
 
 
+def refuse(args, tests, report):
+    env = {"REGRAFT_SERVERS": tests.servers[0].config["address"]}
+    run = tests.remote(TRANSFORMER, args.program_args, "nowhere", ["out"], env)
+    until(run, lambda: run.step > 0)
+    order = [os.path.abspath(args.guest), "--run-dir", f"{run.folder}/run", "move", "127.0.0.1:1"]
+    answer = subprocess.run(order, capture_output=True, text=True, timeout=120)
+    went_on = run.alive()
+    ending = judge(run.wait(), tests.direct(TRANSFORMER, args.program_args, "direct", ["out"]))
+    report("Live change, a move to nowhere", answer.returncode == 1 and "failed" in answer.stdout and went_on and
+           ending == "match" and not events(run, "moved", "rebuilt"), f"{answer.stdout.strip()}, and the program: {ending}")
+
+    run = tests.remote(VARY, ["vary", "60", "50"], "vary", env={"REGRAFT_STANDBY": "on"}).wait()
+    reasons = {e["reason"] for e in events(run, "standby_lost")}
+    report("Live change, a kernel that varies", run.ending() == "finished" and not events(run, "standby_ready") and
+           any("differs" in r for r in reasons), f"program {run.ending()}, the second server dropped because "
+           + (" / ".join(sorted(reasons)) or "(never)"))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--config", required=True)
     p.add_argument("--guest", default="target/release/regraft-guest")
-    p.add_argument("--only", choices=["move", "standby", "chaos"])
+    p.add_argument("--only", choices=["move", "standby", "chaos", "refuse"])
     p.add_argument("--program", choices=["transformer", "stress"], default="transformer")
     p.add_argument("--runs", type=int, default=3)
     p.add_argument("--times", type=int, default=5, help="moves or kills in one run")
@@ -93,7 +114,10 @@ def main():
     try:
         with Tests(args.config, args.checkpoint_secs) as tests:
             reference = tests.direct(program, args.program_args, "direct", out)
-            for way in [args.only] if args.only else ["move", "standby", "chaos"]:
+            for way in [args.only] if args.only else ["move", "standby", "chaos", "refuse"]:
+                if way == "refuse":
+                    refuse(args, tests, report)
+                    continue
                 endings, changes, rebuilds, pauses = [], 0, 0, []
                 for _ in range(args.runs):
                     env = {"REGRAFT_STANDBY": "on"}

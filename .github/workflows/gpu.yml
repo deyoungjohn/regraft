@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       test:
-        description: "forks: forks after two of three servers are gone. film: its first case, and you stop the servers. gpu: kernels and a hook, on one server"
+        description: "forks: forks after two of three servers are gone. film: its first case, and you stop the servers. live: move a running program, and lose servers with one ready. gpu: kernels and a hook, on one server"
         type: choice
-        options: [forks, film, gpu]
+        options: [forks, film, live, gpu]
 permissions: { contents: read }
 concurrency: { group: "${{ github.workflow }}" }
 jobs:
@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 90
     env:
       TEST: ${{ inputs.test == 'gpu' && 'gpu.sh' || 'forks.sh' }}
-      CASE: ${{ inputs.test == 'film' && 'hooks' || '' }}
+      CASE: ${{ inputs.test == 'film' && 'hooks' || inputs.test == 'live' && 'move standby' || '' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: Reach the GPU servers

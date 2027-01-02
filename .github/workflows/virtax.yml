@@ -26,6 +26,11 @@ jobs:
         run: |
           source "$RUNNER_TEMP/virtax/env.sh"
           deploy/virtax/forks.sh --stand-in
+      - name: Move a running program, and lose servers with one ready
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: |
+          source "$RUNNER_TEMP/virtax/env.sh"
+          deploy/virtax/forks.sh --stand-in move standby
       - name: Forks that go on sending on a copied connection
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |

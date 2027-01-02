@@ -343,6 +343,7 @@ If the server dies during a rebuild, start again at step 1 with the next server.
 | `REGRAFT_SECRET_FILE` | This machine's secret, 64 hex digits. Its file mode matters, see below |
 | `REGRAFT_LOG_LIMIT_MIB` | Default 64 |
 | `REGRAFT_CHECKPOINT_SECS` | Default 30. After a read or sync, take a checkpoint if the oldest log entry is at least this old and 20 times as old as the last checkpoint took. 0 leaves only the size limit |
+| `REGRAFT_STANDBY` | `on` keeps a second server ready, section 12. Default `off` |
 | `REGRAFT_LOG` | `off` disables the log and recovery, for measurements only |
 | `REGRAFT_STATS` | File that receives one JSON object per line, below |
 | `REGRAFT_RUN_DIR` | Default `/run/regraft` |
@@ -359,7 +360,10 @@ The shim connects at the first call that needs a server, not when it is loaded.
 | `checkpoint_begin` | `bytes`. Written just before `CHECKPOINT` is sent, once queued kernels have finished. Written again if the connection is lost and the transfer starts over |
 | `checkpoint_end` | `bytes`, `ms`: only the transfer that succeeded, without waiting for queued kernels or rebuilding |
 | `server_lost` | `reason` |
-| `rebuilt` | `server`, `connect_ms`, `restore_ms`, `replay_ms`, `entries` |
+| `rebuilt` | `server`, `connect_ms`, `restore_ms`, `replay_ms`, `entries`. With `"standby":1`, a second server took over: there was no rebuild, `replay_ms` is the wait and `entries` is what it still had to do |
+| `moved` | `server`, `pause_ms`, `entries`: what the new server still had to do when the program stopped for it |
+| `standby_ready` | `server`, `ms` since the connection began |
+| `standby_lost` | `server`, `reason`. The program goes on without it |
 
 ## 9. Points, forks and hibernation
 
@@ -370,6 +374,8 @@ The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. If another user 
 | `before-capture` | Finish sending the current frame, but wait at most 3 s, close the connection, and start a **hold** |
 | `after-start-from-point` | End the hold, drop any connection, and allow a rebuild |
 | `after-wake` | The same |
+
+The socket also takes two lines that are not hooks, section 12: `move HOST:PORT` and `move-status`.
 
 **The hold.** For 2 s after `before-capture`, the shim must not open a connection. A program that needs a reply waits. Without a hold, the program's next call would reconnect before the capture happens, and the copy would contain a live connection after all. The original machine gets no hook when a capture ends, so for it the hold ends by time.
 
@@ -392,3 +398,26 @@ The shim listens on a Unix socket, `$REGRAFT_RUN_DIR/PID.sock`. If another user 
 ## 11. Changing this file
 
 Any change to bytes on the wire needs a new protocol version. The server accepts exactly one version.
+
+## 12. A second server that follows the program
+
+With `REGRAFT_STANDBY=on`, or after `move HOST:PORT`, a thread in the shim keeps a copy of the GPU state on a second server while the program runs. On the wire this is an ordinary session, so the protocol version stays the same.
+
+1. It connects and compares GPU model, driver and CUDA version, as for a rebuild.
+2. At the program's next call, it gets the modules, the checkpoint and the log. It restores them as for a rebuild. The checkpoint is shared, not copied.
+3. From then on, the shim hands it a copy of every log entry, and it repeats each one. It compares every read, as a `GET` with `DIGEST`, with the hash of what the program saw. At each checkpoint it compares the hash of the whole used memory too.
+4. Once it has caught up, the second server is ready.
+
+**A move** goes through at the program's next call after that. The program waits until the new server has done every entry and answered a `SYNC`. Only then does the shim close the old session. If anything goes wrong before, the program stays where it is.
+
+**A lost server** is replaced in the same way, if the second one follows the program by then. Otherwise the shim closes the second session, which frees it, and rebuilds as in section 8.
+
+**The second server is never trusted more than a rebuild.** It is dropped if it is lost, if a hash differs, or if it falls behind by more than four times the log limit. The program does not notice. The log and the checkpoint are kept as always, so a rebuild stays possible at any time. After 5 s, the shim starts again with the next server in the list.
+
+**Hooks** close both connections (section 9). Each fork makes a second session of its own, once its program has its own server again.
+
+**To move,** run `regraft-guest move HOST:PORT` in the machine. It sends `move HOST:PORT` to every shim of root and of its own user, asks `move-status` until each says `moved` or `failed`, and prints that. The server does not have to be in `REGRAFT_SERVERS`. The shim adds it to its list. It still needs a certificate from the same CA and the machine's secret.
+
+**What it costs:** the second server does all the work too, each call is sent twice, and every program takes two sessions.
+
+**Limits:** a program that makes no GPU call does not move until its next one. A program that computes other results on each run cannot be followed. Programs that take more sessions than the servers have may keep each other from getting a second one.
