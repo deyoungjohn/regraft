@@ -147,20 +147,45 @@ fn instruction_may_follow(before: &[Token<'_>]) -> bool {
     }
 }
 
-/// The name in `.func [ ( ... ) ] NAME`, if the tokens start with that.
+/// Skip a balanced `(...)` group starting at `tokens[0]`, returning the remaining slice.
+/// Returns `None` if `tokens` does not start with `(` or if parentheses are unbalanced.
+fn skip_paren_group<'a, 'b>(tokens: &'b [Token<'a>]) -> Option<&'b [Token<'a>]> {
+    if tokens.first() != Some(&Token::Punct(b'(')) {
+        return None;
+    }
+    let mut depth: usize = 0;
+    for (idx, tok) in tokens.iter().enumerate() {
+        match tok {
+            Token::Punct(b'(') => depth += 1,
+            Token::Punct(b')') => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return Some(&tokens[idx + 1..]);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The name in `.func [ ( ... ) | .modifier [num] ]* NAME`, if the tokens start with that.
 fn func_name<'a>(tokens: &[Token<'a>]) -> Option<&'a str> {
     let mut rest = match tokens {
         [Token::Word(".func"), rest @ ..] => rest,
         _ => return None,
     };
-    // Optional return parameter list: `(.param ...)`
-    if rest.first() == Some(&Token::Punct(b'(')) {
-        let end = rest.iter().position(|t| *t == Token::Punct(b')'))?;
-        rest = &rest[end + 1..];
-    }
-    match rest.first() {
-        Some(Token::Word(name)) => Some(name),
-        _ => None,
+    loop {
+        match rest.first() {
+            Some(&Token::Punct(b'(')) => {
+                rest = skip_paren_group(rest)?;
+            }
+            Some(&Token::Word(w)) if w.starts_with('.') || w.starts_with(|c: char| c.is_ascii_digit()) => {
+                rest = &rest[1..];
+            }
+            Some(&Token::Word(name)) => return Some(name),
+            _ => return None,
+        }
     }
 }
 
@@ -310,6 +335,40 @@ mod tests {
                 L:ld.global.u32 %r1,[%rd1];{st.volatile.global.u32 [%rd1],%r1;}cvta.to.global.u64 %rd2,%rd1;
                 ret;
             }
+        "#;
+        assert_eq!(validate_ptx(ptx.as_bytes()), Ok(()));
+    }
+
+    #[test]
+    fn refuses_system_function_with_modifiers_or_nested_parens() {
+        for declaration in [
+            ".func .noreturn malloc (.param .b64 a);",
+            ".func .align 4 .noreturn free (.param .b64 a);",
+            ".func (.param .attribute(aligned(16)) .b64 r) malloc (.param .b64 a);",
+            ".func .attribute(foo(bar)) .noreturn (.param .b32 r) vprintf (.param .b64 a, .param .b64 b);",
+            ".func (.param .b64 r) .align 0x8 __cuda_syscall_malloc (.param .b64 a);",
+            ".func .pragma \"nounroll\" malloc (.param .b64 a);",
+            ".visible .func (.param .b64 r) .noreturn __cuda_syscall_foo (.param .b64 a);",
+            ".extern .func .noreturn malloc (.param .b64 a);",
+            ".extern .func (.param .attribute(aligned(16)) .b64 r) vprintf (.param .b64 a);",
+        ] {
+            assert!(validate_ptx(declaration.as_bytes()).is_err(), "{declaration}");
+        }
+        assert_eq!(super::func_name(&super::tokenize(".func (.param .b64 r malloc")), None);
+        assert_eq!(super::func_name(&super::tokenize(".func .noreturn;")), None);
+        assert_eq!(super::func_name(&super::tokenize(".func .align 4;")), None);
+    }
+
+    #[test]
+    fn allows_valid_func_with_modifiers_and_nested_parens() {
+        let ptx = r#"
+            .version 8.0
+            .target sm_75
+            .address_size 64
+            .func .noreturn my_helper (.param .b32 a);
+            .func .align 4 (.param .b32 r) my_malloc (.param .b32 a);
+            .func (.param .attribute(aligned(16)) .b32 r) my_func (.param .b32 a);
+            .extern .func .noreturn __assertfail(.param .b64 a, .param .b64 b, .param .b32 c, .param .b64 d, .param .b64 e);
         "#;
         assert_eq!(validate_ptx(ptx.as_bytes()), Ok(()));
     }

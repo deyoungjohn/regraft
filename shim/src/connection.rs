@@ -2,7 +2,7 @@
 //!
 //! The socket never blocks, so that a server's `ALIVE` messages are read even while sending.
 
-use crate::gate::{Attached, Gate, NoSignal};
+use crate::gate::{Attached, Gate, NoSignal, Side};
 use regraft_proto::{code, timeout, Chain, Domain, Header, Message, HEADER_LEN, MAX_DATA, MAX_PAYLOAD, TLS_NAME};
 use sha2::{Digest, Sha256};
 use std::collections::VecDeque;
@@ -62,11 +62,17 @@ pub struct Connection {
 
 impl Connection {
     /// Connect and finish the TLS handshake.
-    pub fn open(server: &str, tls: &Arc<rustls::ClientConfig>, gate: &Arc<Gate>, epoch: u64) -> Result<Self> {
+    pub fn open(
+        server: &str,
+        tls: &Arc<rustls::ClientConfig>,
+        gate: &Arc<Gate>,
+        epoch: u64,
+        side: Side,
+    ) -> Result<Self> {
         let addresses = server.to_socket_addrs().or_else(|e| lost(format!("cannot resolve the name: {e}")))?;
         let mut result = lost("the name has no address");
         for address in addresses {
-            result = connect(address, gate, epoch);
+            result = connect(address, gate, epoch, side);
             if result.is_ok() {
                 break;
             }
@@ -358,7 +364,7 @@ pub fn encode(message: &Message) -> Result<Vec<u8>> {
     message.encode(0, 0).or_else(bug)
 }
 
-fn connect(address: SocketAddr, gate: &Arc<Gate>, epoch: u64) -> Result<(socket2::Socket, Attached)> {
+fn connect(address: SocketAddr, gate: &Arc<Gate>, epoch: u64, side: Side) -> Result<(socket2::Socket, Attached)> {
     use socket2::{Domain, Protocol, Socket, Type};
     let open = || {
         let s = Socket::new(Domain::for_address(address), Type::STREAM, Some(Protocol::TCP))?;
@@ -367,8 +373,10 @@ fn connect(address: SocketAddr, gate: &Arc<Gate>, epoch: u64) -> Result<(socket2
         s.try_clone().map(|copy| (s, copy))
     };
     let (socket, copy) = open().or_else(lost)?;
-    let Some(attached) = gate.attach(epoch, copy) else { return lost("closed by a hook") };
-    let connected = match socket.connect(&address.into()) {
+    let Some((attached, started)) = gate.attach(epoch, side, copy, || socket.connect(&address.into())) else {
+        return lost("closed by a hook");
+    };
+    let connected = match started {
         Err(e) if e.raw_os_error() == Some(libc::EINPROGRESS) => {
             poll(&socket, libc::POLLOUT, Instant::now() + timeout::TCP_CONNECT)?;
             socket.take_error().and_then(|e| e.map_or(Ok(()), Err))

@@ -408,15 +408,15 @@ With `REGRAFT_STANDBY=on`, or after `move HOST:PORT`, a thread in the shim keeps
 3. From then on, the shim hands it a copy of every log entry, and it repeats each one. It compares every read, as a `GET` with `DIGEST`, with the hash of what the program saw. At each checkpoint it compares the hash of the whole used memory too.
 4. Once it has caught up, the second server is ready.
 
-**A move** goes through at the program's next call after that. The program waits until the new server has done every entry and answered a `SYNC`. Only then does the shim close the old session. If anything goes wrong before, the program stays where it is.
+**A move** goes through at a call of the program, once the copy is close behind: at most 1 MiB and 1,000 entries, with its last `SYNC` answered within 0.5 s. A copy on a busy GPU may never get there, so after 15 s the move takes it as it is. The program then waits until the new server has done every entry and answered one more `SYNC`. Only then does the shim close the old session. If that takes over 15 s, or anything goes wrong before, the program stays where it is. A move that is not through after 10 minutes has failed.
 
-**A lost server** is replaced in the same way, if the second one follows the program by then. Otherwise the shim closes the second session, which frees it, and rebuilds as in section 8.
+**A lost server** is replaced in the same way, if the second one follows the program by then. If that one gets nothing done for 15 s, or there is none, the shim closes the second session, which frees it, and rebuilds as in section 8.
 
-**The second server is never trusted more than a rebuild.** It is dropped if it is lost, if a hash differs, or if it falls behind by more than four times the log limit. The program does not notice. The log and the checkpoint are kept as always, so a rebuild stays possible at any time. After 5 s, the shim starts again with the next server in the list.
+**The second server is never trusted more than a rebuild.** It is dropped if it is lost, if a hash differs, if more than twice the log limit waits for it, or if it still reads a checkpoint whose memory is needed for the next one. So at most two checkpoints are in memory, as without it. While it reads one, the shim postpones those that are only due by age. The program does not notice. The log and the checkpoint are kept as always, so a rebuild stays possible at any time. After 5 s, the shim starts again with the next server in the list.
 
 **Hooks** close both connections (section 9). Each fork makes a second session of its own, once its program has its own server again.
 
-**To move,** run `regraft-guest move HOST:PORT` in the machine. It sends `move HOST:PORT` to every shim of root and of its own user, asks `move-status` until each says `moved` or `failed`, and prints that. The server does not have to be in `REGRAFT_SERVERS`. The shim adds it to its list. It still needs a certificate from the same CA and the machine's secret.
+**To move,** run `regraft-guest move HOST:PORT` in the machine. It sends `move HOST:PORT` to every shim of root and of its own user, asks `move-status` until each says `moved` or `failed`, and prints that. The server does not have to be in `REGRAFT_SERVERS`. The shim adds it to its list after the move, or when the old server is lost before. It still needs a certificate from the same CA and the machine's secret.
 
 **What it costs:** the second server does all the work too, each call is sent twice, and every program takes two sessions.
 

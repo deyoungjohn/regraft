@@ -5,7 +5,7 @@
 use crate::config::{Config, Stats, Value};
 use crate::connection::{encode, Connection, Failure, Refusal};
 use crate::cu;
-use crate::gate::Gate;
+use crate::gate::{Gate, Side};
 use crate::log::{Log, Read};
 use crate::memory::Memory;
 use crate::mirror::{Item, Mirror, Program, Start, Wish};
@@ -268,9 +268,23 @@ impl Session {
 
     fn checkpoint_if_old(&mut self) -> CuResult<()> {
         let (Some(age), Some(oldest)) = (self.config.checkpoint_age, self.log.oldest()) else { return Ok(()) };
-        match oldest.elapsed() >= age.max(self.checkpoint_cost * CHECKPOINT_SHARE) {
+        // A second server that still reads the one before would make this a third copy in memory.
+        let due = oldest.elapsed() >= age.max(self.checkpoint_cost * CHECKPOINT_SHARE) && !self.mirror.is_restoring();
+        match due {
             true => self.take_checkpoint(),
             false => Ok(()),
+        }
+    }
+
+    /// Make sure that no second server still reads a slot, because three checkpoints may not fit into memory.
+    fn free_slot(&self, slot: usize) {
+        let slot = &self.checkpoint.slots[slot];
+        if Arc::strong_count(slot) > 1 {
+            self.mirror.drop_copy("it got the checkpoint too slowly");
+            let start = Instant::now();
+            while Arc::strong_count(slot) > 1 && start.elapsed() < Duration::from_secs(2) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
         }
     }
 
@@ -278,7 +292,7 @@ impl Session {
         let used_len = self.memory.used();
         let stats = self.stats.clone();
         let spare = 1 - self.checkpoint.active;
-        // While a second server still gets this copy, it stays as it is, and the new one takes other memory.
+        self.free_slot(spare);
         let mut slot = Arc::try_unwrap(std::mem::take(&mut self.checkpoint.slots[spare])).unwrap_or_default();
         let result = self.ask(|c| {
             // Time only the transfer that succeeds. Queued kernels must finish first, and a server that
@@ -392,7 +406,7 @@ impl Session {
             Wish::Change => {
                 let start = Instant::now();
                 // The old server stays until the new one has proven itself. If that fails, nothing changes.
-                if let Some(Ok((connection, server, left))) = self.mirror.take() {
+                if let Some(Ok((connection, server, left))) = self.mirror.take(false) {
                     self.adopt(connection, &server);
                     let fields = [
                         ("server", Value::Text(&server)),
@@ -408,8 +422,17 @@ impl Session {
     /// Go on with the second server, if it follows the program. Otherwise a rebuild must follow.
     fn take_over(&mut self) -> bool {
         let start = Instant::now();
-        let Some(Ok((connection, server, left))) = self.mirror.take() else {
+        let taken = self.mirror.take(true);
+        let Some(Ok((connection, server, left))) = taken else {
+            // A server that just failed as the second one is not the first to try.
+            if taken.is_some() && self.mirror.server() == self.servers[self.server] {
+                self.server = (self.server + 1) % self.servers.len();
+            }
             self.mirror.clear_main();
+            // If the user wants the program on another server, that one may be the only one left.
+            if let Some(server) = self.mirror.target().filter(|server| !self.servers.contains(server)) {
+                self.servers.push(server);
+            }
             return false;
         };
         self.adopt(connection, &server);
@@ -500,7 +523,8 @@ impl Session {
 
     fn try_rebuild(&mut self, server: &str, epoch: u64) -> Result<(Connection, Timing), Attempt> {
         let start = Instant::now();
-        let mut c = Connection::open(server, &self.config.tls, &self.gate, epoch).map_err(before_replay)?;
+        let mut c =
+            Connection::open(server, &self.config.tls, &self.gate, epoch, Side::Program).map_err(before_replay)?;
         self.identity = Some(greet(&mut c, &self.config, &self.identity)?);
         let connected = Instant::now();
         let Checkpoint { slots, active, sha } = &self.checkpoint;

@@ -6,7 +6,7 @@
 
 use crate::config::{Config, Stats, Value};
 use crate::connection::{Connection, Failure};
-use crate::gate::{spawn, Gate};
+use crate::gate::{spawn, Gate, Side};
 use crate::log::Log;
 use crate::session::{self, Identity, MAX_WAITING};
 use regraft_proto::{Kernel, Message, ARENA_BASE};
@@ -18,6 +18,19 @@ use std::time::{Duration, Instant};
 const PAUSE: Duration = Duration::from_secs(5);
 /// Ask an idle server this often whether it is still there. This also takes in its `ALIVE` messages.
 const PROBE: Duration = Duration::from_secs(2);
+/// A move waits for a copy that is at most this far behind, in bytes and in items, so that the program's pause is short.
+const NEAR_BYTES: usize = 1 << 20;
+const NEAR_ITEMS: usize = 1000;
+/// The last `SYNC` of such a copy took at most this long.
+const NEAR_SYNC: Duration = Duration::from_millis(500);
+/// A copy on a busy GPU may never come that close. After this long, a move takes it as it is.
+const SETTLE: Duration = Duration::from_secs(15);
+/// The longest pause of a move. If the copy needs longer, the program stays on its server.
+const MOVE_PAUSE: Duration = Duration::from_secs(15);
+/// After a loss, a copy that gets nothing done for this long is given up for a rebuild.
+const STALLED: Duration = Duration::from_secs(15);
+/// A move that is not through by then has failed.
+const MOVE_LIMIT: Duration = Duration::from_secs(600);
 /// Rough memory cost of an item besides its frame.
 const ITEM_COST: usize = 128;
 
@@ -92,16 +105,23 @@ struct State {
     server: String,
     /// The program's own server and the epoch of that connection. Without one there is nothing to follow.
     main: Option<(String, u64)>,
+    /// Goes up whenever `main` is set. A copy follows one of them only.
+    turn: u64,
     identity: Option<Identity>,
     servers: Vec<String>,
     /// Where the user wants the program to move.
     target: Option<String>,
+    target_since: Instant,
+    /// When the copy last got something done.
+    progress: Instant,
+    /// When the copy began to follow.
+    following_since: Instant,
     /// What to tell `move-status`.
     status: String,
     start: Option<Start>,
     items: VecDeque<Item>,
     bytes: usize,
-    /// The copy has done everything at least once.
+    /// The copy did everything a moment ago, and quickly.
     near: bool,
     /// Why the program gave up on the copy.
     dropped: Option<&'static str>,
@@ -118,15 +138,28 @@ pub struct Mirror {
     changed: Condvar,
 }
 
+impl State {
+    /// A move that is still under way has failed.
+    fn end_move(&mut self, why: &str) {
+        if let Some(server) = self.target.take() {
+            self.status = format!("failed {server}: {}", why.replace(char::is_control, " "));
+        }
+    }
+}
+
 impl Mirror {
     pub fn new(config: Arc<Config>, stats: Stats, gate: Arc<Gate>) -> Arc<Self> {
         let state = State {
             phase: Phase::Off,
             server: String::new(),
             main: None,
+            turn: 0,
             identity: None,
             servers: config.servers.clone(),
             target: None,
+            target_since: Instant::now(),
+            progress: Instant::now(),
+            following_since: Instant::now(),
             status: "none".into(),
             start: None,
             items: VecDeque::new(),
@@ -153,7 +186,14 @@ impl Mirror {
     /// Answer a line that is not a hook.
     pub fn order(self: &Arc<Self>, line: &str) -> Option<String> {
         if line == "move-status" {
-            return Some(self.lock().status.clone());
+            let mut s = self.lock();
+            if s.target.is_some() && s.target_since.elapsed() > MOVE_LIMIT {
+                s.end_move("it took too long");
+                drop(s);
+                self.gate.cut_copy();
+                return Some(self.lock().status.clone());
+            }
+            return Some(s.status.clone());
         }
         let server = line.strip_prefix("move ")?.trim();
         let good = server.rsplit_once(':').is_some_and(|(host, port)| !host.is_empty() && port.parse::<u16>().is_ok());
@@ -172,8 +212,12 @@ impl Mirror {
             s.status = format!("moved {server}");
         } else {
             s.target = Some(server.into());
+            s.target_since = Instant::now();
             s.status = format!("moving {server}");
             self.start_thread(&mut s);
+            if !s.running {
+                s.end_move("cannot start a thread");
+            }
         }
         self.changed.notify_all();
         Some("ok".into())
@@ -195,6 +239,7 @@ impl Mirror {
     pub fn set_main(self: &Arc<Self>, server: &str, epoch: u64, identity: &Option<Identity>) {
         let mut s = self.lock();
         s.main = Some((server.into(), epoch));
+        s.turn += 1;
         s.identity.clone_from(identity);
         // A rebuild may have brought the program there already.
         if s.target.as_deref() == Some(server) {
@@ -214,23 +259,58 @@ impl Mirror {
     /// rebuild may need it.
     pub fn clear_main(&self) {
         let mut s = self.lock();
-        if s.main.take().is_some() && s.phase != Phase::Off {
-            self.gate.cut();
-        }
+        s.main = None;
+        // Even while it still connects, because it holds a session then too.
+        self.gate.cut_copy();
         self.changed.notify_all();
     }
 
     pub fn close(&self) {
-        self.lock().closed = true;
+        let mut s = self.lock();
+        s.closed = true;
+        s.end_move("the program's session has ended");
+        drop(s);
         self.clear_main();
+    }
+
+    /// Where the user wants the program to be. A rebuild may go there too.
+    pub fn target(&self) -> Option<String> {
+        self.lock().target.clone()
+    }
+
+    /// The server that has the copy, or had the last one.
+    pub fn server(&self) -> String {
+        self.lock().server.clone()
+    }
+
+    /// Whether the copy still reads the checkpoint that it started from.
+    pub fn is_restoring(&self) -> bool {
+        self.lock().phase == Phase::Restoring
+    }
+
+    /// Give up the copy, for a reason of the program's.
+    pub fn drop_copy(&self, why: &'static str) {
+        let mut s = self.lock();
+        if s.phase == Phase::Off {
+            return;
+        }
+        s.dropped = Some(why);
+        s.items = VecDeque::new();
+        s.bytes = 0;
+        self.gate.cut_copy();
+        self.changed.notify_all();
     }
 
     pub fn wish(&self) -> Wish {
         let s = self.lock();
         match s.phase {
             Phase::Waiting if s.start.is_none() => Wish::Start,
-            Phase::Following if s.target.as_ref() == Some(&s.server) && (s.near || s.bytes > self.config.log_limit) => {
-                Wish::Change
+            Phase::Following if s.target.as_ref() == Some(&s.server) && s.dropped.is_none() => {
+                let close = s.near && s.bytes <= NEAR_BYTES && s.items.len() <= NEAR_ITEMS;
+                match close || s.following_since.max(s.target_since).elapsed() > SETTLE {
+                    true => Wish::Change,
+                    false => Wish::Nothing,
+                }
             }
             _ => Wish::Nothing,
         }
@@ -257,17 +337,17 @@ impl Mirror {
         let item = item();
         s.bytes += item.cost();
         s.items.push_back(item);
-        if s.bytes > 4 * self.config.log_limit {
-            s.dropped = Some("it cannot keep up with the program");
-            s.items = VecDeque::new();
-            s.bytes = 0;
-        }
+        let too_much = s.bytes > 2 * self.config.log_limit;
         self.changed.notify_all();
+        drop(s);
+        if too_much {
+            self.drop_copy("it cannot keep up with the program");
+        }
     }
 
     /// Wait for the copy to do everything that is left, and take its connection. Also gives its server and how many items
-    /// were left. `None` if there is no copy that follows the program.
-    pub fn take(&self) -> Option<Result<(Connection, String, usize), String>> {
+    /// were left. `None` if there is no copy that follows the program. `lost` says that the program has no server any more.
+    pub fn take(&self, lost: bool) -> Option<Result<(Connection, String, usize), String>> {
         let mut s = self.lock();
         if s.phase != Phase::Following || s.dropped.is_some() || !s.running {
             return None;
@@ -275,8 +355,16 @@ impl Mirror {
         let left = s.items.len();
         s.handover = Handover::Asked;
         self.changed.notify_all();
+        let begin = Instant::now();
+        s.progress = begin;
         while matches!(s.handover, Handover::Asked) && s.running {
-            s = self.wait(s, PROBE);
+            // `ALIVE` alone keeps a connection open for ever, so that is no reason to wait.
+            let (since, limit) = if lost { (s.progress, STALLED) } else { (begin, MOVE_PAUSE) };
+            if since.elapsed() >= limit && s.dropped.is_none() {
+                s.dropped = Some("it did not catch up in time");
+                self.gate.cut_copy();
+            }
+            s = self.wait(s, Duration::from_millis(500));
         }
         let name = s.server.clone();
         let result = match std::mem::replace(&mut s.handover, Handover::No) {
@@ -305,14 +393,16 @@ impl Mirror {
         let mut s = self.lock();
         s.running = false;
         s.phase = Phase::Off;
+        s.end_move("internal fault");
         self.changed.notify_all();
     }
 
     /// Make one copy and keep it until it is taken or lost. False once the session has ended.
     fn one_copy(&self) -> bool {
-        let Some((server, epoch, identity)) = self.choose() else { return false };
-        let result = self.follow(&server, epoch, identity);
+        let Some((server, epoch, turn, identity)) = self.choose() else { return false };
+        let result = self.follow(&server, epoch, turn, identity);
         let mut s = self.lock();
+        let dropped = s.dropped;
         s.phase = Phase::Off;
         s.start = None;
         s.items = VecDeque::new();
@@ -323,14 +413,15 @@ impl Mirror {
             self.changed.notify_all();
             return true;
         };
+        // The cut connection is only how the copy ended.
+        let why = dropped.map_or(why, str::to_owned);
         if matches!(s.handover, Handover::Asked) {
             s.handover = Handover::Done(Box::new(Err(why.clone())));
         }
         // After a hook or the loss of the program's own server, a move starts again.
-        let own_fault = s.main.as_ref().is_some_and(|(_, e)| *e == epoch) && self.gate.is_current(epoch);
+        let own_fault = s.main.is_some() && s.turn == turn && self.gate.is_current(epoch);
         if own_fault && s.target.as_ref() == Some(&server) {
-            s.target = None;
-            s.status = format!("failed {server}: {}", why.replace(char::is_control, " "));
+            s.end_move(&why);
         }
         self.changed.notify_all();
         drop(s);
@@ -343,7 +434,7 @@ impl Mirror {
     }
 
     /// Wait until a copy is wanted and possible, and pick its server.
-    fn choose(&self) -> Option<(String, u64, Option<Identity>)> {
+    fn choose(&self) -> Option<(String, u64, u64, Option<Identity>)> {
         let mut s = self.lock();
         loop {
             if s.closed {
@@ -362,7 +453,7 @@ impl Mirror {
                 };
                 if let Some(server) = server {
                     s.server.clone_from(&server);
-                    return Some((server, epoch, s.identity.clone()));
+                    return Some((server, epoch, s.turn, s.identity.clone()));
                 }
             }
             s = self.wait(s, PROBE);
@@ -370,8 +461,8 @@ impl Mirror {
     }
 
     /// Why this copy must end now, if it must.
-    fn check(&self, s: &State, epoch: u64) -> Result<(), String> {
-        if s.closed || s.main.as_ref().is_none_or(|(_, e)| *e != epoch) {
+    fn check(&self, s: &State, turn: u64) -> Result<(), String> {
+        if s.closed || s.main.is_none() || s.turn != turn {
             return Err("the program lost its own server first".into());
         }
         if let Some(why) = s.dropped {
@@ -381,15 +472,16 @@ impl Mirror {
         wanted.then_some(()).ok_or_else(|| "another server was asked for".into())
     }
 
-    fn follow(&self, server: &str, epoch: u64, identity: Option<Identity>) -> Result<(), String> {
+    fn follow(&self, server: &str, epoch: u64, turn: u64, identity: Option<Identity>) -> Result<(), String> {
         let begin = Instant::now();
-        let mut c = Connection::open(server, &self.config.tls, &self.gate, epoch).map_err(text)?;
+        let mut c = Connection::open(server, &self.config.tls, &self.gate, epoch, Side::Copy).map_err(text)?;
         session::greet(&mut c, &self.config, &identity).map_err(|e| e.to_string())?;
 
         let mut s = self.lock();
+        self.check(&s, turn)?;
         s.phase = Phase::Waiting;
         let start = loop {
-            self.check(&s, epoch)?;
+            self.check(&s, turn)?;
             if let Some(start) = s.start.take() {
                 break start;
             }
@@ -407,13 +499,17 @@ impl Mirror {
         let all = programs.iter_mut().map(|p| (p.id, &mut p.frame, &p.kernels));
         session::restore(&mut c, all, &data, &sha).map_err(|e| e.to_string())?;
         drop((programs, data));
-        self.lock().phase = Phase::Following;
+        let mut s = self.lock();
+        s.phase = Phase::Following;
+        s.following_since = Instant::now();
+        drop(s);
 
         let mut due = VecDeque::new();
         let (mut unproven, mut ready) = (false, false);
         loop {
             let mut s = self.lock();
-            self.check(&s, epoch)?;
+            self.check(&s, turn)?;
+            s.progress = Instant::now();
             if let Some(item) = s.items.pop_front() {
                 s.bytes -= item.cost();
                 drop(s);
@@ -421,17 +517,23 @@ impl Mirror {
                 self.repeat(&mut c, item, &mut due)?;
             } else if unproven {
                 drop(s);
+                let start = Instant::now();
                 while compare_next(&mut c, &mut due)? {}
                 c.sync().map_err(text)?;
                 unproven = false;
-                // The program may already have done more, but not much.
-                self.lock().near = true;
+                // The program may already have done more. `wish` looks at how much.
+                self.lock().near = start.elapsed() <= NEAR_SYNC;
                 if !ready {
                     ready = true;
                     let ms = begin.elapsed().as_millis() as u64;
                     self.stats.event("standby_ready", &[("server", Value::Text(server)), ("ms", Value::Int(ms))]);
                 }
             } else if matches!(s.handover, Handover::Asked) {
+                // The last proof may be seconds old, and the server dead since.
+                drop(s);
+                c.sync().map_err(text)?;
+                let mut s = self.lock();
+                self.check(&s, turn)?;
                 s.handover = Handover::Done(Box::new(Ok(c)));
                 // The program's next copy waits for `set_main`.
                 s.main = None;

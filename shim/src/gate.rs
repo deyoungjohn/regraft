@@ -17,6 +17,14 @@ const FINISH_FRAME: Duration = Duration::from_secs(3);
 /// Room for `move` and a long host name.
 const MAX_LINE: usize = 300;
 
+/// Whose connection it is.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Side {
+    Program,
+    /// The second server that follows the program.
+    Copy,
+}
+
 #[derive(Default)]
 pub struct Gate {
     state: Mutex<State>,
@@ -32,7 +40,7 @@ struct State {
     sending: u32,
     hold_until: Option<Instant>,
     /// At most one for the program and one for a second server.
-    sockets: Vec<(u64, socket2::Socket)>,
+    sockets: Vec<(u64, Side, socket2::Socket)>,
     next_id: u64,
 }
 
@@ -44,7 +52,7 @@ impl State {
         self.closing || self.hold_left().is_some()
     }
     fn disconnect(&mut self) {
-        for (_, socket) in self.sockets.drain(..) {
+        for (_, _, socket) in self.sockets.drain(..) {
             let _ = socket.shutdown(std::net::Shutdown::Both);
         }
     }
@@ -74,20 +82,34 @@ impl Gate {
     }
 
     /// Hand over a socket before it connects, so that a hook can close it at any moment.
-    pub fn attach(self: &Arc<Self>, epoch: u64, socket: socket2::Socket) -> Option<Attached> {
+    /// `connect` starts the connection, without waiting for it. It runs under the lock, because Linux ignores a shutdown
+    /// that comes before it: a hook in between would leave a connection that nothing closes.
+    pub fn attach<T>(
+        self: &Arc<Self>,
+        epoch: u64,
+        side: Side,
+        socket: socket2::Socket,
+        connect: impl FnOnce() -> T,
+    ) -> Option<(Attached, T)> {
         let mut s = self.lock();
         if s.epoch != epoch || s.is_shut() {
             return None;
         }
         s.next_id += 1;
         let id = s.next_id;
-        s.sockets.push((id, socket));
-        Some(Attached { gate: self.clone(), id })
+        s.sockets.push((id, side, socket));
+        let result = connect();
+        drop(s);
+        Some((Attached { gate: self.clone(), id }, result))
     }
 
-    /// Close every connection that exists now. Unlike a hook, this allows new ones at once.
-    pub fn cut(&self) {
-        self.lock().disconnect();
+    /// Close the connection to the second server, if there is one. Unlike a hook, this allows a new one at once.
+    pub fn cut_copy(&self) {
+        for (_, side, socket) in &self.lock().sockets {
+            if *side == Side::Copy {
+                let _ = socket.shutdown(std::net::Shutdown::Both);
+            }
+        }
     }
 
     pub fn begin_frame(&self, epoch: u64) -> bool {
@@ -186,7 +208,7 @@ pub struct Attached {
 
 impl Drop for Attached {
     fn drop(&mut self) {
-        self.gate.lock().sockets.retain(|(id, _)| *id != self.id);
+        self.gate.lock().sockets.retain(|(id, ..)| *id != self.id);
     }
 }
 

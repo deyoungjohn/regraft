@@ -18,10 +18,13 @@ TRANSFORMER = "demo/transformer/build/transformer"
 def family(pid):
     """A process and all that it started, by any of its threads. Each session has a process of its own."""
     found = [pid]
-    for thread in os.listdir(f"/proc/{pid}/task"):
-        with open(f"/proc/{pid}/task/{thread}/children") as f:
-            for child in f.read().split():
-                found += family(int(child))
+    try:
+        for thread in os.listdir(f"/proc/{pid}/task"):
+            with open(f"/proc/{pid}/task/{thread}/children") as f:
+                for child in f.read().split():
+                    found += family(int(child))
+    except (FileNotFoundError, ProcessLookupError):
+        pass  # It has ended meanwhile, like a process that only checks a new client
     return found
 
 
