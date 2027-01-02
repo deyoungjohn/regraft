@@ -29,8 +29,8 @@ With the final code, on rented GPUs. "Same" means the same bytes as a run that n
 | Claim | Evidence on real GPUs | Keep in mind |
 | --- | --- | --- |
 | Training survives random server kills | 10 kills, moving between two RTX 3090s in different cities: same weights ([log](results/2027-01-01-three-3090s-after-audits/server1/g1.txt)) | The program ran on one of the servers, not in a Virtax machine |
-| It works from a Virtax machine | The server was killed during training, and training went on on a second one 6 to 7 s later ([log](results/2027-01-01-three-3090s-after-audits/run-53184190097.log)) | |
-| Forks outlive every server they used | One server was killed before a point and one after it. The original and four forks finished on a third: same weights, with Virtax's hooks and without (the same log) | Some of these copies took [minutes to recover](#many-forks-at-once) |
+| It works from a Virtax machine | The server was killed during training, and training went on on a second one 6 to 7 s later ([log](results/2027-01-01-three-3090s-after-audits/run-53184190097.log)). A day later, **a person stopped the server by hand,** and it took 12 s, with 100,385 logged calls to replay ([log](results/2027-01-02-film/run-53293109484.log)) | |
+| Forks outlive every server they used | One server was killed before a point and one after it. The original and four forks finished on a third: same weights, with Virtax's hooks and without (the first log). With the hooks, it worked again when a person stopped both servers (the second log) | Some of these copies took [minutes to recover](#many-forks-at-once) |
 | It holds at any moment, also during a checkpoint | Random valid calls, 100 kills, 65 during a checkpoint: same output in 10 of 10 runs ([log](results/2027-01-01-colab-t4-after-audits/soak_stress.txt)) | Two servers on one Tesla T4, one commit before the final code |
 | It works with a framework we did not write | Patched tinygrad, 6 kills: same weights in 2 of 2 runs ([log](results/2027-01-01-three-3090s-after-audits/server1/soak-tinygrad.txt)) | It needs our [patch](demo/tinygrad/cuda.patch) |
 | Wrong replays are caught | A kernel with varying results was stopped 5 of 5 times ([log](results/2027-01-01-three-3090s-after-audits/server1/g1.txt)) | Only if the program had already read a result that changed |
@@ -158,14 +158,15 @@ Replay takes longer on a slower computer. With a Tesla T4 in Colab, the first ro
 
 ### Many forks at once
 
-**This is the slowest case, and it can take minutes.** After a point, the original and four forks all rebuild on the third server at the same time, each with a 37.6 MB checkpoint and 50,000 to 65,000 log entries. Seconds until each could go on:
+**This is the slowest case, and it can take minutes.** After a point, the original and four forks all rebuild on the third server at the same time, each with a 37.6 MB checkpoint and 50,000 to 100,000 log entries. Seconds until each could go on:
 
 | Third server | With the hooks | Without the hooks |
 | --- | --- | --- |
 | Nevada, 31 December | 27, 28, 36, 40, 41 | 7.7, 29, 29, 29, 38 |
 | North Macedonia, 1 January | 53, 55, 55, **251**, **577** | 15, 23, 23, **218**, **470** |
+| Another rented server, 2 January | 47, 60, 60, 61, 61 | Not run |
 
-Most of the extra time went into restoring the checkpoint, up to 486 s. On 31 December, two restores from Bulgaria to Quebec took 52 and 112 s, and the same test later took 4 to 7 s. **We do not know why some restores are so slow.** Every one ended with the right data. [`results/README.md`](results/README.md#restores-that-took-minutes) has the details.
+On 2 January, nearly all of it was replay: five logs of about 100,000 calls at once, on one GPU. On 1 January, most of the extra time went into restoring the checkpoint, up to 486 s. On 31 December, two restores from Bulgaria to Quebec took 52 and 112 s, and the same test later took 4 to 7 s. **We do not know why some restores are so slow.** Every one ended with the right data. [`results/README.md`](results/README.md#restores-that-took-minutes) has the details.
 
 ### If two copies share a connection
 
