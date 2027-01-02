@@ -34,8 +34,10 @@ No key, token, host name or account name was in them. Private addresses are unch
 | [`2027-01-01-colab-t4-after-audits`](2027-01-01-colab-t4-after-audits) | One Tesla T4 | `390b956` | Passed. The server's own check, and the stress program with 100 kills |
 | [`2027-01-01-three-3090s-after-audits`](2027-01-01-three-3090s-after-audits) | RTX 3090s in California, Virginia and North Macedonia | `2f6678b` | **Every kill and fork test passed,** some with [very slow restores](#restores-that-took-minutes). The measurements [stopped early](#the-measurements-of-1-january-stopped-early) |
 | [`2027-01-02-film`](2027-01-02-film) | Three rented RTX 3090s, driver 610.57.04 | `2f445c5` | Passed. The case `hooks`, and **a person stopped both servers by hand** |
+| [`2027-01-02-live-colab-t4-first`](2027-01-02-live-colab-t4-first) | One Tesla T4 | `d467ac9` | Moves and takeovers passed. **The random kills failed,** because they came faster than a rebuild |
+| [`2027-01-02-live-colab-t4`](2027-01-02-live-colab-t4) | One Tesla T4 | `17bcb59` | Passed. Moves, takeovers, and kills of either server at any moment |
 
-**The runs of 1 and 2 January came after the security audits.** `2f6678b` is the last change to the shim, the server and the guest service, so `2f445c5` has the same ones. `390b956` is one change earlier. What was not repeated on a real GPU since: the 100 kills of the transformer, the 40 of tinygrad (6 were repeated), and the removed log entry and damaged checkpoint. The last two pass on the CPU stand-in at `2f6678b`, with 10 runs each.
+**The runs of 1 and 2 January came after the security audits.** `2f6678b` is the last change to the shim, the server and the guest service before moves and the standby, so `2f445c5` has the same ones. `390b956` is one change earlier. What was not repeated on a real GPU since: the 100 kills of the transformer, the 40 of tinygrad (6 were repeated), and the removed log entry and damaged checkpoint. The last two pass on the CPU stand-in at `2f6678b`, with 10 runs each.
 
 All four Virtax cases, and the kills on two GPUs, ran on rented servers. The T4 runs had two server processes on one GPU, over `127.0.0.1`.
 

@@ -13,6 +13,7 @@ A Virtax machine has no GPU. Regraft gives a program in it a small part of CUDA 
 | **What runs** | Programs that use [23 calls of the CUDA driver API](#supported-calls), one GPU and at most 256 MiB of its memory. We ran our own transformer and a [patched tinygrad](#demo-programs). PyTorch does not work |
 | **What it costs** | One network round trip for each result that the program reads. With a read every 10 steps, our transformer took 2 to 2.9 times as long over the internet, and no longer on the same computer |
 | **How long a loss takes** | In our last runs, 3 to 30 seconds for one program over the internet, and 10 more if the server just goes silent. With five copies recovering at once, [up to 10 minutes](#many-forks-at-once) |
+| **Changing servers on purpose** | [One command](#move-a-running-program) moves a running program to another GPU server. New on 2 January, and so far tried on one real GPU only |
 | **When it stops** | If no matching server is left, or if the GPU does not give the same results again. The program then gets a CUDA error, not wrong data |
 
 Everything needed for the rebuild is in the machine's own memory, so a Virtax point includes it, and so does every fork made from that point.
@@ -30,14 +31,14 @@ Virtax machine, no GPU                          GPU server A (dies)
 
 ## What has been tested
 
-With the final code, on rented GPUs. "Same" means the same bytes as a run that nothing interrupted.
+On rented GPUs, with the code of 1 January. Moves and the standby came after that, and [have their own tests](#move-a-running-program). Both are off unless you ask for them. "Same" means the same bytes as a run that nothing interrupted.
 
 | Claim | Evidence on real GPUs | Keep in mind |
 | --- | --- | --- |
 | Training survives random server kills | 10 kills, moving between two RTX 3090s in different cities: same weights ([log](results/2027-01-01-three-3090s-after-audits/server1/g1.txt)) | The program ran on one of the servers, not in a Virtax machine |
 | It works from a Virtax machine | The server was killed during training, and training went on on a second one 6 to 7 s later ([log](results/2027-01-01-three-3090s-after-audits/run-53184190097.log)). A day later, **a person stopped the server by hand,** and it took 12 s, with 100,385 logged calls to replay ([log](results/2027-01-02-film/run-53293109484.log)) | |
 | Forks outlive every server they used | One server was killed before a point and one after it. The original and four forks finished on a third: same weights, with Virtax's hooks and without (the first log). With the hooks, it worked again when a person stopped both servers (the second log) | Some of these copies took [minutes to recover](#many-forks-at-once) |
-| It holds at any moment, also during a checkpoint | Random valid calls, 100 kills, 65 during a checkpoint: same output in 10 of 10 runs ([log](results/2027-01-01-colab-t4-after-audits/soak_stress.txt)) | Two servers on one Tesla T4, one commit before the final code |
+| It holds at any moment, also during a checkpoint | Random valid calls, 100 kills, 65 during a checkpoint: same output in 10 of 10 runs ([log](results/2027-01-01-colab-t4-after-audits/soak_stress.txt)) | Two servers on one Tesla T4, one commit before the other rows |
 | It works with a framework we did not write | Patched tinygrad, 6 kills: same weights in 2 of 2 runs ([log](results/2027-01-01-three-3090s-after-audits/server1/soak-tinygrad.txt)) | It needs our [patch](demo/tinygrad/cuda.patch) |
 | Wrong replays are caught | A kernel with varying results was stopped 5 of 5 times ([log](results/2027-01-01-three-3090s-after-audits/server1/g1.txt)) | Only if the program had already read a result that changed |
 
@@ -61,6 +62,26 @@ With the final code, on rented GPUs. "Same" means the same bytes as a run that n
 - **Virtax itself is not modified.** Everything here ran on the released version 0.1.27, on x86_64.
 
 [`PROTOCOL.md`](PROTOCOL.md) has the details.
+
+## Move a running program
+
+```
+regraft-guest move 203.0.113.9:7443
+```
+
+Run in the machine, this moves its programs to another GPU server while they run. The server may be one that you rented a minute ago: it does not have to be in the settings. It needs the same GPU model, driver and CUDA version, a certificate from your CA, and the machine's secret.
+
+- **The new server catches up first.** It restores the checkpoint while the program goes on, and then repeats each call that the program makes. Every result the program has read is compared, and at each checkpoint the whole GPU memory.
+- **The program waits only for what is left,** and then the old connection is closed. If anything goes wrong before that, the program stays where it is.
+- **With `REGRAFT_STANDBY=on`, a second server always follows.** If the first one dies, the program goes on with the second and needs no rebuild. It costs a second GPU, because the second server does all the work too. If it is not ready, or its results differ, the usual rebuild is still there.
+
+| Tested | Where | Result |
+| --- | --- | --- |
+| 10 moves, and 10 kills with a second server ready | One Tesla T4, two servers on it | Same weights in 4 of 4 runs, no rebuild ([log](results/2027-01-02-live-colab-t4)) |
+| Kills of either server at any moment | The same | Same output in 4 of 4 runs, 24 takeovers and 4 rebuilds. [An earlier try](results/2027-01-02-live-colab-t4-first) had kills faster than a rebuild, and stopped |
+| Move a machine and two forks, and lose two servers with one ready | Virtax machines, with GPU servers on the CPU stand-in | Same weights in all of them (`deploy/virtax/forks.sh --stand-in move standby`) |
+
+On the T4, the program waited 1.4 s for a move and 0.8 s for a takeover (medians), and at most 7.3 s. A rebuild took 3.0 s. Both servers shared one GPU there, so the second one lagged behind. **Not tested yet: two physical GPUs, and the internet between them.**
 
 ## Try it without a GPU
 
@@ -187,6 +208,7 @@ This protection comes from Virtax, not from Regraft. We tested it with Virtax 0.
 - One session holds at most 4,096 modules and 256 MiB of PTX. One more fails with CUDA's "out of memory".
 - Another user in a Virtax machine can delay Regraft's hooks by about 1 second, and could make one fail by filling its folder with millions of files.
 - A point of a running machine contains Regraft's secret, like everything else in its memory. Share points only with people who may use your GPU servers.
+- A program that makes no GPU call moves only at its next one. Every program with a second server takes two sessions.
 - Recovery over the internet can take minutes, above all with [many forks at once](#many-forks-at-once).
 - It protects against losing the GPU server. If the machine dies, work since its last point is lost.
 - Replay differences are caught only if they change something the program has already read.
