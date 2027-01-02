@@ -22,12 +22,12 @@ Virtax machine, no GPU                          GPU server A (dies)
 | Random server kills, moving between two servers | **Passed** on two physical GPUs. The program ran directly on one of the two servers, not in a Virtax machine | Passed |
 | A program in a Virtax machine trains on a remote GPU | **Passed** | Passed |
 | A point is taken during training, and the original and a fork both finish with the right weights | **Passed**, with the GPU server still running | Passed |
-| The server is killed while a program in a Virtax machine uses it | **Passed.** Training went on on a second server 5 s after the loss | Passed |
+| The server is killed while a program in a Virtax machine uses it | **Passed.** Training went on on a second server 6 to 7 s after the loss | Passed |
 | Four forks of one point carry on after both original servers are gone | **Passed.** The original and all four forks finished on a third server, each in its own session | Passed |
 | The same with Virtax's hooks turned off | **Passed** | Passed |
-| Hooks off, and the original still uses the connection that two forks copied | All three finished with the right weights. The log says `FAILED` because [a check gave a false alarm](#a-false-alarm-in-the-log) | Passed |
+| Hooks off, and the original still uses the connection that two forks copied | **Passed.** An earlier run was marked as failed by [a wrong check](results/README.md#the-case-shared-is-marked-as-failed) | Passed |
 
-The results on real GPUs are from [before the final security changes](#test-results). The last four rows ran on three rented RTX 3090s, from Virtax machines on a GitHub runner ([log](results/2026-12-31-virtax-three-3090s/run-52925301753.log)).
+The last four rows ran on three rented RTX 3090s, from Virtax machines on a GitHub runner, on 1 January 2027 with the final code ([log](results/2027-01-01-three-3090s-after-audits/run-53184190097.log)). Some forks took minutes to recover: [see below](#many-forks-at-once).
 
 The stand-in runs the same shim, server and Virtax, with a driver that computes on the CPU. It shows how points and forks behave. It does not show that a real GPU does the same.
 
@@ -71,7 +71,7 @@ It trains a small transformer directly, then through Regraft, then through Regra
 
 3. **Run your program.** It needs no changes if it uses only the [supported calls](#supported-calls). Outside Virtax, run `cargo build --release --locked`, install `target/release/libcuda.so` in a folder as `libcuda.so.1` and point `LD_LIBRARY_PATH` at it.
 
-Choose servers close to the machine. [The measurements](#over-the-internet) show why.
+Choose servers close to the machine. [The measurements](#many-forks-at-once) show why.
 
 [`tests/README.md`](tests/README.md) explains the kill, fault and speed tests, on one GPU or on two servers.
 
@@ -93,17 +93,25 @@ Choose servers close to the machine. [The measurements](#over-the-internet) show
 
 ## Test results
 
-Measured on 30 and 31 December 2026, before the final security changes, at the commits listed in [`results/README.md`](results/README.md). Since then, sessions start in another way and the GPU server runs as its own user. The kill, fork and fault tests passed again on the CPU stand-in at `f128126`. The tests on real GPUs have not been repeated yet.
+**With the final code,** `2f6678b`, on 1 January 2027. The stress program ran one commit earlier, at `390b956`:
 
 | Test | GPUs | Result |
 | --- | --- | --- |
-| Transformer on one server, 10 random kills, sessions moving between that server and one in another country | Two RTX 3090s | Same weights. A second run gave the same result |
+| Transformer on one server, 10 random kills, sessions moving between that server and another | Two RTX 3090s, in California and Virginia | Same weights |
 | Transformer in a Virtax machine, two kills and a point between them, then the original and four forks. Once with the hooks and once without | Three RTX 3090s | All 10 copies had the same weights |
+| Patched tinygrad, 6 random kills, 2 during a checkpoint | Two RTX 3090s | 2 of 2 runs had the same weights |
+| Random valid calls, 100 kills, 65 during a checkpoint | One Tesla T4 | 10 of 10 runs had the same output |
+| A kernel whose results vary, with a kill | Two RTX 3090s | Caught 5 of 5 times |
+
+**Only before the security audits,** on 30 and 31 December 2026. These longer tests were not repeated on a real GPU:
+
+| Test | GPUs | Result |
+| --- | --- | --- |
 | Transformer, 100 random kills, 50 of them during a checkpoint | One Tesla T4 | 10 of 10 runs had the same weights |
 | Patched tinygrad, 40 random kills, 19 during a checkpoint | One Tesla T4 | 4 of 4 runs had the same weights |
-| Random valid calls, 100 kills, 62 during a checkpoint | One Tesla T4 | 10 of 10 runs had the same output |
-| A kernel whose results vary, with a kill | Two RTX 3090s | Caught 5 of 5 times |
-| A log entry removed, or a checkpoint damaged, on purpose | One Tesla T4 | Each caught 20 of 20 times |
+| A log entry removed, or a checkpoint damaged, on purpose | One Tesla T4 | Each caught 20 of 20 times. With the final code, 10 of 10 on the CPU stand-in |
+
+[`results/README.md`](results/README.md) lists every run with its commit, also the failed ones.
 
 On the single T4, both servers shared one GPU.
 
@@ -111,7 +119,7 @@ The transformer's weights also came out the same on the T4, the RTX 3090s and th
 
 ## Measurements
 
-All with the transformer above, which reads one result from the GPU every 10 steps. They too are from before the security changes. "Connect" under [Recovery](#recovery) includes the start of a session, which has changed since.
+All with the transformer above, which reads one result from the GPU every 10 steps. Those marked "31 December" are from before the security audits.
 
 ### Time per training step
 
@@ -119,18 +127,19 @@ Median of three runs of 1,000 steps each.
 
 | | Direct GPU | Remote, no log | Remote, log and checkpoints |
 | --- | --- | --- | --- |
-| Same computer (Tesla T4) | 32.6 ms | 32.6 ms | 32.6 ms |
-| Over the internet, 125 ms round trip (RTX 3090) | 12.8 ms | 25.6 ms | 25.4 ms |
+| Same computer (Tesla T4), 31 December | 32.6 ms | 32.6 ms | 32.6 ms |
+| Over the internet, 125 ms round trip (RTX 3090), 31 December | 12.8 ms | 25.6 ms | 25.4 ms |
+| Over the internet, 232 ms round trip (RTX 3090), 1 January | 12.5 ms | 36.4 ms | 36.0 ms |
 
 The log and the checkpoints cost nothing measurable here. An earlier run on a T4 was 1% slower through Regraft. The distance costs much more: the extra time is about one round trip for each read. A program that reads more often loses more.
 
 ### Checkpoints
 
-| Size | Same computer (Tesla T4) | Over the internet (RTX 3090) |
-| --- | --- | --- |
-| 15.2 MB | 0.18 s, 684 Mbit/s | 1.8 s, 69 Mbit/s |
-| 25.2 MB | 0.45 s, 445 Mbit/s | 2.3 s, 87 Mbit/s |
-| 37.6 MB | 0.63 s, 478 Mbit/s | 3.0 s, 100 Mbit/s |
+| Size | Same computer (Tesla T4), 31 December | 125 ms round trip (RTX 3090), 31 December | 232 ms round trip (RTX 3090), 1 January |
+| --- | --- | --- | --- |
+| 15.2 MB | 0.18 s, 684 Mbit/s | 1.8 s, 69 Mbit/s | 2.5 s, 48 Mbit/s |
+| 25.2 MB | 0.45 s, 445 Mbit/s | 2.3 s, 87 Mbit/s | 2.9 s, 70 Mbit/s |
+| 37.6 MB | 0.63 s, 478 Mbit/s | 3.0 s, 100 Mbit/s | 3.4 s, 89 Mbit/s |
 
 Medians of three checkpoints on the same computer. Over the internet, each size is a single checkpoint.
 
@@ -138,18 +147,18 @@ Medians of three checkpoints on the same computer. Over the internet, each size 
 
 "Restore" includes loading the GPU program again.
 
-**From a Virtax machine,** over the internet, between rented RTX 3090s. Medians of three recoveries for each row:
+**From a Virtax machine,** over the internet, between rented RTX 3090s, on 1 January. Medians of three recoveries for each row:
 
 | Checkpoint restored | Log entries replayed | Connect | Restore | Replay | In all |
 | --- | --- | --- | --- | --- | --- |
-| 37.6 MB | 4,606 to 7,086 | 0.43 s | 0.66 s | 0.69 s | 1.8 s |
-| None | 14,180 to 15,361 | 0.44 s | 0.06 s | 1.8 s | 2.3 s |
-| None | 33,076 to 34,257 | 0.45 s | 0.06 s | 3.8 s | 4.4 s |
-| None | 67,325 to 69,687 | 0.44 s | 0.06 s | 7.7 s | 8.2 s |
+| 37.6 MB | 6,968 to 8,149 | 0.40 s | 2.1 s | 0.93 s | 3.4 s |
+| None | 15,361 to 16,542 | 0.39 s | 0.10 s | 2.2 s | 2.7 s |
+| None | 34,257 | 0.40 s | 0.10 s | 4.1 s | 4.6 s |
+| None | 68,506 to 69,687 | 0.39 s | 0.10 s | 7.8 s | 8.3 s |
 
-**Many forks at once are slower.** When the original and four forks all rebuilt on one GPU at the same time, each needed 26 to 41 s for 55,507 log entries.
+With other servers on 31 December, the first row took 1.8 s, and the others about the same as here.
 
-**To a server on the program's own computer** (RTX 3090). One recovery for each row:
+**To a server on the program's own computer** (RTX 3090), on 31 December. One recovery for each row:
 
 | Checkpoint restored | Log entries replayed | Connect | Restore | Replay | In all |
 | --- | --- | --- | --- | --- | --- |
@@ -160,26 +169,20 @@ Medians of three checkpoints on the same computer. Over the internet, each size 
 
 Replay takes longer on a slower computer. With a Tesla T4 in Colab, the first row took 1.4 s and the last 16.8 s.
 
-### Over the internet
+### Many forks at once
 
-Recoveries over a longer distance, with a round trip of 125 ms. These are all six to the distant server in the two kill tests with RTX 3090s:
+**This is the slowest case, and it can take minutes.** After a point, the original and four forks all rebuild on the third server at the same time, each with a 37.6 MB checkpoint and 50,000 to 65,000 log entries. Seconds until each could go on:
 
-| Checkpoint restored | Log entries replayed | Connect | Restore | Replay |
-| --- | --- | --- | --- | --- |
-| None | 18,329 | 0.65 s | 0.58 s | 4.1 s |
-| 37.6 MB | 11,820 | 0.62 s | **52 s** | 1.7 s |
-| 37.6 MB | 63,828 | 0.65 s | **112 s** | 12.8 s |
-| None | 18,329 | 0.64 s | 0.25 s | 3.8 s |
-| 37.6 MB | 11,820 | 0.58 s | 6.5 s | 1.6 s |
-| 37.6 MB | 78,603 | 0.59 s | 4.3 s | 8.8 s |
+| Third server | With the hooks | Without the hooks |
+| --- | --- | --- |
+| Nevada, 31 December | 27, 28, 36, 40, 41 | 7.7, 29, 29, 29, 38 |
+| North Macedonia, 1 January | 53, 55, 55, **251**, **577** | 15, 23, 23, **218**, **470** |
 
-**We do not know why two restores were so slow.** The second test repeated the first with the same random seed, and it did not happen again. Every recovery ended with the right data.
+Most of the extra time went into restoring the checkpoint, up to 486 s. On 31 December, two restores from Bulgaria to Quebec took 52 and 112 s, and the same test later took 4 to 7 s. **We do not know why some restores are so slow.** Every one ended with the right data. [`results/README.md`](results/README.md#restores-that-took-minutes) has the details.
 
-### A false alarm in the log
+### If two copies share a connection
 
-In the case `shared`, the hooks are off and no server is killed, so two forks start with a copy of a connection that the original still uses. All three machines finished with the right weights, and the original kept its connection. The run was still marked as failed, because the kernel of each fork had counted at least one sent TCP segment on the copied connection. Neither fork received anything on it.
-
-A [separate test](results/2026-12-31-virtax-three-3090s/copied-connection.txt) with four forks and a program that never stops sending showed what happens to such packets. Each fork got two packets out in its first moments, and Virtax's host dropped them, so they did not reach the server. After that, the fork's own kernel refused to send, but still counted each try. The check is corrected since, and `deploy/virtax/copied.sh` repeats the separate test.
+With the hooks off and the server still running, a fork starts with a copy of a connection that the original still uses. In our runs, both forks gave up their copy and rebuilt, and the original kept its connection. A [separate test](results/2026-12-31-virtax-three-3090s/copied-connection.txt) showed that Virtax's host drops what a fork sends on such a connection, so it does not reach the server. `deploy/virtax/copied.sh` repeats it.
 
 This protection comes from Virtax, not from Regraft. We tested it with Virtax 0.1.27 on one Virtax server, and not with a fork that starts on another one.
 
@@ -188,8 +191,9 @@ This protection comes from Virtax, not from Regraft. We tested it with Virtax 0.
 - Regraft is for one trusted user. GPU servers run whatever GPU code they are sent, so everyone who has the secret must be trusted. The server runs as its own user, not as root, but a flaw in it or in NVIDIA's compiler could still reach its key, the secrets and other sessions.
 - Without the secret, nobody gets a session or GPU memory. A flood of connections can still slow down or break off new sessions. Let only known addresses reach port 7443 if your provider allows it.
 - One session holds at most 4,096 modules and 256 MiB of PTX. One more fails with CUDA's "out of memory".
-- Another user in a Virtax machine can delay Regraft's hooks by up to 4.5 seconds, but cannot make them fail.
+- Another user in a Virtax machine can delay Regraft's hooks by about 1 second, and could make one fail by filling its folder with millions of files.
 - A point of a running machine contains Regraft's secret, like everything else in its memory. Share points only with people who may use your GPU servers.
+- Recovery over the internet can take minutes, above all with [many forks at once](#many-forks-at-once).
 - It protects against losing the GPU server. If the machine dies, work since its last point is lost.
 - Replay differences are caught only if they change something the program has already read.
 - Matching results are promised only on the same GPU model and driver version.
