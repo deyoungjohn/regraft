@@ -1,0 +1,1138 @@
+﻿2027-01-02T11:48:44.7201021Z Current runner version: '2.338.2'
+2027-01-02T11:48:44.7242976Z ##[group]Runner Image Provisioner
+2027-01-02T11:48:44.7245234Z Hosted Compute Agent
+2027-01-02T11:48:44.7247181Z Version: 20261111.635
+2027-01-02T11:48:44.7249156Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2027-01-02T11:48:44.7251443Z Build Date: 2026-11-11T01:49:01Z
+2027-01-02T11:48:44.7254056Z Worker ID: {05a4ed91-c735-498a-b267-5834093eae48}
+2027-01-02T11:48:44.7256310Z Region: eastus2
+2027-01-02T11:48:44.7258082Z Cloud: Azure
+2027-01-02T11:48:44.7260064Z ##[endgroup]
+2027-01-02T11:48:44.7265038Z ##[group]Operating System
+2027-01-02T11:48:44.7267136Z Ubuntu
+2027-01-02T11:48:44.7268996Z 24.04.5
+2027-01-02T11:48:44.7270853Z LTS
+2027-01-02T11:48:44.7272876Z ##[endgroup]
+2027-01-02T11:48:44.7274617Z ##[group]Runner Image
+2027-01-02T11:48:44.7276669Z Image: ubuntu-24.04
+2027-01-02T11:48:44.7278671Z Version: 20261129.29.1
+2027-01-02T11:48:44.7281913Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2027-01-02T11:48:44.7286100Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2027-01-02T11:48:44.7288733Z ##[endgroup]
+2027-01-02T11:48:44.7291891Z ##[group]GITHUB_TOKEN Permissions
+2027-01-02T11:48:44.7295993Z Contents: read
+2027-01-02T11:48:44.7297831Z Metadata: read
+2027-01-02T11:48:44.7299562Z ##[endgroup]
+2027-01-02T11:48:44.7303938Z Secret source: Actions
+2027-01-02T11:48:44.7306786Z Cache mode: write
+2027-01-02T11:48:44.7309328Z Prepare workflow directory
+2027-01-02T11:48:44.8077858Z Prepare all required actions
+2027-01-02T11:48:44.8153165Z Getting action download info
+2027-01-02T11:48:45.0728718Z Download action repository 'actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09' (SHA:fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09)
+2027-01-02T11:48:45.3196008Z Complete job name: gpu
+2027-01-02T11:48:45.4062443Z ##[group]Run actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+2027-01-02T11:48:45.4063927Z with:
+2027-01-02T11:48:45.4064731Z   repository: deyoungjohn/regraft
+2027-01-02T11:48:45.4068923Z   token: ***
+2027-01-02T11:48:45.4069687Z   ssh-strict: true
+2027-01-02T11:48:45.4070453Z   ssh-user: git
+2027-01-02T11:48:45.4071226Z   persist-credentials: true
+2027-01-02T11:48:45.4072194Z   clean: true
+2027-01-02T11:48:45.4072976Z   sparse-checkout-cone-mode: true
+2027-01-02T11:48:45.4073823Z   fetch-depth: 1
+2027-01-02T11:48:45.4074571Z   fetch-tags: false
+2027-01-02T11:48:45.4075331Z   show-progress: true
+2027-01-02T11:48:45.4076085Z   lfs: false
+2027-01-02T11:48:45.4076814Z   submodules: false
+2027-01-02T11:48:45.4077574Z   set-safe-directory: true
+2027-01-02T11:48:45.4078396Z   allow-unsafe-pr-checkout: false
+2027-01-02T11:48:45.4079494Z env:
+2027-01-02T11:48:45.4080222Z   TEST: forks.sh
+2027-01-02T11:48:45.4080960Z   CASE: hooks
+2027-01-02T11:48:45.4081689Z ##[endgroup]
+2027-01-02T11:48:45.7600173Z Syncing repository: deyoungjohn/regraft
+2027-01-02T11:48:45.7604049Z ##[group]Getting Git version info
+2027-01-02T11:48:45.7605873Z Working directory is '/home/runner/work/regraft/regraft'
+2027-01-02T11:48:45.7608516Z [command]/usr/bin/git version
+2027-01-02T11:48:45.7643847Z git version 2.56.1
+2027-01-02T11:48:45.7667471Z ##[endgroup]
+2027-01-02T11:48:45.7689733Z Temporarily overriding HOME='/home/runner/work/_temp/109a3fb7-8287-4cf4-a7ef-1b265b19cfbd' before making global git config changes
+2027-01-02T11:48:45.7694256Z Adding repository directory to the temporary git global config as a safe directory
+2027-01-02T11:48:45.7700902Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/regraft/regraft
+2027-01-02T11:48:45.7775921Z Deleting the contents of '/home/runner/work/regraft/regraft'
+2027-01-02T11:48:45.7805092Z ##[group]Initializing the repository
+2027-01-02T11:48:45.7824091Z [command]/usr/bin/git init /home/runner/work/regraft/regraft
+2027-01-02T11:48:45.7986668Z hint: Using 'master' as the name for the initial branch. This default branch name
+2027-01-02T11:48:45.7988302Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2027-01-02T11:48:45.7991548Z hint: to use in all of your new repositories, which will suppress this warning,
+2027-01-02T11:48:45.7994267Z hint: call:
+2027-01-02T11:48:45.7995806Z hint:
+2027-01-02T11:48:45.7997720Z hint: 	git config --global init.defaultBranch <name>
+2027-01-02T11:48:45.7999815Z hint:
+2027-01-02T11:48:45.8001740Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2027-01-02T11:48:45.8006184Z hint: 'development'. The just-created branch can be renamed via this command:
+2027-01-02T11:48:45.8008463Z hint:
+2027-01-02T11:48:45.8009614Z hint: 	git branch -m <name>
+2027-01-02T11:48:45.8011379Z hint:
+2027-01-02T11:48:45.8013648Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2027-01-02T11:48:45.8016324Z Initialized empty Git repository in /home/runner/work/regraft/regraft/.git/
+2027-01-02T11:48:45.8020764Z [command]/usr/bin/git remote add origin https://github.com/deyoungjohn/regraft
+2027-01-02T11:48:45.8090749Z ##[endgroup]
+2027-01-02T11:48:45.8092645Z ##[group]Disabling automatic garbage collection
+2027-01-02T11:48:45.8096369Z [command]/usr/bin/git config --local gc.auto 0
+2027-01-02T11:48:45.8165658Z ##[endgroup]
+2027-01-02T11:48:45.8168138Z ##[group]Setting up auth
+2027-01-02T11:48:45.8170465Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2027-01-02T11:48:45.8215283Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2027-01-02T11:48:45.8675721Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2027-01-02T11:48:45.8726000Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2027-01-02T11:48:45.8980345Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2027-01-02T11:48:45.9030200Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2027-01-02T11:48:45.9279305Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2027-01-02T11:48:45.9332573Z ##[endgroup]
+2027-01-02T11:48:45.9334157Z ##[group]Fetching the repository
+2027-01-02T11:48:45.9347222Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +2f445c5a6a1fa55f2c307cf8cf9bfd18621b0d76:refs/remotes/origin/main
+2027-01-02T11:48:46.3102968Z From https://github.com/deyoungjohn/regraft
+2027-01-02T11:48:46.3105182Z  * [new ref]         2f445c5a6a1fa55f2c307cf8cf9bfd18621b0d76 -> origin/main
+2027-01-02T11:48:46.3112238Z ##[endgroup]
+2027-01-02T11:48:46.3115245Z ##[group]Determining the checkout info
+2027-01-02T11:48:46.3118648Z ##[endgroup]
+2027-01-02T11:48:46.3120911Z [command]/usr/bin/git sparse-checkout disable
+2027-01-02T11:48:46.3195809Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2027-01-02T11:48:46.3238354Z ##[group]Checking out the ref
+2027-01-02T11:48:46.3248462Z [command]/usr/bin/git checkout --progress --force -B main refs/remotes/origin/main
+2027-01-02T11:48:46.3602940Z Switched to a new branch 'main'
+2027-01-02T11:48:46.3609728Z branch 'main' set up to track 'origin/main'.
+2027-01-02T11:48:46.3621191Z ##[endgroup]
+2027-01-02T11:48:46.3671289Z [command]/usr/bin/git log -1 --format=%H
+2027-01-02T11:48:46.3707387Z 2f445c5a6a1fa55f2c307cf8cf9bfd18621b0d76
+2027-01-02T11:48:46.4022225Z ##[group]Run deploy/virtax/"$TEST" --check
+2027-01-02T11:48:46.4024567Z [36;1mdeploy/virtax/"$TEST" --check[0m
+2027-01-02T11:48:46.4073865Z shell: /usr/bin/bash -e {0}
+2027-01-02T11:48:46.4075724Z env:
+2027-01-02T11:48:46.4077281Z   TEST: forks.sh
+2027-01-02T11:48:46.4078986Z   CASE: hooks
+2027-01-02T11:48:46.4081326Z   REGRAFT_SERVERS: ***
+2027-01-02T11:48:46.4119364Z   REGRAFT_CA: ***
+2027-01-02T11:48:46.4121793Z   REGRAFT_SECRET: ***
+2027-01-02T11:48:46.4123616Z   REGRAFT_CONTROL: 
+2027-01-02T11:48:46.4125265Z ##[endgroup]
+2027-01-02T11:48:46.4476142Z == Reach every server from here
+2027-01-02T11:48:46.9358974Z PASS control-1 (488 ms)
+2027-01-02T11:48:47.3282604Z PASS server-answers-1 (392 ms)
+2027-01-02T11:48:47.3296228Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=610.57.04 cuda=13030
+2027-01-02T11:48:47.7376308Z PASS control-2 (407 ms)
+2027-01-02T11:48:48.0751275Z PASS server-answers-2 (337 ms)
+2027-01-02T11:48:48.0765840Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=610.57.04 cuda=13030
+2027-01-02T11:48:48.5180306Z PASS control-3 (441 ms)
+2027-01-02T11:48:48.9114703Z PASS server-answers-3 (393 ms)
+2027-01-02T11:48:48.9128392Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=610.57.04 cuda=13030
+2027-01-02T11:48:48.9246474Z ##[group]Run sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+2027-01-02T11:48:48.9247435Z [36;1msudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL[0m
+2027-01-02T11:48:48.9291303Z shell: /usr/bin/bash -e {0}
+2027-01-02T11:48:48.9291733Z env:
+2027-01-02T11:48:48.9292324Z   TEST: forks.sh
+2027-01-02T11:48:48.9292687Z   CASE: hooks
+2027-01-02T11:48:48.9293032Z ##[endgroup]
+2027-01-02T11:50:36.1519899Z ##[group]Run deploy/virtax/install.sh "$RUNNER_TEMP/virtax"
+2027-01-02T11:50:36.1520535Z [36;1mdeploy/virtax/install.sh "$RUNNER_TEMP/virtax"[0m
+2027-01-02T11:50:36.1563443Z shell: /usr/bin/bash -e {0}
+2027-01-02T11:50:36.1563861Z env:
+2027-01-02T11:50:36.1564187Z   TEST: forks.sh
+2027-01-02T11:50:36.1564538Z   CASE: hooks
+2027-01-02T11:50:36.1564872Z ##[endgroup]
+2027-01-02T11:50:36.1700770Z == Virtax 0.1.27
+2027-01-02T11:50:38.4456630Z == Images
+2027-01-02T11:50:40.5160382Z mirror.gcr.io/library/registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+2027-01-02T11:50:58.8908040Z mirror.gcr.io/library/rust:1.101.0-bookworm@sha256:2c873f08f668851095c2df73442a1a3097ba696d5a3ad46b05b52b69cf6b2e19
+2027-01-02T11:51:01.3954300Z mirror.gcr.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
+2027-01-02T11:51:48.0256912Z sha256:92405deddf3fbacc4f8fa2bf1ba37c78a94aacebc527523759e527a9151917b6
+2027-01-02T11:51:48.2326838Z sha256:dc0ca5c53936747dce201c5e21f3b9f2bb8fab91f67ae7bf1a7cc16801ab2db2
+2027-01-02T11:51:51.1124755Z localhost:5000/regraft-machine:latest
+2027-01-02T11:51:51.3116269Z localhost:5000/regraft-guest:latest
+2027-01-02T11:51:59.1866916Z == Cluster
+2027-01-02T11:51:59.4900316Z Warning: Permanently added '127.0.0.1' (ED25519) to the list of known hosts.
+2027-01-02T11:52:01.0254766Z virtax-install: the cluster file is cluster.toml, and its state is in ./.virtax-state
+2027-01-02T11:52:01.0608714Z virtax-install: target release 0.1.27 (the host module built on each worker from virtax-host-dkms_0.1.27_all.deb)
+2027-01-02T11:52:01.0610212Z virtax-install: running preflight checks over SSH...
+2027-01-02T11:52:01.3570830Z   ok: control-0 (regraft-virtax)
+2027-01-02T11:52:08.0799574Z   ok: worker-0 (regraft-virtax)
+2027-01-02T11:52:08.3583243Z   warning: regraft-virtax: the host forwards nothing unless a rule lets it (iptables' FORWARD policy is DROP, as Docker or ufw sets it, and FORWARD, or the DOCKER-USER it jumps to, has no rule of the two below's shapes letting 10.64.0.0/10 out and back before anything that may drop them), so machines reach nothing outside; let them, in Docker's chain for the host's own rules: iptables -I DOCKER-USER -s 10.64.0.0/10 -j ACCEPT; iptables -I DOCKER-USER -d 10.64.0.0/10 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT. Rules added so are gone at the host's next start unless kept (iptables-persistent, or the firewall's own files)
+2027-01-02T11:52:08.4231204Z virtax-install: every node is on one host, a single node: each takes an address of its own from 10.255.255.248/29 (worker 10.255.255.249, ingress 10.255.255.250, control 10.255.255.251); the API is reached at 10.1.0.31:7400
+2027-01-02T11:52:08.4703674Z virtax-install: converging control node 'control-0' on regraft-virtax (control.toml missing, console.env missing, server release not installed, control binaries missing, virtax-control.service inactive, virtax-console.service inactive)...
+2027-01-02T11:52:14.1101385Z   virtax-node[control]: downloading virtax-server-linux-x86_64.tar.gz
+2027-01-02T11:52:14.1102717Z   virtax-node[control]: the single node's network is made
+2027-01-02T11:52:14.1103701Z   virtax-node[control]: virtax-control.service started
+2027-01-02T11:52:14.1104649Z   virtax-node[control]: virtax-console.service started
+2027-01-02T11:52:14.1304305Z virtax-install: minting operator API key on 'control-0'...
+2027-01-02T11:52:14.1544362Z   saved operator API key to ./.virtax-state/api-key
+2027-01-02T11:52:14.6180917Z virtax-install: connected to control plane leader control-0
+2027-01-02T11:52:14.6773880Z virtax-install: adding worker node 'worker-0' on regraft-virtax...
+2027-01-02T11:53:18.7575481Z   virtax-node[worker]: downloading manifest.json
+2027-01-02T11:53:18.7580209Z   virtax-node[worker]: downloading virtax-server-linux-x86_64.tar.gz
+2027-01-02T11:53:18.7582903Z   virtax-node[worker]: downloading virtax-host-dkms_0.1.27_all.deb
+2027-01-02T11:53:18.7586593Z   virtax-node[worker]: installing virtax-host-dkms_0.1.27_all.deb: DKMS builds the host module for kernel 7.0.0-1020-azure
+2027-01-02T11:53:18.7587817Z   virtax-node[worker]: the host module DKMS built for kernel 7.0.0-1020-azure is loaded: ABI 2, source 3e0e4824860261181ae1f0ac42622632d3787df7dc1b79e33959c40934783ec7
+2027-01-02T11:53:18.7588914Z   virtax-node[worker]: warning: kvm_amd has avic=N and CPU does not advertise avic/x2avic; skipping reload
+2027-01-02T11:53:18.7589712Z   virtax-node[worker]: this host forwards packets already: left as it is
+2027-01-02T11:53:18.7590342Z   virtax-node[worker]: downloading virtax-guest-x86_64.tar.gz
+2027-01-02T11:53:18.7590953Z   virtax-node[worker]: the single node's network is already up to date
+2027-01-02T11:53:18.7591576Z   virtax-node[worker]: virtax-storage and virtax-worker restarted
+2027-01-02T11:53:21.4206214Z   joined worker 'worker-0' to cluster
+2027-01-02T11:53:31.8935892Z   worker 'worker-0' is healthy and ready
+2027-01-02T11:53:31.9361462Z 
+2027-01-02T11:53:31.9362437Z Virtax 0.1.27 is up!
+2027-01-02T11:53:31.9371280Z   control nodes: 1
+2027-01-02T11:53:31.9376382Z   joined learners: 1
+2027-01-02T11:53:31.9377254Z   state directory: ./.virtax-state
+2027-01-02T11:53:31.9378057Z   operator API key: ./.virtax-state/api-key
+2027-01-02T11:53:31.9378917Z   control API for callers: 10.1.0.31:7400
+2027-01-02T11:53:31.9379911Z   web console: http://10.255.255.251:7480
+2027-01-02T11:53:31.9948509Z Ready. Run: source /home/runner/work/_temp/virtax/env.sh
+2027-01-02T11:53:31.9993811Z ##[group]Run source "$RUNNER_TEMP/virtax/env.sh"
+2027-01-02T11:53:31.9994392Z [36;1msource "$RUNNER_TEMP/virtax/env.sh"[0m
+2027-01-02T11:53:31.9994844Z [36;1mdeploy/virtax/"$TEST" $CASE[0m
+2027-01-02T11:53:32.0038113Z shell: /usr/bin/bash -e {0}
+2027-01-02T11:53:32.0038509Z env:
+2027-01-02T11:53:32.0038836Z   TEST: forks.sh
+2027-01-02T11:53:32.0039165Z   CASE: hooks
+2027-01-02T11:53:32.0039776Z   REGRAFT_SERVERS: ***
+2027-01-02T11:53:32.0047916Z   REGRAFT_CA: ***
+2027-01-02T11:53:32.0048457Z   REGRAFT_SECRET: ***
+2027-01-02T11:53:32.0048807Z   REGRAFT_CONTROL: 
+2027-01-02T11:53:32.0049152Z ##[endgroup]
+2027-01-02T11:53:32.0354818Z == Reach every server from here
+2027-01-02T11:53:32.5414937Z PASS control-1 (505 ms)
+2027-01-02T11:53:32.9275952Z PASS server-answers-1 (386 ms)
+2027-01-02T11:53:32.9288188Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=610.57.04 cuda=13030
+2027-01-02T11:53:33.3314753Z PASS control-2 (402 ms)
+2027-01-02T11:53:33.6648051Z PASS server-answers-2 (333 ms)
+2027-01-02T11:53:33.6660013Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=610.57.04 cuda=13030
+2027-01-02T11:53:34.1320335Z PASS control-3 (465 ms)
+2027-01-02T11:53:34.5047464Z PASS server-answers-3 (372 ms)
+2027-01-02T11:53:34.5059639Z session  1/1: OK   address=0x300000000000 tries=<=5 (1 client connect) gpu='NVIDIA GeForce RTX 3090' driver=610.57.04 cuda=13030
+2027-01-02T11:53:34.5106940Z 
+2027-01-02T11:53:34.5107248Z === An undisturbed run to compare with
+2027-01-02T11:53:34.5180560Z PASS network (6 ms)
+2027-01-02T11:53:34.5263276Z PASS store (6 ms)
+2027-01-02T11:53:34.5348015Z PASS secret-ca (6 ms)
+2027-01-02T11:53:34.5408844Z PASS secret (5 ms)
+2027-01-02T11:53:34.5474411Z PASS disk (6 ms)
+2027-01-02T11:53:38.3604205Z PASS disk-ready (3810 ms)
+2027-01-02T11:53:39.3867697Z PASS create (1023 ms)
+2027-01-02T11:53:39.3902214Z $ ls /dev/nvidia*    # in the machine
+2027-01-02T11:53:39.4198153Z ls: cannot access '/dev/nvidia*': No such file or directory
+2027-01-02T11:55:52.6407671Z PASS undisturbed (133219 ms)
+2027-01-02T11:55:52.6490988Z gpu: NVIDIA GeForce RTX 3090, CUDA 13.3
+2027-01-02T11:55:52.6491935Z model: 4 layers, width 160, 5 heads, 1260960 parameters
+2027-01-02T11:55:52.6492941Z gpu memory: 37.6 MB
+2027-01-02T11:55:52.6506032Z step 8000 loss 1.077089
+2027-01-02T11:55:52.6506679Z done: 5043840 bytes written
+2027-01-02T11:55:52.6507136Z ended 0
+2027-01-02T11:55:52.6899436Z 
+2027-01-02T11:55:52.6899959Z === Case: hooks
+2027-01-02T11:55:53.0771288Z PASS start-1 (386 ms)
+2027-01-02T11:55:53.4989520Z PASS start-2 (421 ms)
+2027-01-02T11:55:53.5061568Z PASS network (6 ms)
+2027-01-02T11:55:53.5152327Z PASS store (6 ms)
+2027-01-02T11:55:53.5257032Z PASS secret-ca (6 ms)
+2027-01-02T11:55:53.5306158Z PASS secret (6 ms)
+2027-01-02T11:55:53.5369356Z PASS disk (6 ms)
+2027-01-02T11:55:53.5471236Z PASS disk-ready (7 ms)
+2027-01-02T11:55:54.6837287Z PASS create (1133 ms)
+2027-01-02T11:55:55.4215341Z     step 1 loss 4.789966
+2027-01-02T11:55:55.5748413Z     step 10 loss 3.909536
+2027-01-02T11:55:55.7351681Z     step 20 loss 3.531059
+2027-01-02T11:55:55.8893188Z     step 30 loss 3.169019
+2027-01-02T11:55:56.0429366Z     step 40 loss 2.819464
+2027-01-02T11:55:56.1969482Z     step 50 loss 2.556945
+2027-01-02T11:55:56.3524794Z     step 60 loss 2.415358
+2027-01-02T11:55:56.5105441Z     step 70 loss 2.370283
+2027-01-02T11:55:56.6608350Z     step 80 loss 2.274225
+2027-01-02T11:55:56.8155477Z     step 90 loss 2.235912
+2027-01-02T11:55:56.9710398Z     step 100 loss 2.110012
+2027-01-02T11:55:57.1260963Z     step 110 loss 2.005413
+2027-01-02T11:55:57.2824760Z     step 120 loss 1.808994
+2027-01-02T11:55:57.4350119Z     step 130 loss 1.755138
+2027-01-02T11:55:57.5890239Z     step 140 loss 1.738125
+2027-01-02T11:55:57.7430176Z     step 150 loss 1.697924
+2027-01-02T11:55:57.9011115Z     step 160 loss 1.654542
+2027-01-02T11:55:58.0512505Z     step 170 loss 1.647124
+2027-01-02T11:55:58.9680443Z     step 180 loss 1.617412
+2027-01-02T11:55:59.1221366Z     step 190 loss 1.607832
+2027-01-02T11:55:59.2762502Z     step 200 loss 1.653805
+2027-01-02T11:55:59.4305562Z     step 210 loss 1.596760
+2027-01-02T11:55:59.5903810Z     step 220 loss 1.600458
+2027-01-02T11:55:59.7446793Z     step 230 loss 1.564947
+2027-01-02T11:55:59.8997037Z     step 240 loss 1.549945
+2027-01-02T11:56:00.0571485Z     step 250 loss 1.582141
+2027-01-02T11:56:00.2082772Z     step 260 loss 1.605940
+2027-01-02T11:56:00.3621161Z     step 270 loss 1.599245
+2027-01-02T11:56:00.5158418Z     step 280 loss 1.613575
+2027-01-02T11:56:00.6731927Z     step 290 loss 1.620296
+2027-01-02T11:56:00.8251840Z     step 300 loss 1.549171
+2027-01-02T11:56:00.8657599Z PASS trains (6177 ms)
+2027-01-02T11:56:00.8658297Z == Kill server 1
+2027-01-02T11:56:00.8659275Z NOW STOP SERVER 1: /opt/regraft/regraft-ctl stop
+2027-01-02T11:56:00.9776537Z     step 310 loss 1.557489
+2027-01-02T11:56:01.1366473Z     step 320 loss 1.538519
+2027-01-02T11:56:01.2999573Z     step 330 loss 1.610027
+2027-01-02T11:56:01.4537932Z     step 340 loss 1.577976
+2027-01-02T11:56:01.6075376Z     step 350 loss 1.599411
+2027-01-02T11:56:01.7651001Z     step 360 loss 1.590035
+2027-01-02T11:56:01.9142739Z     step 370 loss 1.597077
+2027-01-02T11:56:02.0679867Z     step 380 loss 1.554863
+2027-01-02T11:56:02.2225927Z     step 390 loss 1.552071
+2027-01-02T11:56:02.3769459Z     step 400 loss 1.553746
+2027-01-02T11:56:02.5314335Z     step 410 loss 1.546413
+2027-01-02T11:56:02.6853396Z     step 420 loss 1.546243
+2027-01-02T11:56:02.8390789Z     step 430 loss 1.544925
+2027-01-02T11:56:02.9936287Z     step 440 loss 1.558534
+2027-01-02T11:56:03.1471618Z     step 450 loss 1.538231
+2027-01-02T11:56:03.3018410Z     step 460 loss 1.568817
+2027-01-02T11:56:03.4561331Z     step 470 loss 1.539579
+2027-01-02T11:56:03.6102140Z     step 480 loss 1.568102
+2027-01-02T11:56:03.7717056Z     step 490 loss 1.584043
+2027-01-02T11:56:03.9251755Z     step 500 loss 1.516635
+2027-01-02T11:56:04.0793728Z     step 510 loss 1.605676
+2027-01-02T11:56:04.2327861Z     step 520 loss 1.563538
+2027-01-02T11:56:04.3872611Z     step 530 loss 1.523700
+2027-01-02T11:56:04.5415759Z     step 540 loss 1.525543
+2027-01-02T11:56:04.6954695Z     step 550 loss 1.497564
+2027-01-02T11:56:04.8501181Z     step 560 loss 1.554380
+2027-01-02T11:56:05.0044828Z     step 570 loss 1.468586
+2027-01-02T11:56:05.1579639Z     step 580 loss 1.527910
+2027-01-02T11:56:05.3133111Z     step 590 loss 1.505235
+2027-01-02T11:56:05.4656553Z     step 600 loss 1.488516
+2027-01-02T11:56:05.6197870Z     step 610 loss 1.502966
+2027-01-02T11:56:05.7737445Z     step 620 loss 1.516332
+2027-01-02T11:56:05.9277045Z     step 630 loss 1.571725
+2027-01-02T11:56:06.0856455Z     step 640 loss 1.470917
+2027-01-02T11:56:06.2408848Z     step 650 loss 1.493928
+2027-01-02T11:56:06.3953254Z     step 660 loss 1.495631
+2027-01-02T11:56:06.5496460Z     step 670 loss 1.476516
+2027-01-02T11:56:06.7038948Z     step 680 loss 1.473874
+2027-01-02T11:56:06.8574672Z     step 690 loss 1.469946
+2027-01-02T11:56:07.0112994Z     step 700 loss 1.490608
+2027-01-02T11:56:07.1657978Z     step 710 loss 1.515685
+2027-01-02T11:56:07.3196504Z     step 720 loss 1.456665
+2027-01-02T11:56:07.4741011Z     step 730 loss 1.468435
+2027-01-02T11:56:07.6284696Z     step 740 loss 1.448702
+2027-01-02T11:56:07.7822311Z     step 750 loss 1.489628
+2027-01-02T11:56:07.9362868Z     step 760 loss 1.426952
+2027-01-02T11:56:08.0902595Z     step 770 loss 1.449480
+2027-01-02T11:56:08.2449013Z     step 780 loss 1.482921
+2027-01-02T11:56:08.3993849Z     step 790 loss 1.446343
+2027-01-02T11:56:08.5626004Z     step 800 loss 1.419671
+2027-01-02T11:56:08.7165336Z     step 810 loss 1.429870
+2027-01-02T11:56:08.8701945Z     step 820 loss 1.468859
+2027-01-02T11:56:09.0244290Z     step 830 loss 1.402895
+2027-01-02T11:56:09.1787849Z     step 840 loss 1.419067
+2027-01-02T11:56:09.3330831Z     step 850 loss 1.404812
+2027-01-02T11:56:09.4875605Z     step 860 loss 1.359108
+2027-01-02T11:56:09.6408800Z     step 870 loss 1.429784
+2027-01-02T11:56:09.7948776Z     step 880 loss 1.412970
+2027-01-02T11:56:09.9492447Z     step 890 loss 1.431733
+2027-01-02T11:56:10.1018642Z     step 900 loss 1.371389
+2027-01-02T11:56:10.2551564Z     step 910 loss 1.351465
+2027-01-02T11:56:10.4096615Z     step 920 loss 1.374764
+2027-01-02T11:56:10.5643736Z     step 930 loss 1.382236
+2027-01-02T11:56:10.7185874Z     step 940 loss 1.396035
+2027-01-02T11:56:10.8729871Z     step 950 loss 1.346720
+2027-01-02T11:56:11.0365794Z     step 960 loss 1.377257
+2027-01-02T11:56:11.1911859Z     step 970 loss 1.374579
+2027-01-02T11:56:11.3451573Z     step 980 loss 1.374112
+2027-01-02T11:56:11.5000948Z     step 990 loss 1.385476
+2027-01-02T11:56:11.6548935Z     step 1000 loss 1.327630
+2027-01-02T11:56:11.8096684Z     step 1010 loss 1.331143
+2027-01-02T11:56:11.9641831Z     step 1020 loss 1.345689
+2027-01-02T11:56:12.1327541Z     {"event":"server_lost","t_ms":17943,"reason":"connection closed"}
+2027-01-02T11:56:13.0498078Z PASS kill-1 (12183 ms)
+2027-01-02T11:56:24.2975149Z     {"event":"rebuilt","t_ms":30107,"server":"***","connect_ms":354,"restore_ms":781,"replay_ms":11028,"entries":100385}
+2027-01-02T11:56:24.3017543Z PASS goes-on-on-server-2 (11251 ms)
+2027-01-02T11:56:24.3126740Z recovered in 12.2 s: connect 0.4, restore 0.8, replay 11.0 for 100385 entries (connection closed)
+2027-01-02T11:56:24.3232987Z PASS trains-there (10 ms)
+2027-01-02T11:56:24.3239232Z == Take a point, and kill server 2
+2027-01-02T11:56:24.3307182Z PASS capture (6 ms)
+2027-01-02T11:56:24.3353228Z     {"event":"server_lost","t_ms":30145,"reason":"closed by a hook"}
+2027-01-02T11:56:24.7126916Z PASS point-ready (379 ms)
+2027-01-02T11:56:24.7183534Z PASS point (5 ms)
+2027-01-02T11:56:24.8063053Z PASS original-hears-before-capture (87 ms)
+2027-01-02T11:56:24.8064116Z NOW STOP SERVER 2: /opt/regraft/regraft-ctl stop
+2027-01-02T11:56:38.5153170Z     {"event":"rebuilt","t_ms":44218,"server":"***","connect_ms":264,"restore_ms":712,"replay_ms":11093,"entries":100385}
+2027-01-02T11:56:39.3271634Z     step 1030 loss 1.307458
+2027-01-02T11:56:39.5186587Z     step 1040 loss 1.317862
+2027-01-02T11:56:39.6771106Z     step 1050 loss 1.323399
+2027-01-02T11:56:39.8280531Z     step 1060 loss 1.348331
+2027-01-02T11:56:39.9841105Z     step 1070 loss 1.342624
+2027-01-02T11:56:40.1393835Z     step 1080 loss 1.259952
+2027-01-02T11:56:40.2953422Z     step 1090 loss 1.243482
+2027-01-02T11:56:40.4500502Z     step 1100 loss 1.265239
+2027-01-02T11:56:40.6052860Z     step 1110 loss 1.263159
+2027-01-02T11:56:40.7608920Z     step 1120 loss 1.311711
+2027-01-02T11:56:40.9168980Z     step 1130 loss 1.306273
+2027-01-02T11:56:41.0727577Z     step 1140 loss 1.364934
+2027-01-02T11:56:41.2281677Z     step 1150 loss 1.408880
+2027-01-02T11:56:41.3873440Z     step 1160 loss 1.228138
+2027-01-02T11:56:41.5442210Z     step 1170 loss 1.269260
+2027-01-02T11:56:41.7000067Z     step 1180 loss 1.278719
+2027-01-02T11:56:41.8554014Z     step 1190 loss 1.236717
+2027-01-02T11:56:42.0116250Z     step 1200 loss 1.236019
+2027-01-02T11:56:42.1680961Z     step 1210 loss 1.239209
+2027-01-02T11:56:42.3250820Z     step 1220 loss 1.251668
+2027-01-02T11:56:42.4802957Z     step 1230 loss 1.173678
+2027-01-02T11:56:42.6357009Z     step 1240 loss 1.250665
+2027-01-02T11:56:42.7929719Z     step 1250 loss 1.254116
+2027-01-02T11:56:42.9475932Z     step 1260 loss 1.215633
+2027-01-02T11:56:43.1029510Z     step 1270 loss 1.200727
+2027-01-02T11:56:43.2581739Z     step 1280 loss 1.227435
+2027-01-02T11:56:43.4146979Z     step 1290 loss 1.242393
+2027-01-02T11:56:43.5705576Z     step 1300 loss 1.247140
+2027-01-02T11:56:43.7322790Z     step 1310 loss 1.160298
+2027-01-02T11:56:43.8883685Z     step 1320 loss 1.150097
+2027-01-02T11:56:44.0433411Z     step 1330 loss 1.184106
+2027-01-02T11:56:44.1991532Z     step 1340 loss 1.233860
+2027-01-02T11:56:44.3544915Z     step 1350 loss 1.184501
+2027-01-02T11:56:44.5095619Z     step 1360 loss 1.126361
+2027-01-02T11:56:44.6657930Z     step 1370 loss 1.190915
+2027-01-02T11:56:44.8252364Z     step 1380 loss 1.225466
+2027-01-02T11:56:44.9773276Z     step 1390 loss 1.182604
+2027-01-02T11:56:45.1311374Z     step 1400 loss 1.193576
+2027-01-02T11:56:45.2869559Z     step 1410 loss 1.221555
+2027-01-02T11:56:45.4422767Z     step 1420 loss 1.209975
+2027-01-02T11:56:45.5975962Z     step 1430 loss 1.202707
+2027-01-02T11:56:45.7527615Z     step 1440 loss 1.195037
+2027-01-02T11:56:45.9089220Z     step 1450 loss 1.178984
+2027-01-02T11:56:46.0731655Z     step 1460 loss 1.134260
+2027-01-02T11:56:46.2299260Z     step 1470 loss 1.121482
+2027-01-02T11:56:46.3861533Z     step 1480 loss 1.230137
+2027-01-02T11:56:46.5419514Z     step 1490 loss 1.143753
+2027-01-02T11:56:46.6973930Z     step 1500 loss 1.252776
+2027-01-02T11:56:46.8540133Z     step 1510 loss 1.224979
+2027-01-02T11:56:47.0096738Z     step 1520 loss 1.215790
+2027-01-02T11:56:47.1657017Z     step 1530 loss 1.175742
+2027-01-02T11:56:47.3229547Z     step 1540 loss 1.190732
+2027-01-02T11:56:47.4782905Z     step 1550 loss 1.308455
+2027-01-02T11:56:47.6339202Z     step 1560 loss 1.210839
+2027-01-02T11:56:47.7898917Z     step 1570 loss 1.256906
+2027-01-02T11:56:47.9452857Z     step 1580 loss 1.183184
+2027-01-02T11:56:48.1006039Z     step 1590 loss 1.176038
+2027-01-02T11:56:48.2567865Z     step 1600 loss 1.275893
+2027-01-02T11:56:48.4219561Z     step 1610 loss 1.156688
+2027-01-02T11:56:48.5778786Z     step 1620 loss 1.193653
+2027-01-02T11:56:48.7372442Z     step 1630 loss 1.137730
+2027-01-02T11:56:48.8891950Z     step 1640 loss 1.156655
+2027-01-02T11:56:49.0444364Z     step 1650 loss 1.202394
+2027-01-02T11:56:49.1997572Z     step 1660 loss 1.192631
+2027-01-02T11:56:49.3561023Z     step 1670 loss 1.215455
+2027-01-02T11:56:49.5114023Z     step 1680 loss 1.170118
+2027-01-02T11:56:49.6674663Z     step 1690 loss 1.158216
+2027-01-02T11:56:49.8234808Z     step 1700 loss 1.219922
+2027-01-02T11:56:49.9811802Z     step 1710 loss 1.252127
+2027-01-02T11:56:50.1347119Z     step 1720 loss 1.150512
+2027-01-02T11:56:50.2908980Z     step 1730 loss 1.185610
+2027-01-02T11:56:50.4462901Z     step 1740 loss 1.260499
+2027-01-02T11:56:50.6016285Z     step 1750 loss 1.176557
+2027-01-02T11:56:50.7659315Z     step 1760 loss 1.269012
+2027-01-02T11:56:50.9219575Z     step 1770 loss 1.275824
+2027-01-02T11:56:51.0777852Z     step 1780 loss 1.221508
+2027-01-02T11:56:51.2339494Z     step 1790 loss 1.265251
+2027-01-02T11:56:51.3895586Z     step 1800 loss 1.169047
+2027-01-02T11:56:51.5654025Z     {"event":"server_lost","t_ms":57270,"reason":"connection closed"}
+2027-01-02T11:56:52.8465093Z PASS kill-2 (28040 ms)
+2027-01-02T11:56:52.8573277Z PASS copy-fork-1 (7 ms)
+2027-01-02T11:56:53.0560160Z PASS fork-1 (196 ms)
+2027-01-02T11:56:53.0939204Z PASS fork-1-hears-after-start (34 ms)
+2027-01-02T11:56:53.1030191Z PASS copy-fork-2 (6 ms)
+2027-01-02T11:56:53.3403857Z PASS fork-2 (234 ms)
+2027-01-02T11:56:53.3815874Z PASS fork-2-hears-after-start (36 ms)
+2027-01-02T11:56:53.3906711Z PASS copy-fork-3 (6 ms)
+2027-01-02T11:56:53.5995999Z PASS fork-3 (205 ms)
+2027-01-02T11:56:53.6446290Z PASS fork-3-hears-after-start (39 ms)
+2027-01-02T11:56:53.6597044Z PASS copy-fork-4 (11 ms)
+2027-01-02T11:56:53.8835789Z PASS fork-4 (220 ms)
+2027-01-02T11:56:53.9353476Z PASS fork-4-hears-after-start (45 ms)
+2027-01-02T11:56:53.9354667Z == Every copy must end with the weights of the undisturbed run
+2027-01-02T11:57:38.2489083Z     {"event":"rebuilt","t_ms":103955,"server":"***","connect_ms":402,"restore_ms":1174,"replay_ms":45108,"entries":92118}
+2027-01-02T11:57:39.9970405Z     step 1810 loss 1.220290
+2027-01-02T11:57:40.7495264Z     step 1820 loss 1.133148
+2027-01-02T11:57:41.4737238Z     step 1830 loss 1.099532
+2027-01-02T11:57:42.2063617Z     step 1840 loss 1.142087
+2027-01-02T11:57:42.9337507Z     step 1850 loss 1.144992
+2027-01-02T11:57:43.6656859Z     step 1860 loss 1.191416
+2027-01-02T11:57:44.3938832Z     step 1870 loss 1.138318
+2027-01-02T11:57:45.1229978Z     step 1880 loss 1.187763
+2027-01-02T11:57:45.8520066Z     step 1890 loss 1.190180
+2027-01-02T11:57:46.5819590Z     step 1900 loss 1.200747
+2027-01-02T11:57:47.3128250Z     step 1910 loss 1.136121
+2027-01-02T11:57:48.0424280Z     step 1920 loss 1.136580
+2027-01-02T11:57:48.7732373Z     step 1930 loss 1.170683
+2027-01-02T11:57:49.5014322Z     step 1940 loss 1.220803
+2027-01-02T11:57:50.2296732Z     step 1950 loss 1.185944
+2027-01-02T11:57:50.9617875Z     step 1960 loss 1.163561
+2027-01-02T11:57:51.6865887Z     step 1970 loss 1.136560
+2027-01-02T11:57:52.4189450Z     step 1980 loss 1.208104
+2027-01-02T11:57:53.0121926Z     step 1990 loss 1.142835
+2027-01-02T11:57:53.4675206Z     step 2000 loss 1.168931
+2027-01-02T11:57:53.9292577Z     step 2010 loss 1.160277
+2027-01-02T11:57:54.4405505Z     step 2020 loss 1.182534
+2027-01-02T11:57:54.9122613Z     step 2030 loss 1.240253
+2027-01-02T11:57:55.4516778Z     step 2040 loss 1.181139
+2027-01-02T11:57:56.0843994Z     step 2050 loss 1.265890
+2027-01-02T11:57:56.7797965Z     step 2060 loss 1.166594
+2027-01-02T11:57:57.4731236Z     step 2070 loss 1.159798
+2027-01-02T11:57:58.1678004Z     step 2080 loss 1.135030
+2027-01-02T11:57:58.8650708Z     step 2090 loss 1.132168
+2027-01-02T11:57:59.5641411Z     step 2100 loss 1.157303
+2027-01-02T11:58:00.2625555Z     step 2110 loss 1.179435
+2027-01-02T11:58:00.9623558Z     step 2120 loss 1.195539
+2027-01-02T11:58:01.6606128Z     step 2130 loss 1.171812
+2027-01-02T11:58:02.3632643Z     step 2140 loss 1.177835
+2027-01-02T11:58:03.0639042Z     step 2150 loss 1.097169
+2027-01-02T11:58:03.7716721Z     step 2160 loss 1.234410
+2027-01-02T11:58:04.4736439Z     step 2170 loss 1.199871
+2027-01-02T11:58:05.1727663Z     step 2180 loss 1.131306
+2027-01-02T11:58:05.8738893Z     step 2190 loss 1.222613
+2027-01-02T11:58:06.5706917Z     step 2200 loss 1.182212
+2027-01-02T11:58:07.2711577Z     step 2210 loss 1.119361
+2027-01-02T11:58:07.9718951Z     step 2220 loss 1.142657
+2027-01-02T11:58:08.6706179Z     step 2230 loss 1.165001
+2027-01-02T11:58:09.3719222Z     step 2240 loss 1.159417
+2027-01-02T11:58:10.0709423Z     step 2250 loss 1.121973
+2027-01-02T11:58:10.7719378Z     step 2260 loss 1.193073
+2027-01-02T11:58:11.4716834Z     step 2270 loss 1.148806
+2027-01-02T11:58:12.1718818Z     step 2280 loss 1.122013
+2027-01-02T11:58:12.8730924Z     step 2290 loss 1.155116
+2027-01-02T11:58:14.8611012Z     step 2300 loss 1.126460
+2027-01-02T11:58:15.3023473Z     step 2310 loss 1.142028
+2027-01-02T11:58:15.7002405Z     step 2320 loss 1.169697
+2027-01-02T11:58:16.2023256Z     step 2330 loss 1.159568
+2027-01-02T11:58:16.7463138Z     step 2340 loss 1.121748
+2027-01-02T11:58:17.1850527Z     step 2350 loss 1.183172
+2027-01-02T11:58:17.5973037Z     step 2360 loss 1.189246
+2027-01-02T11:58:18.1513504Z     step 2370 loss 1.168908
+2027-01-02T11:58:18.7178092Z     step 2380 loss 1.200133
+2027-01-02T11:58:19.4192424Z     step 2390 loss 1.141754
+2027-01-02T11:58:20.1263685Z     step 2400 loss 1.088454
+2027-01-02T11:58:20.8336894Z     step 2410 loss 1.124821
+2027-01-02T11:58:21.5370202Z     step 2420 loss 1.126704
+2027-01-02T11:58:22.2456015Z     step 2430 loss 1.172920
+2027-01-02T11:58:22.9507827Z     step 2440 loss 1.158499
+2027-01-02T11:58:23.6571431Z     step 2450 loss 1.146381
+2027-01-02T11:58:24.3685355Z     step 2460 loss 1.109598
+2027-01-02T11:58:25.0759661Z     step 2470 loss 1.136943
+2027-01-02T11:58:25.7849656Z     step 2480 loss 1.188868
+2027-01-02T11:58:26.4981499Z     step 2490 loss 1.155287
+2027-01-02T11:58:27.2007246Z     step 2500 loss 1.170792
+2027-01-02T11:58:27.9092611Z     step 2510 loss 1.225296
+2027-01-02T11:58:28.6176136Z     step 2520 loss 1.177600
+2027-01-02T11:58:29.3267450Z     step 2530 loss 1.151118
+2027-01-02T11:58:30.0321275Z     step 2540 loss 1.179026
+2027-01-02T11:58:30.7419705Z     step 2550 loss 1.180649
+2027-01-02T11:58:31.4518134Z     step 2560 loss 1.171046
+2027-01-02T11:58:32.1636447Z     step 2570 loss 1.117446
+2027-01-02T11:58:32.8673981Z     step 2580 loss 1.165887
+2027-01-02T11:58:33.5768416Z     step 2590 loss 1.156031
+2027-01-02T11:58:34.2815950Z     step 2600 loss 1.167153
+2027-01-02T11:58:34.9877329Z     step 2610 loss 1.155305
+2027-01-02T11:58:35.6937373Z     step 2620 loss 1.200826
+2027-01-02T11:58:36.4030156Z     step 2630 loss 1.197564
+2027-01-02T11:58:37.1081919Z     step 2640 loss 1.166044
+2027-01-02T11:58:37.8145882Z     step 2650 loss 1.206535
+2027-01-02T11:58:38.5220700Z     step 2660 loss 1.231692
+2027-01-02T11:58:39.2291812Z     step 2670 loss 1.223303
+2027-01-02T11:58:41.1664552Z     step 2680 loss 1.196227
+2027-01-02T11:58:41.8880510Z     step 2690 loss 1.113322
+2027-01-02T11:58:42.5876526Z     step 2700 loss 1.193247
+2027-01-02T11:58:43.2967779Z     step 2710 loss 1.097913
+2027-01-02T11:58:44.0077797Z     step 2720 loss 1.158787
+2027-01-02T11:58:44.7115333Z     step 2730 loss 1.087935
+2027-01-02T11:58:45.4228147Z     step 2740 loss 1.150768
+2027-01-02T11:58:46.1247243Z     step 2750 loss 1.181807
+2027-01-02T11:58:46.8307147Z     step 2760 loss 1.097367
+2027-01-02T11:58:47.5296684Z     step 2770 loss 1.151724
+2027-01-02T11:58:48.2358089Z     step 2780 loss 1.134287
+2027-01-02T11:58:48.9415411Z     step 2790 loss 1.143121
+2027-01-02T11:58:49.6482491Z     step 2800 loss 1.090628
+2027-01-02T11:58:50.3514401Z     step 2810 loss 1.029831
+2027-01-02T11:58:51.0059979Z     step 2820 loss 1.219236
+2027-01-02T11:58:51.5417680Z     step 2830 loss 1.146427
+2027-01-02T11:58:51.7750178Z     step 2840 loss 1.134466
+2027-01-02T11:58:52.0475507Z     step 2850 loss 1.250337
+2027-01-02T11:58:52.3236359Z     step 2860 loss 1.221780
+2027-01-02T11:58:52.5984391Z     step 2870 loss 1.142467
+2027-01-02T11:58:53.0265991Z     step 2880 loss 1.196127
+2027-01-02T11:58:53.7275344Z     step 2890 loss 1.245623
+2027-01-02T11:58:54.4312990Z     step 2900 loss 1.232241
+2027-01-02T11:58:55.1368651Z     step 2910 loss 1.156917
+2027-01-02T11:58:55.8508026Z     step 2920 loss 1.194318
+2027-01-02T11:58:56.5588077Z     step 2930 loss 1.188367
+2027-01-02T11:58:57.2583261Z     step 2940 loss 1.117438
+2027-01-02T11:58:57.9615048Z     step 2950 loss 1.248345
+2027-01-02T11:58:58.6671034Z     step 2960 loss 1.144020
+2027-01-02T11:58:59.3715394Z     step 2970 loss 1.197417
+2027-01-02T11:59:00.0838172Z     step 2980 loss 1.155085
+2027-01-02T11:59:00.7876304Z     step 2990 loss 1.151932
+2027-01-02T11:59:01.4947275Z     step 3000 loss 1.156070
+2027-01-02T11:59:02.1995600Z     step 3010 loss 1.202047
+2027-01-02T11:59:02.9041810Z     step 3020 loss 1.244542
+2027-01-02T11:59:03.6157036Z     step 3030 loss 1.141675
+2027-01-02T11:59:04.3211095Z     step 3040 loss 1.151296
+2027-01-02T11:59:05.0287820Z     step 3050 loss 1.137820
+2027-01-02T11:59:06.9701586Z     step 3060 loss 1.118931
+2027-01-02T11:59:07.6967066Z     step 3070 loss 1.134898
+2027-01-02T11:59:08.2567722Z     step 3080 loss 1.099136
+2027-01-02T11:59:08.8852442Z     step 3090 loss 1.117693
+2027-01-02T11:59:09.5843390Z     step 3100 loss 1.149498
+2027-01-02T11:59:10.2857760Z     step 3110 loss 1.160500
+2027-01-02T11:59:10.9866969Z     step 3120 loss 1.068156
+2027-01-02T11:59:11.6876191Z     step 3130 loss 1.123912
+2027-01-02T11:59:12.3867231Z     step 3140 loss 1.139152
+2027-01-02T11:59:13.0868825Z     step 3150 loss 1.131334
+2027-01-02T11:59:13.7887177Z     step 3160 loss 1.060156
+2027-01-02T11:59:14.4883985Z     step 3170 loss 1.132802
+2027-01-02T11:59:15.1894602Z     step 3180 loss 1.183055
+2027-01-02T11:59:15.8899896Z     step 3190 loss 1.147455
+2027-01-02T11:59:16.5908026Z     step 3200 loss 1.134834
+2027-01-02T11:59:17.2912980Z     step 3210 loss 1.187096
+2027-01-02T11:59:17.7216592Z     step 3220 loss 1.145360
+2027-01-02T11:59:18.1375367Z     step 3230 loss 1.118810
+2027-01-02T11:59:18.6907292Z     step 3240 loss 1.180489
+2027-01-02T11:59:19.3601544Z     step 3250 loss 1.238337
+2027-01-02T11:59:19.9225730Z     step 3260 loss 1.156417
+2027-01-02T11:59:20.4770647Z     step 3270 loss 1.201364
+2027-01-02T11:59:21.1838568Z     step 3280 loss 1.060342
+2027-01-02T11:59:21.8908597Z     step 3290 loss 1.159693
+2027-01-02T11:59:22.6028273Z     step 3300 loss 1.164455
+2027-01-02T11:59:23.3165877Z     step 3310 loss 1.153579
+2027-01-02T11:59:24.0283439Z     step 3320 loss 1.115386
+2027-01-02T11:59:24.7347791Z     step 3330 loss 1.111746
+2027-01-02T11:59:25.3517431Z     step 3340 loss 1.159403
+2027-01-02T11:59:25.9227100Z     step 3350 loss 1.132435
+2027-01-02T11:59:26.6293468Z     step 3360 loss 1.137590
+2027-01-02T11:59:27.3394698Z     step 3370 loss 1.126223
+2027-01-02T11:59:28.0485697Z     step 3380 loss 1.136873
+2027-01-02T11:59:28.7520844Z     step 3390 loss 1.126057
+2027-01-02T11:59:29.4580907Z     step 3400 loss 1.127803
+2027-01-02T11:59:30.1635272Z     step 3410 loss 1.161640
+2027-01-02T11:59:30.8618613Z     step 3420 loss 1.051937
+2027-01-02T11:59:32.7956449Z     step 3430 loss 1.182089
+2027-01-02T11:59:33.5170128Z     step 3440 loss 1.114326
+2027-01-02T11:59:34.2154898Z     step 3450 loss 1.193627
+2027-01-02T11:59:34.9165373Z     step 3460 loss 1.105912
+2027-01-02T11:59:35.6232544Z     step 3470 loss 1.220143
+2027-01-02T11:59:36.3311000Z     step 3480 loss 1.179708
+2027-01-02T11:59:37.0378017Z     step 3490 loss 1.208853
+2027-01-02T11:59:37.7453174Z     step 3500 loss 1.263321
+2027-01-02T11:59:38.4521147Z     step 3510 loss 1.133531
+2027-01-02T11:59:39.0155753Z     step 3520 loss 1.144253
+2027-01-02T11:59:39.4399912Z     step 3530 loss 1.118023
+2027-01-02T11:59:39.9843436Z     step 3540 loss 1.130983
+2027-01-02T11:59:40.6539377Z     step 3550 loss 1.151978
+2027-01-02T11:59:41.3538743Z     step 3560 loss 1.134012
+2027-01-02T11:59:42.0552303Z     step 3570 loss 1.144121
+2027-01-02T11:59:42.6695404Z     step 3580 loss 1.164330
+2027-01-02T11:59:43.2320238Z     step 3590 loss 1.193759
+2027-01-02T11:59:43.9322733Z     step 3600 loss 1.172491
+2027-01-02T11:59:44.6339996Z     step 3610 loss 1.137223
+2027-01-02T11:59:45.3089885Z     step 3620 loss 1.140558
+2027-01-02T11:59:45.8716891Z     step 3630 loss 1.154835
+2027-01-02T11:59:46.4382202Z     step 3640 loss 1.036805
+2027-01-02T11:59:47.1460086Z     step 3650 loss 1.104408
+2027-01-02T11:59:47.8547108Z     step 3660 loss 1.137035
+2027-01-02T11:59:48.5589601Z     step 3670 loss 1.063611
+2027-01-02T11:59:49.2621049Z     step 3680 loss 1.064136
+2027-01-02T11:59:49.9642539Z     step 3690 loss 1.154193
+2027-01-02T11:59:50.6670746Z     step 3700 loss 1.121913
+2027-01-02T11:59:51.3698167Z     step 3710 loss 1.148878
+2027-01-02T11:59:52.0737761Z     step 3720 loss 1.138013
+2027-01-02T11:59:52.7746309Z     step 3730 loss 1.204618
+2027-01-02T11:59:53.4783295Z     step 3740 loss 1.109187
+2027-01-02T11:59:54.1806503Z     step 3750 loss 1.161353
+2027-01-02T11:59:54.8813694Z     step 3760 loss 1.215949
+2027-01-02T11:59:55.5843173Z     step 3770 loss 1.108539
+2027-01-02T11:59:56.2878675Z     step 3780 loss 1.085493
+2027-01-02T11:59:58.2253724Z     step 3790 loss 1.120339
+2027-01-02T11:59:58.9597539Z     step 3800 loss 1.187900
+2027-01-02T11:59:59.6078776Z     step 3810 loss 1.113376
+2027-01-02T12:00:00.1680298Z     step 3820 loss 1.126575
+2027-01-02T12:00:00.5793080Z     step 3830 loss 1.128192
+2027-01-02T12:00:00.9953455Z     step 3840 loss 1.164908
+2027-01-02T12:00:01.5330867Z     step 3850 loss 1.107696
+2027-01-02T12:00:02.2253292Z     step 3860 loss 1.142781
+2027-01-02T12:00:02.9204140Z     step 3870 loss 1.107012
+2027-01-02T12:00:03.6171813Z     step 3880 loss 1.163615
+2027-01-02T12:00:04.3121515Z     step 3890 loss 1.176231
+2027-01-02T12:00:05.0089081Z     step 3900 loss 1.058981
+2027-01-02T12:00:05.7068767Z     step 3910 loss 1.116122
+2027-01-02T12:00:06.4059925Z     step 3920 loss 1.200212
+2027-01-02T12:00:07.1077228Z     step 3930 loss 1.123732
+2027-01-02T12:00:07.8098494Z     step 3940 loss 1.194681
+2027-01-02T12:00:08.5138046Z     step 3950 loss 1.125846
+2027-01-02T12:00:09.2157705Z     step 3960 loss 1.117682
+2027-01-02T12:00:09.9165954Z     step 3970 loss 1.088363
+2027-01-02T12:00:10.5701546Z     step 3980 loss 1.138749
+2027-01-02T12:00:11.1266378Z     step 3990 loss 1.177645
+2027-01-02T12:00:11.7024281Z     step 4000 loss 1.115148
+2027-01-02T12:00:12.4042900Z     step 4010 loss 1.146909
+2027-01-02T12:00:13.1079793Z     step 4020 loss 1.200777
+2027-01-02T12:00:13.8038931Z     step 4030 loss 1.170084
+2027-01-02T12:00:14.5028035Z     step 4040 loss 1.136375
+2027-01-02T12:00:15.2009269Z     step 4050 loss 1.119047
+2027-01-02T12:00:15.9007363Z     step 4060 loss 1.132568
+2027-01-02T12:00:16.6001443Z     step 4070 loss 1.204456
+2027-01-02T12:00:17.1819740Z     step 4080 loss 1.134072
+2027-01-02T12:00:17.7708042Z     step 4090 loss 1.150976
+2027-01-02T12:00:18.4718374Z     step 4100 loss 1.143701
+2027-01-02T12:00:19.1723731Z     step 4110 loss 1.217195
+2027-01-02T12:00:19.8738569Z     step 4120 loss 1.145045
+2027-01-02T12:00:20.5747449Z     step 4130 loss 1.168677
+2027-01-02T12:00:21.2781075Z     step 4140 loss 1.116396
+2027-01-02T12:00:21.7808672Z     step 4150 loss 1.207796
+2027-01-02T12:00:23.4486861Z     step 4160 loss 1.155595
+2027-01-02T12:00:24.1604904Z     step 4170 loss 1.251039
+2027-01-02T12:00:24.8602372Z     step 4180 loss 1.213004
+2027-01-02T12:00:25.5585001Z     step 4190 loss 1.170613
+2027-01-02T12:00:26.2601694Z     step 4200 loss 1.185811
+2027-01-02T12:00:26.9603063Z     step 4210 loss 1.137198
+2027-01-02T12:00:27.6640847Z     step 4220 loss 1.208405
+2027-01-02T12:00:28.3644466Z     step 4230 loss 1.160554
+2027-01-02T12:00:29.0655833Z     step 4240 loss 1.188567
+2027-01-02T12:00:29.7682444Z     step 4250 loss 1.138934
+2027-01-02T12:00:30.4687361Z     step 4260 loss 1.101835
+2027-01-02T12:00:31.1763595Z     step 4270 loss 1.175521
+2027-01-02T12:00:31.8727373Z     step 4280 loss 1.170194
+2027-01-02T12:00:32.5769430Z     step 4290 loss 1.164958
+2027-01-02T12:00:33.2801590Z     step 4300 loss 1.140221
+2027-01-02T12:00:33.9682767Z     step 4310 loss 1.212074
+2027-01-02T12:00:34.5242341Z     step 4320 loss 1.215880
+2027-01-02T12:00:35.0633809Z     step 4330 loss 1.173100
+2027-01-02T12:00:35.6235478Z     step 4340 loss 1.134247
+2027-01-02T12:00:36.3036129Z     step 4350 loss 1.193048
+2027-01-02T12:00:37.0043658Z     step 4360 loss 1.138568
+2027-01-02T12:00:37.7084762Z     step 4370 loss 1.188708
+2027-01-02T12:00:38.4123247Z     step 4380 loss 1.221953
+2027-01-02T12:00:39.1108122Z     step 4390 loss 1.196029
+2027-01-02T12:00:39.8122397Z     step 4400 loss 1.161776
+2027-01-02T12:00:40.5159583Z     step 4410 loss 1.151244
+2027-01-02T12:00:41.2179049Z     step 4420 loss 1.215186
+2027-01-02T12:00:41.9154527Z     step 4430 loss 1.140154
+2027-01-02T12:00:42.6175423Z     step 4440 loss 1.162807
+2027-01-02T12:00:43.2721959Z     step 4450 loss 1.148717
+2027-01-02T12:00:43.8356033Z     step 4460 loss 1.221369
+2027-01-02T12:00:44.4576884Z     step 4470 loss 1.125171
+2027-01-02T12:00:45.1590912Z     step 4480 loss 1.226532
+2027-01-02T12:00:45.8602701Z     step 4490 loss 1.190589
+2027-01-02T12:00:46.5577148Z     step 4500 loss 1.183456
+2027-01-02T12:00:47.1195904Z     step 4510 loss 1.091493
+2027-01-02T12:00:48.9123279Z     step 4520 loss 1.128027
+2027-01-02T12:00:49.6375877Z     step 4530 loss 1.174571
+2027-01-02T12:00:50.3451828Z     step 4540 loss 1.181497
+2027-01-02T12:00:51.0578635Z     step 4550 loss 1.169938
+2027-01-02T12:00:51.6164824Z     step 4560 loss 1.173044
+2027-01-02T12:00:52.2457391Z     step 4570 loss 1.142522
+2027-01-02T12:00:52.9433597Z     step 4580 loss 1.155136
+2027-01-02T12:00:53.6451407Z     step 4590 loss 1.063439
+2027-01-02T12:00:54.3471182Z     step 4600 loss 1.101682
+2027-01-02T12:00:55.0484392Z     step 4610 loss 1.084413
+2027-01-02T12:00:55.7502930Z     step 4620 loss 1.128290
+2027-01-02T12:00:56.4434366Z     step 4630 loss 1.118164
+2027-01-02T12:00:57.0086038Z     step 4640 loss 1.185504
+2027-01-02T12:00:57.5876964Z     step 4650 loss 1.147946
+2027-01-02T12:00:58.2846680Z     step 4660 loss 1.178732
+2027-01-02T12:00:58.9766892Z     step 4670 loss 1.114409
+2027-01-02T12:00:59.6700955Z     step 4680 loss 1.105934
+2027-01-02T12:01:00.3685959Z     step 4690 loss 1.172235
+2027-01-02T12:01:01.0580263Z     step 4700 loss 1.114536
+2027-01-02T12:01:01.7591561Z     step 4710 loss 1.177041
+2027-01-02T12:01:02.4614593Z     step 4720 loss 1.097727
+2027-01-02T12:01:03.1699064Z     step 4730 loss 1.171596
+2027-01-02T12:01:03.8772887Z     step 4740 loss 1.124275
+2027-01-02T12:01:04.5921314Z     step 4750 loss 1.056957
+2027-01-02T12:01:05.1905092Z     step 4760 loss 1.164823
+2027-01-02T12:01:05.7697823Z     step 4770 loss 1.185183
+2027-01-02T12:01:06.4888445Z     step 4780 loss 1.162760
+2027-01-02T12:01:07.1882544Z     step 4790 loss 1.142204
+2027-01-02T12:01:07.8717805Z     step 4800 loss 1.099081
+2027-01-02T12:01:08.5492847Z     step 4810 loss 1.121474
+2027-01-02T12:01:09.1183529Z     step 4820 loss 1.112184
+2027-01-02T12:01:09.7010636Z     step 4830 loss 1.118920
+2027-01-02T12:01:10.4001568Z     step 4840 loss 1.147705
+2027-01-02T12:01:11.1011113Z     step 4850 loss 1.138611
+2027-01-02T12:01:11.6891658Z     step 4860 loss 1.199660
+2027-01-02T12:01:12.2470986Z     step 4870 loss 1.115717
+2027-01-02T12:01:14.1209969Z     step 4880 loss 1.109167
+2027-01-02T12:01:14.8326958Z     step 4890 loss 1.112380
+2027-01-02T12:01:15.5349420Z     step 4900 loss 1.167009
+2027-01-02T12:01:16.2353829Z     step 4910 loss 1.140627
+2027-01-02T12:01:16.9382758Z     step 4920 loss 1.157523
+2027-01-02T12:01:17.6379176Z     step 4930 loss 1.142487
+2027-01-02T12:01:18.3096327Z     step 4940 loss 1.154366
+2027-01-02T12:01:18.8721625Z     step 4950 loss 1.202294
+2027-01-02T12:01:19.4753406Z     step 4960 loss 1.103838
+2027-01-02T12:01:20.1789321Z     step 4970 loss 1.197759
+2027-01-02T12:01:20.8814246Z     step 4980 loss 1.195467
+2027-01-02T12:01:21.5844539Z     step 4990 loss 1.108502
+2027-01-02T12:01:22.2880437Z     step 5000 loss 1.102128
+2027-01-02T12:01:22.9914620Z     step 5010 loss 1.116482
+2027-01-02T12:01:23.6947761Z     step 5020 loss 1.121894
+2027-01-02T12:01:24.3995947Z     step 5030 loss 1.146273
+2027-01-02T12:01:25.0992740Z     step 5040 loss 1.175192
+2027-01-02T12:01:25.8015915Z     step 5050 loss 1.151249
+2027-01-02T12:01:26.4364280Z     step 5060 loss 1.106582
+2027-01-02T12:01:26.8673401Z     step 5070 loss 1.103978
+2027-01-02T12:01:27.3746210Z     step 5080 loss 1.113832
+2027-01-02T12:01:28.0151479Z     step 5090 loss 1.108717
+2027-01-02T12:01:28.7129964Z     step 5100 loss 1.136068
+2027-01-02T12:01:29.4061823Z     step 5110 loss 1.168487
+2027-01-02T12:01:30.1028330Z     step 5120 loss 1.128259
+2027-01-02T12:01:30.8004334Z     step 5130 loss 1.166373
+2027-01-02T12:01:31.4991390Z     step 5140 loss 1.100486
+2027-01-02T12:01:32.2006570Z     step 5150 loss 1.182574
+2027-01-02T12:01:32.9051455Z     step 5160 loss 1.172815
+2027-01-02T12:01:33.6018054Z     step 5170 loss 1.146696
+2027-01-02T12:01:34.3047006Z     step 5180 loss 1.229738
+2027-01-02T12:01:35.0085059Z     step 5190 loss 1.142966
+2027-01-02T12:01:35.6156402Z     step 5200 loss 1.144174
+2027-01-02T12:01:36.1781777Z     step 5210 loss 1.166495
+2027-01-02T12:01:36.8316277Z     step 5220 loss 1.162472
+2027-01-02T12:01:37.5310334Z     step 5230 loss 1.129818
+2027-01-02T12:01:39.4540369Z     step 5240 loss 1.171562
+2027-01-02T12:01:40.0966719Z     step 5250 loss 1.118422
+2027-01-02T12:01:40.6438370Z     step 5260 loss 1.133706
+2027-01-02T12:01:41.2867949Z     step 5270 loss 1.138978
+2027-01-02T12:01:41.9764306Z     step 5280 loss 1.183666
+2027-01-02T12:01:42.6696641Z     step 5290 loss 1.129422
+2027-01-02T12:01:43.3606530Z     step 5300 loss 1.111709
+2027-01-02T12:01:43.9546538Z     step 5310 loss 1.172364
+2027-01-02T12:01:44.5054329Z     step 5320 loss 1.142015
+2027-01-02T12:01:45.1966822Z     step 5330 loss 1.204045
+2027-01-02T12:01:45.8900966Z     step 5340 loss 1.173939
+2027-01-02T12:01:46.5817478Z     step 5350 loss 1.091653
+2027-01-02T12:01:47.2782871Z     step 5360 loss 1.125820
+2027-01-02T12:01:47.9715801Z     step 5370 loss 1.107984
+2027-01-02T12:01:48.6327342Z     step 5380 loss 1.169989
+2027-01-02T12:01:49.1907493Z     step 5390 loss 1.108979
+2027-01-02T12:01:49.7984908Z     step 5400 loss 1.214141
+2027-01-02T12:01:50.5028600Z     step 5410 loss 1.116557
+2027-01-02T12:01:51.2055669Z     step 5420 loss 1.194836
+2027-01-02T12:01:51.9134404Z     step 5430 loss 1.117593
+2027-01-02T12:01:52.6115627Z     step 5440 loss 1.161126
+2027-01-02T12:01:53.3158676Z     step 5450 loss 1.128600
+2027-01-02T12:01:54.0191696Z     step 5460 loss 1.134290
+2027-01-02T12:01:54.7224252Z     step 5470 loss 1.092217
+2027-01-02T12:01:55.4265800Z     step 5480 loss 1.115071
+2027-01-02T12:01:56.1302527Z     step 5490 loss 1.081768
+2027-01-02T12:01:56.8348885Z     step 5500 loss 1.106309
+2027-01-02T12:01:57.5354247Z     step 5510 loss 1.077627
+2027-01-02T12:01:58.2383590Z     step 5520 loss 1.081922
+2027-01-02T12:01:58.8346214Z     step 5530 loss 1.113536
+2027-01-02T12:01:59.3894594Z     step 5540 loss 1.099799
+2027-01-02T12:02:00.0477439Z     step 5550 loss 1.162143
+2027-01-02T12:02:00.7471429Z     step 5560 loss 1.138868
+2027-01-02T12:02:01.2822868Z     step 5570 loss 1.147384
+2027-01-02T12:02:01.7257962Z     step 5580 loss 1.144546
+2027-01-02T12:02:02.2923110Z     step 5590 loss 1.206516
+2027-01-02T12:02:02.9935967Z     step 5600 loss 1.132600
+2027-01-02T12:02:04.9215593Z     step 5610 loss 1.068998
+2027-01-02T12:02:05.6422397Z     step 5620 loss 1.065466
+2027-01-02T12:02:06.3454844Z     step 5630 loss 1.097097
+2027-01-02T12:02:07.0482428Z     step 5640 loss 1.113333
+2027-01-02T12:02:07.7505602Z     step 5650 loss 1.147401
+2027-01-02T12:02:08.4549741Z     step 5660 loss 1.063794
+2027-01-02T12:02:09.1575045Z     step 5670 loss 1.110781
+2027-01-02T12:02:09.8575637Z     step 5680 loss 1.131034
+2027-01-02T12:02:10.4835207Z     step 5690 loss 1.151029
+2027-01-02T12:02:11.0430030Z     step 5700 loss 1.104797
+2027-01-02T12:02:11.6977411Z     step 5710 loss 1.159961
+2027-01-02T12:02:12.3978189Z     step 5720 loss 1.124224
+2027-01-02T12:02:13.0975388Z     step 5730 loss 1.098513
+2027-01-02T12:02:13.7993394Z     step 5740 loss 1.083699
+2027-01-02T12:02:14.5037014Z     step 5750 loss 1.161850
+2027-01-02T12:02:15.2076284Z     step 5760 loss 1.128470
+2027-01-02T12:02:15.9096607Z     step 5770 loss 1.114035
+2027-01-02T12:02:16.6125910Z     step 5780 loss 1.256585
+2027-01-02T12:02:17.3159787Z     step 5790 loss 1.150446
+2027-01-02T12:02:18.0191024Z     step 5800 loss 1.082234
+2027-01-02T12:02:18.6561561Z     step 5810 loss 1.150477
+2027-01-02T12:02:19.2177970Z     step 5820 loss 1.168501
+2027-01-02T12:02:19.9298965Z     step 5830 loss 1.123483
+2027-01-02T12:02:20.6379881Z     step 5840 loss 1.107031
+2027-01-02T12:02:21.3474891Z     step 5850 loss 1.098020
+2027-01-02T12:02:21.9238660Z     step 5860 loss 1.125232
+2027-01-02T12:02:22.4879844Z     step 5870 loss 1.166996
+2027-01-02T12:02:23.1391204Z     step 5880 loss 1.116322
+2027-01-02T12:02:23.6965235Z     step 5890 loss 1.201167
+2027-01-02T12:02:24.3104736Z     step 5900 loss 1.167911
+2027-01-02T12:02:25.0101748Z     step 5910 loss 1.192633
+2027-01-02T12:02:25.7123788Z     step 5920 loss 1.174170
+2027-01-02T12:02:26.4140136Z     step 5930 loss 1.154893
+2027-01-02T12:02:27.1154676Z     step 5940 loss 1.212827
+2027-01-02T12:02:27.8183983Z     step 5950 loss 1.143600
+2027-01-02T12:02:28.5202750Z     step 5960 loss 1.174207
+2027-01-02T12:02:30.4439994Z     step 5970 loss 1.119423
+2027-01-02T12:02:31.1739013Z     step 5980 loss 1.144866
+2027-01-02T12:02:31.8719143Z     step 5990 loss 1.048866
+2027-01-02T12:02:32.4419807Z     step 6000 loss 1.105505
+2027-01-02T12:02:32.9972961Z     step 6010 loss 1.102311
+2027-01-02T12:02:33.7057152Z     step 6020 loss 1.059825
+2027-01-02T12:02:34.4179589Z     step 6030 loss 1.157475
+2027-01-02T12:02:35.1293528Z     step 6040 loss 1.156078
+2027-01-02T12:02:35.8100353Z     step 6050 loss 1.155135
+2027-01-02T12:02:36.3837188Z     step 6060 loss 1.140318
+2027-01-02T12:02:37.0513146Z     step 6070 loss 1.159750
+2027-01-02T12:02:37.7588810Z     step 6080 loss 1.167503
+2027-01-02T12:02:38.4636306Z     step 6090 loss 1.125046
+2027-01-02T12:02:39.1732616Z     step 6100 loss 1.131664
+2027-01-02T12:02:39.8812640Z     step 6110 loss 1.153720
+2027-01-02T12:02:40.5886643Z     step 6120 loss 1.178448
+2027-01-02T12:02:41.2898197Z     step 6130 loss 1.113589
+2027-01-02T12:02:41.9895435Z     step 6140 loss 1.135967
+2027-01-02T12:02:42.6894363Z     step 6150 loss 1.063610
+2027-01-02T12:02:43.3900894Z     step 6160 loss 1.126588
+2027-01-02T12:02:44.0742982Z     step 6170 loss 1.119489
+2027-01-02T12:02:44.6230682Z     step 6180 loss 1.110990
+2027-01-02T12:02:45.0659543Z     step 6190 loss 1.119411
+2027-01-02T12:02:45.6091477Z     step 6200 loss 1.174916
+2027-01-02T12:02:46.2189383Z     step 6210 loss 1.059892
+2027-01-02T12:02:46.9075687Z     step 6220 loss 1.093669
+2027-01-02T12:02:47.5953943Z     step 6230 loss 1.121941
+2027-01-02T12:02:48.2857692Z     step 6240 loss 1.111712
+2027-01-02T12:02:48.9745626Z     step 6250 loss 1.111933
+2027-01-02T12:02:49.6607404Z     step 6260 loss 1.108031
+2027-01-02T12:02:50.3522259Z     step 6270 loss 1.110214
+2027-01-02T12:02:51.0417217Z     step 6280 loss 1.152453
+2027-01-02T12:02:51.7284358Z     step 6290 loss 1.070031
+2027-01-02T12:02:52.4182907Z     step 6300 loss 1.084500
+2027-01-02T12:02:53.0551432Z     step 6310 loss 1.098390
+2027-01-02T12:02:53.5482958Z     step 6320 loss 1.068572
+2027-01-02T12:02:54.0731160Z     step 6330 loss 1.128058
+2027-01-02T12:02:55.8939813Z     step 6340 loss 1.155847
+2027-01-02T12:02:56.6213798Z     step 6350 loss 1.137287
+2027-01-02T12:02:57.3250140Z     step 6360 loss 1.141319
+2027-01-02T12:02:58.0282368Z     step 6370 loss 1.154524
+2027-01-02T12:02:58.7313394Z     step 6380 loss 1.153251
+2027-01-02T12:02:59.4320679Z     step 6390 loss 1.188947
+2027-01-02T12:03:00.1354501Z     step 6400 loss 1.100477
+2027-01-02T12:03:00.8392967Z     step 6410 loss 1.130881
+2027-01-02T12:03:01.5413376Z     step 6420 loss 1.088603
+2027-01-02T12:03:02.2498986Z     step 6430 loss 1.132930
+2027-01-02T12:03:02.9499021Z     step 6440 loss 1.087886
+2027-01-02T12:03:03.6530461Z     step 6450 loss 1.134766
+2027-01-02T12:03:04.3546150Z     step 6460 loss 1.198796
+2027-01-02T12:03:05.0591791Z     step 6470 loss 1.098020
+2027-01-02T12:03:05.7613929Z     step 6480 loss 1.122155
+2027-01-02T12:03:06.3761833Z     step 6490 loss 1.089392
+2027-01-02T12:03:06.8095329Z     step 6500 loss 1.167762
+2027-01-02T12:03:07.2313982Z     step 6510 loss 1.151182
+2027-01-02T12:03:07.7806105Z     step 6520 loss 1.104546
+2027-01-02T12:03:08.4759941Z     step 6530 loss 1.150721
+2027-01-02T12:03:09.1735841Z     step 6540 loss 1.173052
+2027-01-02T12:03:09.8686594Z     step 6550 loss 1.171445
+2027-01-02T12:03:10.4264587Z     step 6560 loss 1.191902
+2027-01-02T12:03:11.0138345Z     step 6570 loss 1.098245
+2027-01-02T12:03:11.7096040Z     step 6580 loss 1.151476
+2027-01-02T12:03:12.4075909Z     step 6590 loss 1.097961
+2027-01-02T12:03:13.1096763Z     step 6600 loss 1.125407
+2027-01-02T12:03:13.7999832Z     step 6610 loss 1.097235
+2027-01-02T12:03:14.4966715Z     step 6620 loss 1.087014
+2027-01-02T12:03:15.1105488Z     step 6630 loss 1.130967
+2027-01-02T12:03:15.6233144Z     step 6640 loss 1.115590
+2027-01-02T12:03:16.2273185Z     step 6650 loss 1.128481
+2027-01-02T12:03:16.9266440Z     step 6660 loss 1.103077
+2027-01-02T12:03:17.6272544Z     step 6670 loss 1.144799
+2027-01-02T12:03:18.3353891Z     step 6680 loss 1.093342
+2027-01-02T12:03:19.0427772Z     step 6690 loss 1.106613
+2027-01-02T12:03:20.9747608Z     step 6700 loss 1.140473
+2027-01-02T12:03:21.6937448Z     step 6710 loss 1.109682
+2027-01-02T12:03:22.3912624Z     step 6720 loss 1.068003
+2027-01-02T12:03:23.0899113Z     step 6730 loss 1.119578
+2027-01-02T12:03:23.7904927Z     step 6740 loss 1.102479
+2027-01-02T12:03:24.4904440Z     step 6750 loss 1.174938
+2027-01-02T12:03:25.1996307Z     step 6760 loss 1.112596
+2027-01-02T12:03:25.9088462Z     step 6770 loss 1.138116
+2027-01-02T12:03:26.6243337Z     step 6780 loss 1.134472
+2027-01-02T12:03:27.2539316Z     step 6790 loss 1.140333
+2027-01-02T12:03:27.8097120Z     step 6800 loss 1.112998
+2027-01-02T12:03:28.5160128Z     step 6810 loss 1.140726
+2027-01-02T12:03:29.1700632Z     step 6820 loss 1.159303
+2027-01-02T12:03:29.7306643Z     step 6830 loss 1.152003
+2027-01-02T12:03:30.3481032Z     step 6840 loss 1.073141
+2027-01-02T12:03:31.0501104Z     step 6850 loss 1.163356
+2027-01-02T12:03:31.7514779Z     step 6860 loss 1.106667
+2027-01-02T12:03:32.4533506Z     step 6870 loss 1.068280
+2027-01-02T12:03:33.1587948Z     step 6880 loss 1.157762
+2027-01-02T12:03:33.7318359Z     step 6890 loss 1.162201
+2027-01-02T12:03:34.2865948Z     step 6900 loss 1.089278
+2027-01-02T12:03:34.9322465Z     step 6910 loss 1.111844
+2027-01-02T12:03:35.6258396Z     step 6920 loss 1.103085
+2027-01-02T12:03:36.3257594Z     step 6930 loss 1.151746
+2027-01-02T12:03:36.9276362Z     step 6940 loss 1.126860
+2027-01-02T12:03:37.4869944Z     step 6950 loss 1.068155
+2027-01-02T12:03:38.1495055Z     step 6960 loss 1.168462
+2027-01-02T12:03:38.8498221Z     step 6970 loss 1.103878
+2027-01-02T12:03:39.5462482Z     step 6980 loss 1.156018
+2027-01-02T12:03:40.2424121Z     step 6990 loss 1.128774
+2027-01-02T12:03:40.9417141Z     step 7000 loss 1.088157
+2027-01-02T12:03:41.6346886Z     step 7010 loss 1.116222
+2027-01-02T12:03:42.3296734Z     step 7020 loss 1.126669
+2027-01-02T12:03:43.0226983Z     step 7030 loss 1.102854
+2027-01-02T12:03:43.7160861Z     step 7040 loss 1.101581
+2027-01-02T12:03:44.4024211Z     step 7050 loss 1.164942
+2027-01-02T12:03:46.1669992Z     step 7060 loss 1.080946
+2027-01-02T12:03:46.8902123Z     step 7070 loss 1.081845
+2027-01-02T12:03:47.5979344Z     step 7080 loss 1.069887
+2027-01-02T12:03:48.3085209Z     step 7090 loss 1.074531
+2027-01-02T12:03:49.0149632Z     step 7100 loss 1.113906
+2027-01-02T12:03:49.7228281Z     step 7110 loss 1.078804
+2027-01-02T12:03:50.4270473Z     step 7120 loss 1.099963
+2027-01-02T12:03:51.1287994Z     step 7130 loss 1.095557
+2027-01-02T12:03:51.7391289Z     step 7140 loss 1.086198
+2027-01-02T12:03:52.2952943Z     step 7150 loss 1.115546
+2027-01-02T12:03:52.9263955Z     step 7160 loss 1.100120
+2027-01-02T12:03:53.6232754Z     step 7170 loss 1.168176
+2027-01-02T12:03:54.3229251Z     step 7180 loss 1.045345
+2027-01-02T12:03:55.0217536Z     step 7190 loss 1.056075
+2027-01-02T12:03:55.7153268Z     step 7200 loss 1.083251
+2027-01-02T12:03:56.4126293Z     step 7210 loss 1.104043
+2027-01-02T12:03:57.1135952Z     step 7220 loss 1.072478
+2027-01-02T12:03:57.8147795Z     step 7230 loss 1.103018
+2027-01-02T12:03:58.4600253Z     step 7240 loss 1.137480
+2027-01-02T12:03:58.8976539Z     step 7250 loss 1.167194
+2027-01-02T12:03:59.3215236Z     step 7260 loss 1.157152
+2027-01-02T12:03:59.9083043Z     step 7270 loss 1.106216
+2027-01-02T12:04:00.6086795Z     step 7280 loss 1.111113
+2027-01-02T12:04:01.3089253Z     step 7290 loss 1.108029
+2027-01-02T12:04:01.8991881Z     step 7300 loss 1.109103
+2027-01-02T12:04:02.4832541Z     step 7310 loss 1.125954
+2027-01-02T12:04:03.1793290Z     step 7320 loss 1.154837
+2027-01-02T12:04:03.8801416Z     step 7330 loss 1.171009
+2027-01-02T12:04:04.5787197Z     step 7340 loss 1.132421
+2027-01-02T12:04:05.2824591Z     step 7350 loss 1.198058
+2027-01-02T12:04:05.9814293Z     step 7360 loss 1.120953
+2027-01-02T12:04:06.6847931Z     step 7370 loss 1.191378
+2027-01-02T12:04:07.3876026Z     step 7380 loss 1.235317
+2027-01-02T12:04:08.0882410Z     step 7390 loss 1.138428
+2027-01-02T12:04:08.7890857Z     step 7400 loss 1.142306
+2027-01-02T12:04:09.4896864Z     step 7410 loss 1.142187
+2027-01-02T12:04:11.4186569Z     step 7420 loss 1.158141
+2027-01-02T12:04:12.1404613Z     step 7430 loss 1.104828
+2027-01-02T12:04:12.8435982Z     step 7440 loss 1.097000
+2027-01-02T12:04:13.5441313Z     step 7450 loss 1.143977
+2027-01-02T12:04:14.2458627Z     step 7460 loss 1.101154
+2027-01-02T12:04:14.8441198Z     step 7470 loss 1.091987
+2027-01-02T12:04:15.4023614Z     step 7480 loss 1.143335
+2027-01-02T12:04:16.0698126Z     step 7490 loss 1.229699
+2027-01-02T12:04:16.7725540Z     step 7500 loss 1.160542
+2027-01-02T12:04:17.4742887Z     step 7510 loss 1.100684
+2027-01-02T12:04:18.1724666Z     step 7520 loss 1.065246
+2027-01-02T12:04:18.8192439Z     step 7530 loss 1.072024
+2027-01-02T12:04:19.3757043Z     step 7540 loss 1.125086
+2027-01-02T12:04:20.0752254Z     step 7550 loss 1.089933
+2027-01-02T12:04:20.7080012Z     step 7560 loss 1.120290
+2027-01-02T12:04:21.2604635Z     step 7570 loss 1.177799
+2027-01-02T12:04:21.8996601Z     step 7580 loss 1.110665
+2027-01-02T12:04:22.4835185Z     step 7590 loss 1.085481
+2027-01-02T12:04:23.0469833Z     step 7600 loss 1.106125
+2027-01-02T12:04:23.7204900Z     step 7610 loss 1.173582
+2027-01-02T12:04:24.4194029Z     step 7620 loss 1.097878
+2027-01-02T12:04:25.1178904Z     step 7630 loss 1.070290
+2027-01-02T12:04:25.8173917Z     step 7640 loss 1.079804
+2027-01-02T12:04:26.5066704Z     step 7650 loss 1.151862
+2027-01-02T12:04:27.1974030Z     step 7660 loss 1.090508
+2027-01-02T12:04:27.8872797Z     step 7670 loss 1.080095
+2027-01-02T12:04:28.5757682Z     step 7680 loss 1.126149
+2027-01-02T12:04:29.2590212Z     step 7690 loss 1.141563
+2027-01-02T12:04:29.9433763Z     step 7700 loss 1.067996
+2027-01-02T12:04:30.6279720Z     step 7710 loss 1.134036
+2027-01-02T12:04:31.3086920Z     step 7720 loss 1.073105
+2027-01-02T12:04:31.9898254Z     step 7730 loss 1.149497
+2027-01-02T12:04:32.6777198Z     step 7740 loss 1.182925
+2027-01-02T12:04:33.3742704Z     step 7750 loss 1.095989
+2027-01-02T12:04:34.0718568Z     step 7760 loss 1.091889
+2027-01-02T12:04:34.7708311Z     step 7770 loss 1.068084
+2027-01-02T12:04:36.7076864Z     step 7780 loss 1.112313
+2027-01-02T12:04:37.2847182Z     step 7790 loss 1.157033
+2027-01-02T12:04:37.8366380Z     step 7800 loss 1.120540
+2027-01-02T12:04:38.5416770Z     step 7810 loss 1.126654
+2027-01-02T12:04:39.2544071Z     step 7820 loss 1.069402
+2027-01-02T12:04:39.9655566Z     step 7830 loss 1.068707
+2027-01-02T12:04:40.6725616Z     step 7840 loss 1.100817
+2027-01-02T12:04:41.3817936Z     step 7850 loss 1.094861
+2027-01-02T12:04:42.0881074Z     step 7860 loss 1.099883
+2027-01-02T12:04:42.6630323Z     step 7870 loss 1.073242
+2027-01-02T12:04:43.2239284Z     step 7880 loss 1.071557
+2027-01-02T12:04:43.9271485Z     step 7890 loss 1.079396
+2027-01-02T12:04:44.6264187Z     step 7900 loss 1.162929
+2027-01-02T12:04:45.3262376Z     step 7910 loss 1.109145
+2027-01-02T12:04:45.9098921Z     step 7920 loss 1.228685
+2027-01-02T12:04:46.4703267Z     step 7930 loss 1.086029
+2027-01-02T12:04:47.1038864Z     step 7940 loss 1.152885
+2027-01-02T12:04:47.8120105Z     step 7950 loss 1.084293
+2027-01-02T12:04:48.5122594Z     step 7960 loss 1.101213
+2027-01-02T12:04:49.2142990Z     step 7970 loss 1.065710
+2027-01-02T12:04:49.9163920Z     step 7980 loss 1.082420
+2027-01-02T12:04:50.6193760Z     step 7990 loss 1.104769
+2027-01-02T12:04:51.3103436Z     step 8000 loss 1.077089
+2027-01-02T12:04:52.3692901Z PASS original-has-the-same-weights (478433 ms)
+2027-01-02T12:04:52.3704048Z weights: 6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d, expected: 6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d
+2027-01-02T12:04:52.3844043Z recovered in 12.2 s: connect 0.4, restore 0.8, replay 11.0 for 100385 entries (connection closed)
+2027-01-02T12:04:52.3844879Z recovered in 14.1 s: connect 0.3, restore 0.7, replay 11.1 for 100385 entries (closed by a hook)
+2027-01-02T12:04:52.3845949Z recovered in 46.7 s: connect 0.4, restore 1.2, replay 45.1 for 92118 entries (connection closed)
+2027-01-02T12:04:52.3951153Z PASS original-on-server-3 (10 ms)
+2027-01-02T12:05:49.8837146Z PASS fork-1-has-the-same-weights (57487 ms)
+2027-01-02T12:05:49.8850073Z weights: 6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d, expected: 6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d
+2027-01-02T12:05:49.8981354Z recovered in 12.2 s: connect 0.4, restore 0.8, replay 11.0 for 100385 entries (connection closed)
+2027-01-02T12:05:49.8982501Z recovered in 59.8 s: connect 0.3, restore 1.5, replay 57.7 for 100385 entries (closed by a hook)
+2027-01-02T12:05:49.9091447Z PASS fork-1-on-server-3 (10 ms)
+2027-01-02T12:05:50.0103381Z PASS fork-1-copied-connection-unused (100 ms)
+2027-01-02T12:05:50.0109836Z pause 28.74 s, next longest 0.12 s, not open in the fork
+2027-01-02T12:05:50.1059364Z PASS fork-2-has-the-same-weights (93 ms)
+2027-01-02T12:05:50.1067904Z weights: 6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d, expected: 6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d
+2027-01-02T12:05:50.1222303Z recovered in 12.2 s: connect 0.4, restore 0.8, replay 11.0 for 100385 entries (connection closed)
+2027-01-02T12:05:50.1223613Z recovered in 59.8 s: connect 0.3, restore 1.4, replay 57.9 for 100385 entries (closed by a hook)
+2027-01-02T12:05:50.1326366Z PASS fork-2-on-server-3 (9 ms)
+2027-01-02T12:05:50.2256866Z PASS fork-2-copied-connection-unused (92 ms)
+2027-01-02T12:05:50.2267937Z pause 29.03 s, next longest 0.12 s, not open in the fork
+2027-01-02T12:05:50.3286167Z PASS fork-3-has-the-same-weights (100 ms)
+2027-01-02T12:05:50.3298443Z weights: 6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d, expected: 6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d
+2027-01-02T12:05:50.3407499Z recovered in 12.2 s: connect 0.4, restore 0.8, replay 11.0 for 100385 entries (connection closed)
+2027-01-02T12:05:50.3408478Z recovered in 60.6 s: connect 0.4, restore 2.2, replay 57.9 for 100385 entries (closed by a hook)
+2027-01-02T12:05:50.3512711Z PASS fork-3-on-server-3 (10 ms)
+2027-01-02T12:05:50.4356347Z PASS fork-3-copied-connection-unused (84 ms)
+2027-01-02T12:05:50.4368449Z pause 29.29 s, next longest 0.12 s, not open in the fork
+2027-01-02T12:05:50.5237160Z PASS fork-4-has-the-same-weights (85 ms)
+2027-01-02T12:05:50.5247723Z weights: 6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d, expected: 6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d
+2027-01-02T12:05:50.5385102Z recovered in 12.2 s: connect 0.4, restore 0.8, replay 11.0 for 100385 entries (connection closed)
+2027-01-02T12:05:50.5386060Z recovered in 61.0 s: connect 0.3, restore 2.7, replay 57.8 for 100385 entries (closed by a hook)
+2027-01-02T12:05:50.5491561Z PASS fork-4-on-server-3 (10 ms)
+2027-01-02T12:05:50.6377498Z PASS fork-4-copied-connection-unused (88 ms)
+2027-01-02T12:05:50.6389380Z pause 29.56 s, next longest 0.12 s, not open in the fork
+2027-01-02T12:05:50.6391052Z SHA-256 of the weights
+2027-01-02T12:05:50.6391760Z   6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d  undisturbed run
+2027-01-02T12:05:50.6777638Z   6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d  original
+2027-01-02T12:05:50.7199684Z   6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d  fork 1
+2027-01-02T12:05:50.7520140Z   6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d  fork 2
+2027-01-02T12:05:50.7828022Z   6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d  fork 3
+2027-01-02T12:05:50.8147480Z   6e488cc50baf3ba39ca919394606e2dd8022c902815fc761ecbde94dca5c473d  fork 4
+2027-01-02T12:05:50.8639767Z 
+2027-01-02T12:05:50.8640396Z === Result
+2027-01-02T12:05:50.8641372Z PASSED  hooks
+2027-01-02T12:05:50.8641883Z 
+2027-01-02T12:05:55.8824721Z Post job cleanup.
+2027-01-02T12:05:55.9768745Z [command]/usr/bin/git version
+2027-01-02T12:05:55.9822911Z git version 2.56.1
+2027-01-02T12:05:55.9866126Z Temporarily overriding HOME='/home/runner/work/_temp/29ca155e-d4df-4974-8eaa-872b594ccfc5' before making global git config changes
+2027-01-02T12:05:55.9868536Z Adding repository directory to the temporary git global config as a safe directory
+2027-01-02T12:05:55.9874439Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/regraft/regraft
+2027-01-02T12:05:55.9923448Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2027-01-02T12:05:55.9982351Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2027-01-02T12:05:56.0303914Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2027-01-02T12:05:56.0349904Z http.https://github.com/.extraheader
+2027-01-02T12:05:56.0376306Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2027-01-02T12:05:56.0484426Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2027-01-02T12:05:56.0820789Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2027-01-02T12:05:56.0886238Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2027-01-02T12:05:56.1464728Z Cleaning up orphan processes
+2027-01-02T12:05:56.1949990Z Terminate orphan process: pid (9928) (timeout)
+2027-01-02T12:05:56.1997457Z Terminate orphan process: pid (9929) (vx)
