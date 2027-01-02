@@ -19,6 +19,9 @@ pub const WAIT: Duration = Duration::from_millis(4500);
 const WAIT_FOR_OTHERS: Duration = Duration::from_secs(1);
 /// Sockets asked for one user, so that nobody can use up this service's open files. Root has no limit.
 const MAX_PER_USER: usize = 64;
+/// The same for all other users together, because one person may have many user IDs, such as those in /etc/subuid. Each
+/// socket takes up to two open files, and a process usually may have 1,024.
+const MAX_OF_OTHERS: usize = 256;
 
 /// What happened to one hook.
 #[derive(Debug, Default, PartialEq)]
@@ -71,10 +74,11 @@ pub async fn tell(run_dir: &Path, line: &'static str, wait: Duration) -> std::io
 
 type Found = (Vec<(PathBuf, u32)>, HashMap<u32, usize>);
 
-/// Every socket with its owner, and how many were left out for users with more than `MAX_PER_USER`. Any user can write to
+/// Every socket with its owner, and how many were left out because of `MAX_PER_USER` and `MAX_OF_OTHERS`. Any user can write to
 /// this folder, so links to other sockets are left out too.
 fn sockets(run_dir: &Path, trusted: impl Fn(u32) -> bool) -> std::io::Result<Found> {
     let (mut found, mut per_user, mut left_out) = (Vec::new(), HashMap::new(), HashMap::new());
+    let mut others = 0;
     for entry in std::fs::read_dir(run_dir)? {
         let path = entry?.path();
         if path.extension().is_none_or(|e| e != "sock") {
@@ -88,13 +92,18 @@ fn sockets(run_dir: &Path, trusted: impl Fn(u32) -> bool) -> std::io::Result<Fou
             }
             let count = per_user.entry(owner).or_insert(0);
             *count += 1;
-            if trusted(owner) || *count <= MAX_PER_USER {
+            if trusted(owner) {
+                found.push((path, owner));
+            } else if *count <= MAX_PER_USER && others < MAX_OF_OTHERS {
+                others += 1;
                 found.push((path, owner));
             } else {
                 *left_out.entry(owner).or_insert(0) += 1;
             }
         }
     }
+    // Root's shims first, so that they get their open files before any other.
+    found.sort_by_key(|(_, owner)| !trusted(*owner));
     Ok((found, left_out))
 }
 
@@ -298,6 +307,27 @@ mod tests {
         other.wait().unwrap();
         assert_eq!((outcome.answered, outcome.failed.len(), outcome.ignored.len()), (1, 0, 65));
         assert!(took < Duration::from_millis(1500), "root's shim waited {took:?} of its 2 s hold for another user");
+    }
+
+    #[test]
+    fn many_users_together_get_a_limited_number_of_sockets() {
+        // SAFETY: this call only returns a number.
+        if unsafe { libc::geteuid() } != 0 {
+            eprintln!("skipped: only root can make files of other users");
+            return;
+        }
+        let dir = Dir::new("many-users");
+        for user in 0..20 {
+            for i in 0..MAX_PER_USER {
+                let path = dir.0.join(format!("{user}x{i}.sock"));
+                drop(UnixListener::bind(&path).unwrap());
+                std::os::unix::fs::lchown(&path, Some(100_000 + user), None).unwrap();
+            }
+        }
+        drop(UnixListener::bind(dir.0.join("1.sock")).unwrap());
+        let (found, left_out) = sockets(&dir.0, |owner| owner == 0).unwrap();
+        assert_eq!((found.len(), found[0].1), (MAX_OF_OTHERS + 1, 0));
+        assert_eq!(left_out.values().sum::<usize>(), 20 * MAX_PER_USER - MAX_OF_OTHERS);
     }
 
     #[tokio::test]
