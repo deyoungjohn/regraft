@@ -37,9 +37,14 @@ mod cu {
     pub const UNKNOWN: i32 = 999;
 }
 
-/// One line on stderr. Unlike `eprintln!`, it does not panic when stderr is closed.
+/// One line on stderr. Unlike `eprintln!`, it does not panic when stderr is closed. Parts of the line may come from a
+/// server, so it must not look like more lines or control the terminal.
 fn say(line: &str) {
-    let _ = std::io::stderr().write_all(format!("regraft: {line}\n").as_bytes());
+    let _ = std::io::stderr().write_all(format!("regraft: {}\n", one_line(line)).as_bytes());
+}
+
+fn one_line(text: &str) -> String {
+    text.replace(char::is_control, " ")
 }
 
 /// Refuse something the call list allows but Regraft does not.
@@ -467,6 +472,11 @@ mod tests {
     use super::*;
     use regraft_proto::Kernel;
     use std::sync::Arc;
+
+    #[test]
+    fn a_server_cannot_add_lines_or_control_the_terminal() {
+        assert_eq!(one_line("x\nregraft: stopped\x1b[2J\u{9b}2J\x07"), "x regraft: stopped [2J 2J ");
+    }
 
     #[test]
     fn a_made_up_handle_launches_no_unchecked_kernel() {
