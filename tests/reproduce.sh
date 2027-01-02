@@ -83,6 +83,7 @@ faults() {
 part "A run that nothing disturbs, without Regraft" undisturbed
 part "Random kills, and a kernel that varies" kills
 part "A missing log entry and a damaged checkpoint" faults
+[[ ! $stand_in ]] || part "A server that goes silent" python3 tests/silent.py "${config[@]}" --runs 3 -- --steps 2000 --log-every 10 "${small[@]}"
 if [[ $all ]]; then
     part "Install the patched tinygrad" demo/tinygrad/setup.sh
     part "tinygrad, 40 kills" python3 tests/soak.py "${config[@]}" --program tinygrad --steps 1500 --kills 40 --checkpoint-kills 8

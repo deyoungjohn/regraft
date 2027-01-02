@@ -123,7 +123,7 @@ The first three run `regraft-server` on the CPU driver from `tests/standin/`, so
 
 ### On rented GPUs
 
-The **Rented GPU** workflow runs one of two tests from Virtax machines on a GitHub runner. It starts only by hand.
+The **Rented GPU** workflow runs one of three tests from Virtax machines on a GitHub runner. It starts only by hand.
 
 | Test | Servers | What it does |
 | --- | --- | --- |

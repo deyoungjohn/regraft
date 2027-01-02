@@ -1,8 +1,15 @@
 # Regraft
 
-A virtual GPU for [Virtax](https://virtax.dev) machines that survives losing its physical GPU.
+A remote GPU for [Virtax](https://virtax.dev) machines that survives losing its physical GPU.
 
-A Virtax machine has no GPU. Regraft gives it one over the network, on a server you rent. If that server dies in the middle of a job, Regraft rebuilds the same GPU state on another server. The program sees a pause, not an error, and its final results are the same, byte for byte.
+A Virtax machine has no GPU. Regraft gives a program in it a small part of CUDA over the network, on a server you rent. If that server dies in the middle of a job, Regraft rebuilds the same GPU state on a matching server and the program carries on, with the same final results, byte for byte.
+
+| | |
+| --- | --- |
+| **What runs** | Programs that use [23 calls of the CUDA driver API](#supported-calls), one GPU and at most 256 MiB of its memory. We ran our own transformer and a [patched tinygrad](#demo-programs). PyTorch does not work |
+| **What it costs** | One network round trip for each result that the program reads. With a read every 10 steps, our transformer took 2 to 2.9 times as long over the internet, and no longer on the same computer |
+| **How long a loss takes** | In our last runs, 3 to 30 seconds for one program over the internet, and 10 more if the server just goes silent. With five copies recovering at once, [up to 10 minutes](#many-forks-at-once) |
+| **When it stops** | If no matching server is left, or if the GPU does not give the same results again. The program then gets a CUDA error, not wrong data |
 
 Everything needed for the rebuild is in the machine's own memory, so a Virtax point includes it, and so does every fork made from that point.
 
@@ -15,29 +22,29 @@ Virtax machine, no GPU                          GPU server A (dies)
 
 **Check it yourself:** [REPRODUCE.md](REPRODUCE.md) repeats these results without a GPU, on one free GPU, or on three rented ones. [`results/`](results/README.md) has the raw logs and shows which one is behind each number here.
 
-## What has been shown, and where
+## What has been tested
 
-| | On real GPUs | On a CPU stand-in for the GPU |
+With the final code, on rented GPUs. "Same" means the same bytes as a run that nothing interrupted.
+
+| Claim | Evidence on real GPUs | Keep in mind |
 | --- | --- | --- |
-| Random server kills, moving between two servers | **Passed** on two physical GPUs. The program ran directly on one of the two servers, not in a Virtax machine | Passed |
-| A program in a Virtax machine trains on a remote GPU | **Passed** | Passed |
-| A point is taken during training, and the original and a fork both finish with the right weights | **Passed**, with the GPU server still running | Passed |
-| The server is killed while a program in a Virtax machine uses it | **Passed.** Training went on on a second server 6 to 7 s after the loss | Passed |
-| Four forks of one point carry on after both original servers are gone | **Passed.** The original and all four forks finished on a third server, each in its own session | Passed |
-| The same with Virtax's hooks turned off | **Passed** | Passed |
-| Hooks off, and the original still uses the connection that two forks copied | **Passed.** An earlier run was marked as failed by [a wrong check](results/README.md#the-case-shared-is-marked-as-failed) | Passed |
+| Training survives random server kills | 10 kills, moving between two RTX 3090s in different cities: same weights ([log](results/2027-01-01-three-3090s-after-audits/server1/g1.txt)) | The program ran on one of the servers, not in a Virtax machine |
+| It works from a Virtax machine | The server was killed during training, and training went on on a second one 6 to 7 s later ([log](results/2027-01-01-three-3090s-after-audits/run-53184190097.log)) | |
+| Forks outlive every server they used | One server was killed before a point and one after it. The original and four forks finished on a third: same weights, with Virtax's hooks and without (the same log) | Some of these copies took [minutes to recover](#many-forks-at-once) |
+| It holds at any moment, also during a checkpoint | Random valid calls, 100 kills, 65 during a checkpoint: same output in 10 of 10 runs ([log](results/2027-01-01-colab-t4-after-audits/soak_stress.txt)) | Two servers on one Tesla T4, one commit before the final code |
+| It works with a framework we did not write | Patched tinygrad, 6 kills: same weights in 2 of 2 runs ([log](results/2027-01-01-three-3090s-after-audits/server1/soak-tinygrad.txt)) | It needs our [patch](demo/tinygrad/cuda.patch) |
+| Wrong replays are caught | A kernel with varying results was stopped 5 of 5 times ([log](results/2027-01-01-three-3090s-after-audits/server1/g1.txt)) | Only if the program had already read a result that changed |
 
-The last four rows ran on three rented RTX 3090s, from Virtax machines on a GitHub runner, on 1 January 2027 with the final code ([log](results/2027-01-01-three-3090s-after-audits/run-53184190097.log)). Some forks took minutes to recover: [see below](#many-forks-at-once).
+**Tested only without a GPU,** on a [stand-in](REPRODUCE.md#1-without-a-gpu) that runs the GPU code on the CPU: a server that goes silent instead of closing its connections, as after a power cut. All 10 runs had the same weights, and went on 10.1 s after the silence began (`tests/silent.py`).
 
-The stand-in runs the same shim, server and Virtax, with a driver that computes on the CPU. It shows how points and forks behave. It does not show that a real GPU does the same.
-
-"Right weights" always means the same bytes as a run that nothing interrupted.
+**Longer tests** with 100 kills of the transformer and 40 of tinygrad, and with damaged logs and checkpoints, passed on a real GPU before our security audits, but were not repeated there since. [`results/`](results/README.md) lists every run with its commit, also those that failed.
 
 ## How it works
 
-- **The shim** is a `libcuda.so.1` that takes the place of NVIDIA's driver library. It writes every call to a log, then sends it to the GPU server. From time to time it copies the used GPU memory back into the machine, checks its SHA-256, and cuts the log.
+- **The shim** is a `libcuda.so.1` that takes the place of NVIDIA's driver library. It writes every call to a log, then sends it to the GPU server. When the log is at least 30 seconds old, it copies the used GPU memory back into the machine at the next read, checks its SHA-256, and cuts the log. Large checkpoints come less often, and a log that grows too large brings one sooner.
 - **The GPU server** starts one process for each connection and keeps nothing that is needed later.
-- **After a loss,** the shim connects to the next server with the same GPU model, driver and CUDA version. It restores the checkpoint and replays the log.
+- **After a loss,** the shim connects to the next server with the same GPU model, driver and CUDA version. It restores the checkpoint and replays the log. It notices a closed connection at once, and a silent server after 10 seconds.
+- **Without a matching server,** it goes through its list again, with a pause of a second. After 10 failed attempts in a row, the program gets a CUDA error. A server with another GPU model, driver or CUDA version is never used.
 - **Addresses stay valid** because every session gets its GPU memory at the same fixed address, and the shim hands out the addresses inside it.
 - **Replay is checked.** The shim keeps a hash of every result the program has read. If a replayed result differs, it stops with a clear error and does not continue with wrong data.
 
@@ -91,31 +98,9 @@ Choose servers close to the machine. [The measurements](#many-forks-at-once) sho
 - **A transformer** written for this project directly on the driver API. It has 1.26 million parameters and uses 37.6 MB of GPU memory.
 - **[tinygrad](https://github.com/tinygrad/tinygrad) 0.10.0,** a framework we did not write, training a small convolutional network. **This is patched tinygrad, not the original.** [`cuda.patch`](demo/tinygrad/cuda.patch) replaces the CUDA calls that Regraft does not support, for example how kernel arguments are passed and how data is copied to the GPU. [`demo/README.md`](demo/README.md#second-program-patched-tinygrad) lists every change.
 
-## Test results
+## Same bytes, and when
 
-**With the final code,** `2f6678b`, on 1 January 2027. The stress program ran one commit earlier, at `390b956`:
-
-| Test | GPUs | Result |
-| --- | --- | --- |
-| Transformer on one server, 10 random kills, sessions moving between that server and another | Two RTX 3090s, in California and Virginia | Same weights |
-| Transformer in a Virtax machine, two kills and a point between them, then the original and four forks. Once with the hooks and once without | Three RTX 3090s | All 10 copies had the same weights |
-| Patched tinygrad, 6 random kills, 2 during a checkpoint | Two RTX 3090s | 2 of 2 runs had the same weights |
-| Random valid calls, 100 kills, 65 during a checkpoint | One Tesla T4 | 10 of 10 runs had the same output |
-| A kernel whose results vary, with a kill | Two RTX 3090s | Caught 5 of 5 times |
-
-**Only before the security audits,** on 30 and 31 December 2026. These longer tests were not repeated on a real GPU:
-
-| Test | GPUs | Result |
-| --- | --- | --- |
-| Transformer, 100 random kills, 50 of them during a checkpoint | One Tesla T4 | 10 of 10 runs had the same weights |
-| Patched tinygrad, 40 random kills, 19 during a checkpoint | One Tesla T4 | 4 of 4 runs had the same weights |
-| A log entry removed, or a checkpoint damaged, on purpose | One Tesla T4 | Each caught 20 of 20 times. With the final code, 10 of 10 on the CPU stand-in |
-
-[`results/README.md`](results/README.md) lists every run with its commit, also the failed ones.
-
-On the single T4, both servers shared one GPU.
-
-The transformer's weights also came out the same on the T4, the RTX 3090s and the CPU stand-in, wherever we compared the same options ([table](REPRODUCE.md#what-should-be-the-same-and-what-will-not)). Its GPU code uses only operations that round in one way. Regraft does not promise this for other programs.
+Regraft promises the same results only on the same GPU model and driver version, and for a program that gives the same results each time. Our transformer's weights came out the same on a T4, on RTX 3090s and on the CPU stand-in ([table](REPRODUCE.md#what-should-be-the-same-and-what-will-not)), because its GPU code uses only operations that round in one way.
 
 ## Measurements
 
@@ -131,7 +116,9 @@ Median of three runs of 1,000 steps each.
 | Over the internet, 125 ms round trip (RTX 3090), 31 December | 12.8 ms | 25.6 ms | 25.4 ms |
 | Over the internet, 232 ms round trip (RTX 3090), 1 January | 12.5 ms | 36.4 ms | 36.0 ms |
 
-The log and the checkpoints cost nothing measurable here. An earlier run on a T4 was 1% slower through Regraft. The distance costs much more: the extra time is about one round trip for each read. A program that reads more often loses more.
+**The distance is what costs time:** over the internet, a step took 2 to 2.9 times as long. The extra time is about one round trip for each read, and this program reads only every 10 steps. By that rule, one that reads every step would wait a whole round trip in each: about 20 times as long as directly, at 232 ms. We have not measured that, nor a program that uses close to 256 MiB.
+
+The log and the checkpoints add nothing measurable to that. An earlier run on a T4 was 1% slower through Regraft.
 
 ### Checkpoints
 
@@ -203,7 +190,7 @@ This protection comes from Virtax, not from Regraft. We tested it with Virtax 0.
 
 ## What is new
 
-An unmodified Virtax machine continues on another GPU server, using only what the machine itself holds. We found no other entry in the Virtax Holiday Hackathon that recovers from sudden GPU server loss. [The first table](#what-has-been-shown-and-where) says what has run on real GPUs.
+An unmodified Virtax machine continues on another GPU server, using only what the machine itself holds. [This table](#what-has-been-tested) says what has run on real GPUs.
 
 Everything in this repository was built during the hackathon, from 30 December 2026. tinygrad is not part of it: a script downloads it and applies our patch.
 
@@ -223,6 +210,7 @@ Regraft did not invent GPU failover, and it is not the first GPU support for Vir
 
 | Folder | Contents |
 | --- | --- |
+| [`REPRODUCE.md`](REPRODUCE.md) | Four ways to repeat the results, from no GPU to three |
 | [`PROTOCOL.md`](PROTOCOL.md) | The contract between all parts |
 | `proto/` | Message encoding, shared by shim and server |
 | `shim/` | `libcuda.so.1`: log, checkpoint, replay |

@@ -8,7 +8,8 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$1" && cd "$1" && dir=$(pwd)
 umask 077
-if [ ! -f ca.pem ]; then
+# machine.secret comes last, so without it an earlier run was interrupted.
+if [ ! -s machine.secret ]; then
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj "/CN=regraft test CA" \
         -keyout ca.key -out ca.pem 2>/dev/null
     openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=regraft-server" \
