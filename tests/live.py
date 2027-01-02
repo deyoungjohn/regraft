@@ -106,6 +106,7 @@ def main():
     p.add_argument("--runs", type=int, default=3)
     p.add_argument("--times", type=int, default=5, help="moves or kills in one run")
     p.add_argument("--gap", type=float, default=3, help="longest pause between kills in chaos, in seconds")
+    p.add_argument("--standby", choices=["on", "off"], default="on", help="off: chaos without a second server, to compare")
     p.add_argument("--checkpoint-secs", type=int, default=2)
     p.add_argument("program_args", nargs="*", default=["--steps", "3000", "--log-every", "10"])
     args = p.parse_args()
@@ -120,7 +121,7 @@ def main():
                     continue
                 endings, changes, rebuilds, pauses = [], 0, 0, []
                 for _ in range(args.runs):
-                    env = {"REGRAFT_STANDBY": "on"}
+                    env = {"REGRAFT_STANDBY": args.standby}
                     if way == "move":
                         env = {"REGRAFT_SERVERS": tests.servers[0].config["address"]}
                     run = tests.remote(program, args.program_args, way, out, env)
@@ -128,11 +129,13 @@ def main():
                         raise Trouble(f"the program ended too early: {run.ending()}, see {run.folder}")
                     {"move": move, "standby": standby, "chaos": chaos}[way](args, tests, run)
                     endings.append(judge(run.wait(), reference, out))
+                    if endings[-1] != "match":
+                        print(f"{run.folder}: {run.stderr.strip()[-600:]}", flush=True)
                     live = [e for e in events(run, "moved", "rebuilt") if e["event"] == "moved" or "standby" in e]
                     changes += len(live)
                     rebuilds += sum("standby" not in e for e in events(run, "rebuilt"))
                     pauses += [e.get("pause_ms", e.get("replay_ms")) for e in live]
-                passed = all(e == "match" for e in endings) and changes > 0
+                passed = all(e == "match" for e in endings) and (changes > 0 or args.standby == "off")
                 if way != "chaos":
                     passed = passed and rebuilds == 0 and changes == args.runs * args.times
                 report(f"Live change, {way}", passed,
