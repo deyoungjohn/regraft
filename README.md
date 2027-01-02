@@ -72,16 +72,17 @@ regraft-guest move 203.0.113.9:7443
 Run in the machine, this moves its programs to another GPU server while they run. The server may be one that you rented a minute ago: it does not have to be in the settings. It needs the same GPU model, driver and CUDA version, a certificate from your CA, and the machine's secret.
 
 - **The new server catches up first.** It restores the checkpoint while the program goes on, and then repeats each call that the program makes. Every result the program has read is compared, and at each checkpoint the whole GPU memory.
-- **The program waits only for what is left,** and then the old connection is closed. If anything goes wrong before that, the program stays where it is.
+- **The program waits only for what is left,** and then the old connection is closed. If anything goes wrong before that, or the wait would be over 15 s, the program stays where it is.
 - **With `REGRAFT_STANDBY=on`, a second server always follows.** If the first one dies, the program goes on with the second and needs no rebuild. It costs a second GPU, because the second server does all the work too. If it is not ready, or its results differ, the usual rebuild is still there.
 
 | Tested | Where | Result |
 | --- | --- | --- |
-| 10 moves, and 10 kills with a second server ready | One Tesla T4, two servers on it | Same weights in 4 of 4 runs, no rebuild ([log](results/2027-01-02-live-colab-t4)) |
-| Kills of either server at any moment | The same | Same output in 4 of 4 runs, 24 takeovers and 4 rebuilds. [An earlier try](results/2027-01-02-live-colab-t4-first) had kills faster than a rebuild, and stopped |
+| 5 moves, and 5 kills with a second server ready | One Tesla T4, two servers on it | Same weights, no rebuild ([log](results/2027-01-02-live-colab-t4-after-reviews)) |
+| Kills of either server at any moment | The same | Same output in 2 of 2 runs, 8 takeovers and 3 rebuilds |
+| The older tests: random kills, a kernel that varies, damaged logs and checkpoints | The same | All passed |
 | Move a machine and two forks, and lose two servers with one ready | Virtax machines, with GPU servers on the CPU stand-in | Same weights in all of them (`deploy/virtax/forks.sh --stand-in move standby`) |
 
-On the T4, the program waited 1.4 s for a move and 0.8 s for a takeover (medians), and at most 7.3 s. A rebuild took 3.0 s. Both servers shared one GPU there, so the second one lagged behind. **Not tested yet: two physical GPUs, and the internet between them.**
+**This is new, and the numbers are from one shared GPU.** The program waited 1.3 s for a move and 2.3 s for a takeover (medians), and at most 9.1 s. That is no faster than a rebuild there, because the second server did all its work on the same GPU and lagged behind. **Not tested yet: two physical GPUs, and the internet between them.** Two reviews found eight faults in the first version, and these tests ran after they were fixed. [Before that](results/README.md), the same tests had passed in longer runs, and [a first try](results/2027-01-02-live-colab-t4-first) had failed because kills came faster than a rebuild.
 
 ## Try it without a GPU
 
@@ -209,6 +210,8 @@ This protection comes from Virtax, not from Regraft. We tested it with Virtax 0.
 - Another user in a Virtax machine can delay Regraft's hooks by about 1 second, and could make one fail by filling its folder with millions of files.
 - A point of a running machine contains Regraft's secret, like everything else in its memory. Share points only with people who may use your GPU servers.
 - A program that makes no GPU call moves only at its next one. Every program with a second server takes two sessions.
+- If a server cannot load the program's GPU code during a rebuild, for example because its GPU memory is full, the program stops, although another server could do it.
+- Servers trust every secret they were given, and the machine trusts every server's certificate at any address. Delete old secrets from `/opt/regraft/secrets` by hand, and old certificates from `ca.pem`, above all after giving a rented server back.
 - Recovery over the internet can take minutes, above all with [many forks at once](#many-forks-at-once).
 - It protects against losing the GPU server. If the machine dies, work since its last point is lost.
 - Replay differences are caught only if they change something the program has already read.
