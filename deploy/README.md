@@ -72,6 +72,14 @@ Each server makes its own CA, signs one certificate valid for 30 days, and delet
 
 Without a secret, nobody who reaches port 7443 gets a session or GPU memory. A flood of connections can still slow the server down, so limit the port to known addresses if your provider has a firewall.
 
+### Replacing the secret
+
+A server accepts every secret it was ever given. If yours may have leaked, for example with a point of a running machine or with a server that you gave back:
+
+1. Delete `~/.regraft/secret`, and the folders in `~/.regraft/servers/` of servers that you no longer rent.
+2. Run `up.sh --only-this-secret` for each server that you keep. It makes a new secret, and the server forgets all others. This also ends its sessions, and other people's secrets stop working too.
+3. Give the new `secret` and `ca.pem` to your machines.
+
 ### Stopping and killing it
 
 On the server:

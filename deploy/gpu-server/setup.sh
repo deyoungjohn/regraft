@@ -81,6 +81,7 @@ fi
 
 # One line per client secret, however often setup runs.
 sort -u "$home/secrets" -o "$home/secrets"
+echo "This server accepts $(grep -cE '^[0-9A-Fa-f]{64}$' "$home/secrets") secret(s). To keep only yours, run up.sh --only-this-secret"
 
 echo "== Start"
 ctl=$home/regraft-ctl

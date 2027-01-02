@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
 # Set up and start regraft-server on a rented GPU server, from your own computer.
 #
-#   deploy/gpu-server/up.sh [--github] [--address HOST:PORT] SSH_DESTINATION [SSH_OPTIONS...]
+#   deploy/gpu-server/up.sh [--github] [--only-this-secret] [--address HOST:PORT] SSH_DESTINATION [SSH_OPTIONS...]
 #   deploy/gpu-server/up.sh root@203.0.113.7 -p 22011 -i ~/.ssh/id_ed25519
 #
 # --address is how clients reach port 7443 of the server. Without it, the script uses the mapping that
 # RunPod or Vast.ai publishes, or else the SSH host and port 7443. --github also lets a GitHub run stop and start
-# regraft-server there, with a key that can do nothing else. See deploy/README.md.
+# regraft-server there, with a key that can do nothing else. --only-this-secret makes the server forget every other
+# secret, which is needed after one has leaked or been replaced. See deploy/README.md.
 set -euo pipefail
 umask 077
 
-usage() { sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 2; }
-address='' github=''
+usage() { sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 2; }
+address='' github='' write='>>'
 while [[ ${1-} == --* ]]; do
     case $1 in
     --github) github=1; shift ;;
+    --only-this-secret) write='>'; shift ;;
     --address) [[ $# -ge 2 ]] || usage; address=$2; shift 2 ;;
     *) usage ;;
     esac
@@ -36,7 +38,7 @@ git -C "$repo" diff --quiet HEAD || echo "Note: uncommitted changes are not sent
 echo "== Sending commit $(git -C "$repo" rev-parse --short HEAD) to $dest"
 git -C "$repo" archive --format=tar HEAD |
     on_server 'umask 077 && mkdir -p /opt/regraft && rm -rf /opt/regraft/src && mkdir /opt/regraft/src && tar -xf - -C /opt/regraft/src'
-on_server 'umask 077 && cat >> /opt/regraft/secrets' < "$state/secret"
+on_server "umask 077 && cat $write /opt/regraft/secrets" < "$state/secret"
 
 on_server 'bash /opt/regraft/src/deploy/gpu-server/setup.sh' < /dev/null
 
