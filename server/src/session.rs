@@ -359,6 +359,11 @@ fn start_session(
     }
     say(&format!("regraft-server: session {session_hex} pid {pid} base {:#x} tries {attempt}", gpu.arena_base));
 
+    if gpu.reaches_host_memory {
+        say("regraft-server: warning: this driver lets GPU code read and write the server's own memory, with its TLS key. \
+             Load nvidia-uvm with uvm_disable_hmm=1 to prevent that");
+    }
+
     let welcome = Message::Welcome {
         version: VERSION,
         cuda_version: gpu.cuda_version,

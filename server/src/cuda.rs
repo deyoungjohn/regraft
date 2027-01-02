@@ -22,6 +22,7 @@ pub const CUDA_ERROR_INVALID_VALUE: CUresult = 1;
 pub const CUDA_ERROR_NOT_READY: CUresult = 600;
 
 const CU_EVENT_DISABLE_TIMING: c_uint = 0x2;
+const CU_DEVICE_ATTRIBUTE_PAGEABLE_MEMORY_ACCESS: c_uint = 88;
 
 const CU_MEM_ALLOCATION_TYPE_PINNED: c_uint = 1;
 const CU_MEM_HANDLE_TYPE_NONE: c_uint = 0;
@@ -102,6 +103,8 @@ pub struct GpuContext {
     pub cuda_version: u32,
     pub gpu_name: String,
     pub driver_version: String,
+    /// GPU code can read and write all memory of this process, not only the arena. True on Linux with HMM.
+    pub reaches_host_memory: bool,
     pub arena_base: u64,
     pub arena_len: u64,
     stream: CUstream,
@@ -311,6 +314,15 @@ impl GpuContext {
             let end = name_buf.iter().position(|&b| b == 0).unwrap_or(name_buf.len());
             let gpu_name = String::from_utf8_lossy(&name_buf[..end]).trim().to_owned();
 
+            // Only asked to warn about it, so a driver without this call is fine.
+            type GetAttribute = unsafe extern "C" fn(*mut c_int, c_uint, CUdevice) -> CUresult;
+            let mut pageable: c_int = 0;
+            if let Ok(get) = load_sym::<GetAttribute>(lib, "cuDeviceGetAttribute") {
+                if get(&mut pageable, CU_DEVICE_ATTRIBUTE_PAGEABLE_MEMORY_ACCESS, dev) != CUDA_SUCCESS {
+                    pageable = 0;
+                }
+            }
+
             let mut ctx: CUcontext = ptr::null_mut();
             let rc = (fns.cu_ctx_create)(&mut ctx, 0, dev);
             if rc != CUDA_SUCCESS {
@@ -394,6 +406,7 @@ impl GpuContext {
                 cuda_version: cuda_ver as u32,
                 gpu_name,
                 driver_version,
+                reaches_host_memory: pageable != 0,
                 arena_base: ptr_got,
                 arena_len: ARENA_LEN,
                 stream,
