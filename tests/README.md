@@ -64,6 +64,47 @@ Write a config like the one `setup_local.sh` makes. Paths under `servers` and `d
 - `command` must begin with `exec`, so that the tests know the server's PID. After `up.sh`, use the one above, which runs the server as its own user, and stop the running server first with `regraft-ctl stop`.
 - `direct` is where the program runs on NVIDIA's own driver. It needs the built programs, on a GPU of the same model with the same driver.
 
+### From one of the servers
+
+Our own runs on two GPUs used this set-up. The tests run on server 1, so they do not depend on your own connection. Set up both servers [with `up.sh`](../deploy/README.md#gpu-server) first. Then, as root on server 1:
+
+```
+/opt/regraft/regraft-ctl stop    # on server 2 too
+apt-get install -y -qq make patch python3-pip openssh-client
+cd /opt/regraft/src
+deploy/virtax/cuda-header.sh /root/cuda
+export CUDA_INCLUDE=/root/cuda RUSTUP_HOME=/opt/regraft/rust CARGO_HOME=/opt/regraft/cargo
+/opt/regraft/cargo/bin/cargo build --release --locked -p regraft-shim
+make -C demo/transformer && make -C tests/programs && demo/tinygrad/setup.sh
+mkdir -p /root/g1 && ssh-keygen -q -t ed25519 -N '' -f /root/g1/key
+```
+
+Add `/root/g1/key.pub` to `~/.ssh/authorized_keys` on server 2. On server 1, give server 2 a name in `~/.ssh/config`, with `Host server-2`, its `HostName` and `Port`, `User root`, `IdentityFile /root/g1/key` and `StrictHostKeyChecking accept-new`. Then:
+
+```
+umask 077
+head -n 1 /opt/regraft/secrets > /root/g1/secret
+{ cat /opt/regraft/ca.pem; ssh server-2 cat /opt/regraft/ca.pem; } > /root/g1/ca.pem
+```
+
+Write `/root/g1/config.json`, with the public address and port of server 2:
+
+```json
+{
+  "shim": "/opt/regraft/src/target/release/libcuda.so",
+  "ca_file": "/root/g1/ca.pem",
+  "secret_file": "/root/g1/secret",
+  "programs": "/opt/regraft/src",
+  "servers": [
+    { "address": "127.0.0.1:7443", "shell": [], "command": "exec /opt/regraft/regraft-ctl serve" },
+    { "address": "203.0.113.2:7443", "shell": ["ssh", "server-2"], "command": "exec /opt/regraft/regraft-ctl serve" }
+  ],
+  "direct": { "shell": [], "programs": "/opt/regraft/src", "env": {} }
+}
+```
+
+Run `python3 tests/g1.py --config /root/g1/config.json`. For `measure.py`, put server 2 first in the config, or it measures localhost.
+
 ## Before a release
 
 | Command, with `--config FOLDER/config.json` | |

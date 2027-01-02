@@ -1,0 +1,116 @@
+{"event":"checkpoint_begin","t_ms":340900,"bytes":21720064}
+{"event":"server_lost","t_ms":341368,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":341761,"server":"127.0.0.1:7444","connect_ms":351,"restore_ms":0,"replay_ms":41,"entries":33}
+{"event":"checkpoint_begin","t_ms":341762,"bytes":21720064}
+{"event":"server_lost","t_ms":341812,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":342204,"server":"127.0.0.1:7443","connect_ms":344,"restore_ms":0,"replay_ms":46,"entries":33}
+{"event":"checkpoint_begin","t_ms":342204,"bytes":21720064}
+{"event":"server_lost","t_ms":342247,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":342606,"server":"127.0.0.1:7443","connect_ms":327,"restore_ms":0,"replay_ms":30,"entries":33}
+{"event":"checkpoint_begin","t_ms":342606,"bytes":21720064}
+{"event":"server_lost","t_ms":342645,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":343894,"server":"127.0.0.1:7444","connect_ms":218,"restore_ms":0,"replay_ms":29,"entries":33}
+{"event":"checkpoint_begin","t_ms":343895,"bytes":21720064}
+{"event":"server_lost","t_ms":343932,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":344220,"server":"127.0.0.1:7443","connect_ms":260,"restore_ms":0,"replay_ms":26,"entries":33}
+{"event":"checkpoint_begin","t_ms":344220,"bytes":21720064}
+{"event":"checkpoint_end","t_ms":344485,"bytes":21720064,"ms":265}
+{"event":"checkpoint_begin","t_ms":344636,"bytes":21904384}
+{"event":"checkpoint_end","t_ms":344897,"bytes":21904384,"ms":261}
+{"event":"server_lost","t_ms":345013,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":345680,"server":"127.0.0.1:7444","connect_ms":271,"restore_ms":347,"replay_ms":47,"entries":158}
+{"event":"checkpoint_begin","t_ms":345788,"bytes":25573888}
+{"event":"checkpoint_end","t_ms":346119,"bytes":25573888,"ms":331}
+{"event":"checkpoint_begin","t_ms":346472,"bytes":25573888}
+{"event":"checkpoint_end","t_ms":346785,"bytes":25573888,"ms":313}
+{"event":"server_lost","t_ms":346841,"reason":"Connection reset by peer (os error 104)"}
+{"event":"rebuilt","t_ms":347501,"server":"127.0.0.1:7443","connect_ms":324,"restore_ms":328,"replay_ms":7,"entries":8}
+{"event":"checkpoint_begin","t_ms":347690,"bytes":27335936}
+{"event":"server_lost","t_ms":348040,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":348764,"server":"127.0.0.1:7444","connect_ms":284,"restore_ms":320,"replay_ms":119,"entries":488}
+{"event":"checkpoint_begin","t_ms":348764,"bytes":27335936}
+{"event":"server_lost","t_ms":349033,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":349811,"server":"127.0.0.1:7443","connect_ms":276,"restore_ms":369,"replay_ms":131,"entries":488}
+{"event":"checkpoint_begin","t_ms":349811,"bytes":27335936}
+{"event":"server_lost","t_ms":349926,"reason":"connection closed"}
+{"event":"rebuilt","t_ms":350641,"server":"127.0.0.1:7444","connect_ms":256,"restore_ms":345,"replay_ms":112,"entries":488}
+{"event":"checkpoint_begin","t_ms":350641,"bytes":27335936}
+{"event":"checkpoint_end","t_ms":350971,"bytes":27335936,"ms":330}
+{"event":"checkpoint_begin","t_ms":351074,"bytes":39918848}
+{"event":"checkpoint_end","t_ms":351589,"bytes":39918848,"ms":513}
+{"event":"checkpoint_begin","t_ms":352344,"bytes":39918848}
+{"event":"checkpoint_end","t_ms":352938,"bytes":39918848,"ms":592}
+{"event":"checkpoint_begin","t_ms":353152,"bytes":39918848}
+{"event":"checkpoint_end","t_ms":353992,"bytes":39918848,"ms":839}
+{"event":"checkpoint_begin","t_ms":354481,"bytes":39918848}
+{"event":"checkpoint_end","t_ms":355259,"bytes":39918848,"ms":777}
+{"event":"checkpoint_begin","t_ms":355411,"bytes":39918848}
+{"event":"checkpoint_end","t_ms":356107,"bytes":39918848,"ms":695}
+{"event":"checkpoint_begin","t_ms":356593,"bytes":39918848}
+{"event":"checkpoint_end","t_ms":357080,"bytes":39918848,"ms":486}
+{"event":"checkpoint_begin","t_ms":357249,"bytes":39918848}
+{"event":"checkpoint_end","t_ms":357743,"bytes":39918848,"ms":494}
+{"event":"checkpoint_begin","t_ms":357864,"bytes":39918848}
+{"event":"checkpoint_end","t_ms":358350,"bytes":39918848,"ms":485}
+{"event":"checkpoint_begin","t_ms":358385,"bytes":39918848}
+{"event":"checkpoint_end","t_ms":358883,"bytes":39918848,"ms":498}
+{"event":"checkpoint_begin","t_ms":358927,"bytes":44626176}
+{"event":"checkpoint_end","t_ms":359460,"bytes":44626176,"ms":533}
+{"event":"checkpoint_begin","t_ms":359618,"bytes":57209088}
+{"event":"checkpoint_end","t_ms":360321,"bytes":57209088,"ms":703}
+{"event":"checkpoint_begin","t_ms":360610,"bytes":57209088}
+{"event":"checkpoint_end","t_ms":361310,"bytes":57209088,"ms":699}
+{"event":"checkpoint_begin","t_ms":361537,"bytes":57209088}
+{"event":"checkpoint_end","t_ms":362245,"bytes":57209088,"ms":708}
+{"event":"checkpoint_begin","t_ms":362470,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":363227,"bytes":63500544,"ms":756}
+{"event":"checkpoint_begin","t_ms":363357,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":364121,"bytes":63500544,"ms":764}
+{"event":"checkpoint_begin","t_ms":364190,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":364943,"bytes":63500544,"ms":753}
+{"event":"checkpoint_begin","t_ms":365077,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":365839,"bytes":63500544,"ms":761}
+{"event":"checkpoint_begin","t_ms":366401,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":367567,"bytes":63500544,"ms":1165}
+{"event":"checkpoint_begin","t_ms":367984,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":369280,"bytes":63500544,"ms":1296}
+{"event":"checkpoint_begin","t_ms":369420,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":370533,"bytes":63500544,"ms":1112}
+{"event":"checkpoint_begin","t_ms":370822,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":371603,"bytes":63500544,"ms":780}
+{"event":"checkpoint_begin","t_ms":371831,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":372600,"bytes":63500544,"ms":768}
+{"event":"checkpoint_begin","t_ms":372723,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":373496,"bytes":63500544,"ms":772}
+{"event":"checkpoint_begin","t_ms":373646,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":374408,"bytes":63500544,"ms":762}
+{"event":"checkpoint_begin","t_ms":374643,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":375401,"bytes":63500544,"ms":758}
+{"event":"checkpoint_begin","t_ms":375613,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":376368,"bytes":63500544,"ms":755}
+{"event":"checkpoint_begin","t_ms":376511,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":377283,"bytes":63500544,"ms":772}
+{"event":"checkpoint_begin","t_ms":377635,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":378399,"bytes":63500544,"ms":764}
+{"event":"checkpoint_begin","t_ms":379031,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":379817,"bytes":63500544,"ms":786}
+{"event":"checkpoint_begin","t_ms":380000,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":380925,"bytes":63500544,"ms":925}
+{"event":"checkpoint_begin","t_ms":381025,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":382404,"bytes":63500544,"ms":1379}
+{"event":"checkpoint_begin","t_ms":382979,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":384103,"bytes":63500544,"ms":1124}
+{"event":"checkpoint_begin","t_ms":384192,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":385018,"bytes":63500544,"ms":826}
+{"event":"checkpoint_begin","t_ms":385260,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":386026,"bytes":63500544,"ms":766}
+{"event":"checkpoint_begin","t_ms":386132,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":386897,"bytes":63500544,"ms":765}
+{"event":"checkpoint_begin","t_ms":387028,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":387814,"bytes":63500544,"ms":785}
+{"event":"checkpoint_begin","t_ms":387939,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":388712,"bytes":63500544,"ms":772}
+{"event":"checkpoint_begin","t_ms":388910,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":389677,"bytes":63500544,"ms":766}
+{"event":"checkpoint_begin","t_ms":389776,"bytes":63500544}
+{"event":"checkpoint_end","t_ms":390557,"bytes":63500544,"ms":780}

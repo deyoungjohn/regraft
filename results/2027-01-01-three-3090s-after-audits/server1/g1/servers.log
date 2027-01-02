@@ -1,0 +1,40 @@
+regraft-server: listening on 0.0.0.0:7443 (max sessions 8)
+Welcome to vast.ai. If authentication fails, try again after a few seconds, and double check your ssh key.
+Have fun!
+regraft-server: listening on 0.0.0.0:7443 (max sessions 8)
+regraft-server: session 1f65f7a0ae0cd82190413d1687f7f6e6 pid 4475 base 0x300000000000 tries 1
+regraft-server: session ba82c2a8f189fbf2b625689436ddadf1 pid 4497 base 0x300000000000 tries 1
+regraft-server: session dafa5dcde7b89d6a139217e323827169 pid 1785 base 0x300000000000 tries 1
+regraft-server: session d41cba06746623d99f97c24b98e01c50 pid 4519 base 0x300000000000 tries 1
+regraft-server: session c2c9ad5a7bee3f96db73f00e6651fa32 pid 1810 base 0x300000000000 tries 1
+regraft-server: session 61a9cd38f0ed371f00c33bae33307bd2 pid 4539 base 0x300000000000 tries 1
+regraft-server: listening on 0.0.0.0:7443 (max sessions 8)
+regraft-server: session 618d1af444748c5b1589d5f4876991e0 pid 4551 base 0x300000000000 tries 1
+Welcome to vast.ai. If authentication fails, try again after a few seconds, and double check your ssh key.
+Have fun!
+regraft-server: listening on 0.0.0.0:7443 (max sessions 8)
+regraft-server: session 381a9114550ec903453ee9ec71c274be pid 1829 base 0x300000000000 tries 1
+regraft-server: session eefe0d6943eae04d5227d1ff75c04c62 pid 4570 base 0x300000000000 tries 1
+regraft-server: session 2e6d141f621042aaa38b42f21a3bc41a pid 1836 base 0x300000000000 tries 1
+regraft-server: session 4f7f04eacc6e95f7be648c343d25e5ae pid 4601 base 0x300000000000 tries 1
+regraft-server: session 06a4e7a761412d94321641f703b74bb3 pid 1843 base 0x300000000000 tries 1
+regraft-server: session 491ad8513fa85f9780a88c52c2fb5808 pid 4660 base 0x300000000000 tries 1
+regraft-server: session 6a002b54443bf680d2a3e93990112e99 pid 1863 base 0x300000000000 tries 1
+regraft-server: session 7c09138557962b44374bb0390a05d15e pid 4670 base 0x300000000000 tries 1
+regraft-server: session eaf1d1f1c9468724efd0e3f01c0e0d96 pid 1870 base 0x300000000000 tries 1
+regraft-server: session e90cd0bd5bce27483ca8af4eaa92c6a8 pid 4691 base 0x300000000000 tries 1
+regraft-server: session 9fe5c004bf0fb5d5367fef2e3d6aafc5 pid 1877 base 0x300000000000 tries 1
+regraft-server: session 5d551b5bc5edc9c682022b079cae623a pid 4702 base 0x300000000000 tries 1
+regraft-server: session da24fa2cfe42cf8042245822ca9c3fe8 pid 1884 base 0x300000000000 tries 1
+regraft-server: session f54877b0b081ccb5f0c7a6c4189a634c pid 4712 base 0x300000000000 tries 1
+regraft-server: session 2728f7257990b540f214308d7941f581 pid 1891 base 0x300000000000 tries 1
+regraft-server: session 9e677393d70453aa49f4e7000f040573 pid 4722 base 0x300000000000 tries 1
+regraft-server: session 27397349847b37b440e65c2090657b6c pid 1898 base 0x300000000000 tries 1
+regraft-server: session 39b4e64a9ed1bf4f7f7a4d921506a44c pid 4732 base 0x300000000000 tries 1
+regraft-server: session ef9e32832c58da37779ac348acbcf17f pid 1905 base 0x300000000000 tries 1
+regraft-server: session 7b59925201262e37678513243d320852 pid 4754 base 0x300000000000 tries 1
+regraft-server: session ed7f7ae57cd3b365aab3eed0996f4155 pid 1912 base 0x300000000000 tries 1
+regraft-server: session 306d2c7d829326f34bc972df4dca1a69 pid 4772 base 0x300000000000 tries 1
+regraft-server: session 9877daf85920c483f08ba26d24222d73 pid 1919 base 0x300000000000 tries 1
+regraft-server: session 52907334d0d3c90c1548928606001e31 pid 4792 base 0x300000000000 tries 1
+regraft-server: session cdb772661f21c2b35a6e2ab700337538 pid 1926 base 0x300000000000 tries 1

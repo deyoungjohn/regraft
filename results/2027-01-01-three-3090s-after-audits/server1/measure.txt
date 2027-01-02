@@ -1,0 +1,19 @@
+results in /root/g1/results/20270101-184904. GPUs behind the servers: [['GPU-6c77c814-9a08-7da5-3272-4da1dbdd1afe'], ['GPU-fc09de6d-f76a-824b-8470-f6ebdf9b5704']]
+
+### Time per training step, 3 runs of 1000 steps each, one read every 10 steps
+
+| Run | Median ms | 90% below, ms | Against direct |
+| --- | --- | --- | --- |
+| Direct GPU | 12.46 | 12.47 | 1.00x |
+| Remote, log off | 36.41 | 36.48 | 2.92x |
+| Remote, log and checkpoints | 36.00 | 36.44 | 2.89x |
+
+### Checkpoint transfer
+
+| Size, MB | Checkpoints | Median ms | Mbit/s |
+| --- | --- | --- | --- |
+| 15.2 | 1 | 2544 | 48 |
+| 25.2 | 1 | 2885 | 70 |
+| 37.6 | 1 | 3367 | 89 |
+STOPPED: the kill came too late, see /root/g1/results/20270101-184904/014-recovery
+exit 1

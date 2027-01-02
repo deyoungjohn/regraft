@@ -7,7 +7,7 @@ Four ways, from free and quick to the full run on three GPUs. None needs anythin
 | [1. Without a GPU](#1-without-a-gpu) | A Linux computer, or a GitHub account | 5 to 10 minutes | Free | Kills, replay and fault checks, on a CPU stand-in |
 | [2. In Virtax, without a GPU](#2-in-virtax-without-a-gpu) | A GitHub account | About 15 minutes | Free | Points and forks after the servers are gone, on a CPU stand-in |
 | [3. One real GPU](#3-one-real-gpu) | A Google account, or a Linux computer with an NVIDIA GPU | Roughly 25 minutes | Free on Colab | Kills, replay and fault checks on NVIDIA's driver |
-| [4. Three rented GPUs and Virtax](#4-three-rented-gpus-and-virtax) | A GitHub account and a GPU rental account | About 1 hour, 20 minutes of it for the test | A few dollars at most | Everything: a Virtax machine moves between physical GPUs, and forks outlive both servers they used |
+| [4. Three rented GPUs and Virtax](#4-three-rented-gpus-and-virtax) | A GitHub account and a GPU rental account | 1 to 2 hours, 20 to 50 minutes of it for the test | A few dollars at most | Everything: a Virtax machine moves between physical GPUs, and forks outlive both servers they used |
 
 [`results/`](results/README.md) has the raw logs of our own runs, and a table that links each number in the README to its log and its command.
 
@@ -77,14 +77,16 @@ PASS 100k_kernels: ...
 
 It does not show a move to another physical GPU, a network in between, or Virtax.
 
-We ran the same tests on a Tesla T4 in Colab, from [three private notebooks](results/README.md). This public notebook could not be run before the repository was public.
+**A shorter one:** [this notebook](https://colab.research.google.com/github/deyoungjohn/regraft/blob/main/results/2027-01-01-colab-t4-after-audits/notebook.ipynb) runs the server's own check and the stress program with 100 kills, in about 10 minutes. We ran it on a Tesla T4 on 1 January 2027, from this public repository, and [all of it passed](results/2027-01-01-colab-t4-after-audits).
+
+In December, we ran the tests of the first notebook on a T4 from [three private ones](results/README.md), before this repository was public. We have not saved a run of the first notebook itself.
 
 ## 4. Three rented GPUs and Virtax
 
 This is the run behind the first table in the README. The Virtax machine is on a GitHub runner, which has no GPU.
 
 1. **Fork** this repository, turn on its workflows as in 1, and clone your fork.
-2. **Rent three servers with the same GPU model and the same driver version.** Compare the driver before you rent: our first three had three different ones, and [the test refused to run](results/2026-12-31-virtax-different-drivers). They need root over SSH, Ubuntu or Debian, CUDA 12.4 or later, and TCP port 7443 open. [`deploy/README.md`](deploy/README.md#gpu-server) has the settings for Vast.ai and RunPod. We used RTX 3090s from Vast.ai. Two of them cost about $0.41 an hour together on 31 December 2026.
+2. **Rent three servers with the same GPU model and the same driver version.** Compare the driver before you rent: our first three had three different ones, and [the test refused to run](results/2026-12-31-virtax-different-drivers). They need root over SSH, Ubuntu or Debian, CUDA 12.4 or later, and TCP port 7443 open. [`deploy/README.md`](deploy/README.md#gpu-server) has the settings for Vast.ai and RunPod. We used RTX 3090s from Vast.ai. Three cost about $0.73 an hour together on 1 January 2027. **Choose all three close to each other.** Ours in the United States and Canada restored in under 9 seconds. With the third server in North Macedonia, [some restores took minutes](results/README.md#restores-that-took-minutes).
 3. **Set up each one** from your computer, on Windows [in WSL](deploy/README.md#windows). Each should print `10/10 sessions received 0x300000000000` and end with `Ready.`
 
    ```
@@ -92,18 +94,18 @@ This is the run behind the first table in the README. The Virtax machine is on a
    ```
 
 4. **Give your fork the settings,** with [`gh`](https://cli.github.com) signed in: `GH_REPO=YOU/regraft deploy/gpu-server/github.sh set`
-5. **Run it:** **Actions > Rented GPU > Run workflow**, with the test `forks`. Ours took 19 minutes and ended like this. Yours should say `PASSED` four times, because [a wrong check in `shared`](results/README.md#the-case-shared-is-marked-as-failed) is corrected since:
+5. **Run it:** **Actions > Rented GPU > Run workflow**, with the test `forks`. It should end like [ours of 1 January](results/2027-01-01-three-3090s-after-audits/run-53184190097.log), which took 49 minutes. [The one of 31 December](results/README.md#the-case-shared-is-marked-as-failed) took 19, and had a wrong check in `shared` that is corrected since:
 
    ```
    PASSED  hooks
    PASSED  no-hooks
-   FAILED  shared
+   PASSED  shared
    PASSED  recovery
    ```
 
 6. **Clean up:** `GH_REPO=YOU/regraft deploy/gpu-server/github.sh delete`, destroy the servers, and delete `~/.regraft/`.
 
-To repeat the kill test between two GPUs outside Virtax, write a config for two servers as in [`tests/README.md`](tests/README.md#on-rented-servers) and run `python3 tests/g1.py`. It then says `G1 test 3: random kills`.
+To repeat the kill test between two GPUs outside Virtax, follow [`tests/README.md`](tests/README.md#from-one-of-the-servers), which has the set-up we used. It then says `G1 test 3: random kills`.
 
 ## What should be the same, and what will not
 
@@ -121,8 +123,8 @@ The SHA-256 of the transformer's weights, `seed 1`:
 | --- | --- | --- |
 | `--steps 5000 --width 40 --layers 2 --batch 2 --context 32` | `932b5555a5bdc0f68b3cfa71352b0f85d9131c3bbf324072e3bb6cf65dca4727` | RTX 3090, CPU stand-in |
 | `--steps 1000` | `a47323b2615ac1f2d060f45b862c58f6b3a8b30920f4219f943ce435f54a46cf` | Tesla T4, CPU stand-in |
-| `--steps 2000`, the default of `g1.py` | `3a6659af7cdd866bbdf4543f2e97146c842eb5ff68291e72260f6253da8eff4f` | Two RTX 3090s, CPU stand-in |
-| `--steps 3000`, as in `forks.sh` | `4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298` | Three RTX 3090s, CPU stand-in |
+| `--steps 2000`, the default of `g1.py` | `3a6659af7cdd866bbdf4543f2e97146c842eb5ff68291e72260f6253da8eff4f` | RTX 3090s with drivers 595.99.02 and 610.57.04, CPU stand-in |
+| `--steps 3000`, as in `forks.sh` | `4aa4000822bfb63f3c2f71cc187ed6a903277b26bba568493a5fd206c6e50298` | RTX 3090s with drivers 615.71.09 and 610.57.04, CPU stand-in |
 
 So the CPU gives the weights that the kills and forks on real GPUs ended with. You can check that without a GPU, in about 15 minutes for every 1,000 steps on 2 CPU cores. After `tests/reproduce.sh --stand-in`, run:
 
@@ -134,6 +136,6 @@ If `tests/reproduce.sh` says `DIFFERENT` but every test passes, Regraft did what
 
 ## What cannot be repeated exactly
 
-- **The two restores of 52 and 112 seconds.** We do not know their cause, and they did not come back when we repeated the test.
+- **The slow restores,** of [up to 486 seconds](results/README.md#restores-that-took-minutes). We do not know their cause. They come and go, and the results were right each time.
 - **Times over the internet.** They belong to the servers and routes of that day.
 - **The logs on GitHub.** GitHub deletes them after some time, so [`results/`](results/README.md) has copies.

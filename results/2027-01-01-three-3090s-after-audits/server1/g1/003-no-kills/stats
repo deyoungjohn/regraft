@@ -1,0 +1,16 @@
+{"event":"checkpoint_begin","t_ms":3367060083,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":3367060191,"bytes":37594112,"ms":106}
+{"event":"checkpoint_begin","t_ms":3367063254,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":3367063378,"bytes":37594112,"ms":113}
+{"event":"checkpoint_begin","t_ms":3367066393,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":3367066476,"bytes":37594112,"ms":80}
+{"event":"checkpoint_begin","t_ms":3367069483,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":3367069620,"bytes":37594112,"ms":133}
+{"event":"checkpoint_begin","t_ms":3367072622,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":3367072732,"bytes":37594112,"ms":107}
+{"event":"checkpoint_begin","t_ms":3367075736,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":3367075850,"bytes":37594112,"ms":109}
+{"event":"checkpoint_begin","t_ms":3367078910,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":3367079016,"bytes":37594112,"ms":104}
+{"event":"checkpoint_begin","t_ms":3367082021,"bytes":37594112}
+{"event":"checkpoint_end","t_ms":3367082102,"bytes":37594112,"ms":78}
