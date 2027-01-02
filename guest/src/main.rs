@@ -2,6 +2,8 @@
 //!
 //! Virtax's init runs it as `regraft-guest [--run-dir DIR] SOCKET` and calls it over that socket. It answers
 //! `before-capture` only once every shim has closed its connection.
+//!
+//! `regraft-guest move HOST:PORT` moves the programs in this machine to another GPU server while they run.
 
 mod shims;
 mod virtax;
@@ -112,12 +114,25 @@ fn bind_private(path: &str) -> std::io::Result<tokio::net::UnixListener> {
 fn run() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut run_dir = PathBuf::from("/run/regraft");
-    if args.len() == 3 && args[0] == "--run-dir" {
+    if args.len() >= 3 && args[0] == "--run-dir" {
         run_dir = args.remove(1).into();
         args.remove(0);
     }
+    if let [order, server] = args.as_slice() {
+        if order == "move" {
+            let runtime =
+                tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())?;
+            let moved = runtime.block_on(shims::move_all(&run_dir, server));
+            return match moved.map_err(|e| format!("cannot read {}: {e}", run_dir.display()))? {
+                true => Ok(()),
+                false => Err("not every program moved".into()),
+            };
+        }
+    }
     let [socket] = args.as_slice() else {
-        return Err("usage: regraft-guest [--run-dir DIR] SOCKET".into());
+        return Err(
+            "usage: regraft-guest [--run-dir DIR] SOCKET\n       regraft-guest [--run-dir DIR] move HOST:PORT".into()
+        );
     };
     make_run_dir(&run_dir).map_err(|e| format!("cannot use {}: {e}", run_dir.display()))?;
 

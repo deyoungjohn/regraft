@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+"""Change GPU servers while a program runs: on request, and with a second server that is always ready.
+
+  move      `regraft-guest move` sends the program from server to server. It starts with only the first in its settings,
+            and each server it leaves is killed at once
+  standby   REGRAFT_STANDBY=on. Kill the program's server whenever the second one is ready. Each time the program must
+            go on there without a rebuild
+  chaos     The same, but kill one of the two servers at any moment, also while the second is being prepared
+
+Each run must end with the same output and weights as a run without Regraft.
+"""
+import argparse, os, random, subprocess, sys, time
+from harness import STRESS, TRANSFORMER, Report, Tests, Trouble, judge
+
+
+def events(run, *names):
+    return [e for e in run.stats() if e["event"] in names]
+
+
+def active(tests, run):
+    """The server that the program uses now."""
+    moves = events(run, "rebuilt", "moved")
+    address = moves[-1]["server"] if moves else tests.servers[0].config["address"]
+    return next(s for s in tests.servers if s.config["address"] == address)
+
+
+def kill(server):
+    server.kill(server.pid)
+    server.process.wait(30)
+
+
+def until(run, condition):
+    while run.alive():
+        if condition():
+            return True
+        time.sleep(0.005)
+    return False
+
+
+def move(args, tests, run):
+    guest, count = os.path.abspath(args.guest), 0
+    while run.alive() and count < args.times:
+        old = active(tests, run)
+        new = next(s for s in tests.servers if s is not old)
+        order = [guest, "--run-dir", f"{run.folder}/run", "move", new.config["address"]]
+        answer = subprocess.run(order, capture_output=True, text=True, timeout=120)
+        if answer.returncode:
+            if run.alive():
+                raise Trouble(f"move failed: {answer.stdout} {answer.stderr}")
+            break
+        kill(old)
+        old.start()
+        tests.wait_for_ports()
+        count += 1
+
+
+def standby(args, tests, run):
+    for i in range(args.times):
+        # One is ready after each change.
+        if not until(run, lambda: len(events(run, "standby_ready")) > i):
+            return
+        server = active(tests, run)
+        kill(server)
+        until(run, lambda: len(events(run, "rebuilt")) > i)
+        server.start()
+        tests.wait_for_ports()
+
+
+def chaos(args, tests, run):
+    while run.alive():
+        time.sleep(random.uniform(0.05, args.gap))
+        server = random.choice(tests.servers)
+        kill(server)
+        time.sleep(random.uniform(0, 0.3))
+        server.start()
+        tests.wait_for_ports()
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--config", required=True)
+    p.add_argument("--guest", default="target/release/regraft-guest")
+    p.add_argument("--only", choices=["move", "standby", "chaos"])
+    p.add_argument("--program", choices=["transformer", "stress"], default="transformer")
+    p.add_argument("--runs", type=int, default=3)
+    p.add_argument("--times", type=int, default=5, help="moves or kills in one run")
+    p.add_argument("--gap", type=float, default=3, help="longest pause between kills in chaos, in seconds")
+    p.add_argument("--checkpoint-secs", type=int, default=2)
+    p.add_argument("program_args", nargs="*", default=["--steps", "3000", "--log-every", "10"])
+    args = p.parse_args()
+    program, out = (TRANSFORMER, ["out"]) if args.program == "transformer" else (STRESS, [])
+    report = Report()
+    try:
+        with Tests(args.config, args.checkpoint_secs) as tests:
+            reference = tests.direct(program, args.program_args, "direct", out)
+            for way in [args.only] if args.only else ["move", "standby", "chaos"]:
+                endings, changes, rebuilds, pauses = [], 0, 0, []
+                for _ in range(args.runs):
+                    env = {"REGRAFT_STANDBY": "on"}
+                    if way == "move":
+                        env = {"REGRAFT_SERVERS": tests.servers[0].config["address"]}
+                    run = tests.remote(program, args.program_args, way, out, env)
+                    if not until(run, lambda: tests.sessions and run.step > 0 or args.program == "stress"):
+                        raise Trouble(f"the program ended too early: {run.ending()}, see {run.folder}")
+                    {"move": move, "standby": standby, "chaos": chaos}[way](args, tests, run)
+                    endings.append(judge(run.wait(), reference, out))
+                    live = [e for e in events(run, "moved", "rebuilt") if e["event"] == "moved" or "standby" in e]
+                    changes += len(live)
+                    rebuilds += sum("standby" not in e for e in events(run, "rebuilt"))
+                    pauses += [e.get("pause_ms", e.get("replay_ms")) for e in live]
+                passed = all(e == "match" for e in endings) and changes > 0
+                if way != "chaos":
+                    passed = passed and rebuilds == 0 and changes == args.runs * args.times
+                report(f"Live change, {way}", passed,
+                       f"{endings.count('match')} of {args.runs} matched, {changes} changes without a rebuild "
+                       f"({min(pauses, default=0)} to {max(pauses, default=0)} ms), {rebuilds} rebuilds"
+                       + "".join(f", {e}" for e in sorted(set(endings) - {'match'})))
+            report.save(tests, "live", program=args.program)
+    except Trouble as e:
+        print(f"STOPPED: {e}")
+        return 1
+    return report.exit_code()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -2,7 +2,7 @@
 //!
 //! The socket never blocks, so that a server's `ALIVE` messages are read even while sending.
 
-use crate::gate::{Gate, NoSignal};
+use crate::gate::{Attached, Gate, NoSignal};
 use regraft_proto::{code, timeout, Chain, Domain, Header, Message, HEADER_LEN, MAX_DATA, MAX_PAYLOAD, TLS_NAME};
 use sha2::{Digest, Sha256};
 use std::collections::VecDeque;
@@ -46,6 +46,7 @@ pub struct Connection {
     tls: rustls::ClientConnection,
     gate: Arc<Gate>,
     epoch: u64,
+    _attached: Attached,
     /// Decrypted bytes, of which the first `taken` are used up.
     inbox: Vec<u8>,
     taken: usize,
@@ -71,12 +72,14 @@ impl Connection {
             }
         }
         let name = TLS_NAME.try_into().expect("the fixed name is a valid DNS name");
+        let (socket, attached) = result?;
         let now = Instant::now();
         let mut c = Self {
-            socket: result?,
+            socket,
             tls: rustls::ClientConnection::new(tls.clone(), name).or_else(lost)?,
             gate: gate.clone(),
             epoch,
+            _attached: attached,
             inbox: Vec::new(),
             taken: 0,
             closed: false,
@@ -102,6 +105,10 @@ impl Connection {
     /// False once a hook has closed this connection.
     pub fn is_current(&self) -> bool {
         self.gate.is_current(self.epoch)
+    }
+
+    pub fn epoch(&self) -> u64 {
+        self.epoch
     }
 
     pub fn next_seq(&self) -> u64 {
@@ -344,7 +351,6 @@ impl Drop for Connection {
     fn drop(&mut self) {
         // The gate holds a second handle to the socket, so closing ours alone would not end the session.
         let _ = self.socket.shutdown(std::net::Shutdown::Both);
-        self.gate.detach();
     }
 }
 
@@ -352,7 +358,7 @@ pub fn encode(message: &Message) -> Result<Vec<u8>> {
     message.encode(0, 0).or_else(bug)
 }
 
-fn connect(address: SocketAddr, gate: &Gate, epoch: u64) -> Result<socket2::Socket> {
+fn connect(address: SocketAddr, gate: &Arc<Gate>, epoch: u64) -> Result<(socket2::Socket, Attached)> {
     use socket2::{Domain, Protocol, Socket, Type};
     let open = || {
         let s = Socket::new(Domain::for_address(address), Type::STREAM, Some(Protocol::TCP))?;
@@ -361,9 +367,7 @@ fn connect(address: SocketAddr, gate: &Gate, epoch: u64) -> Result<socket2::Sock
         s.try_clone().map(|copy| (s, copy))
     };
     let (socket, copy) = open().or_else(lost)?;
-    if !gate.attach(epoch, copy) {
-        return lost("closed by a hook");
-    }
+    let Some(attached) = gate.attach(epoch, copy) else { return lost("closed by a hook") };
     let connected = match socket.connect(&address.into()) {
         Err(e) if e.raw_os_error() == Some(libc::EINPROGRESS) => {
             poll(&socket, libc::POLLOUT, Instant::now() + timeout::TCP_CONNECT)?;
@@ -372,7 +376,7 @@ fn connect(address: SocketAddr, gate: &Gate, epoch: u64) -> Result<socket2::Sock
         other => other,
     };
     connected.or_else(|e| lost(format!("cannot connect: {e}")))?;
-    Ok(socket)
+    Ok((socket, attached))
 }
 
 fn poll(socket: &socket2::Socket, events: i16, limit: Instant) -> Result<()> {

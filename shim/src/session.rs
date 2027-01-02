@@ -8,6 +8,7 @@ use crate::cu;
 use crate::gate::Gate;
 use crate::log::{Log, Read};
 use crate::memory::Memory;
+use crate::mirror::{Item, Mirror, Program, Start, Wish};
 use crate::ptx;
 use regraft_proto::{
     code, Domain, Kernel, Message, ARENA_BASE, ARENA_LEN, MAX_ARGS, MAX_DATA, MIN_CUDA_VERSION, VERSION,
@@ -20,7 +21,7 @@ use zeroize::{Zeroize, Zeroizing};
 
 const MAX_ATTEMPTS: u32 = 10;
 /// Digest reads that may wait for a reply at once.
-const MAX_WAITING: usize = 64;
+pub const MAX_WAITING: usize = 64;
 /// Checkpoints forced by age take at most about 1/20 of the time.
 const CHECKPOINT_SHARE: u32 = 20;
 
@@ -52,18 +53,29 @@ impl Module {
 
 /// Two slots, so that a failed transfer never harms the good copy.
 struct Checkpoint {
-    slots: [Vec<u8>; 2],
+    /// Shared with the thread that copies the good one to a second server.
+    slots: [Arc<Vec<u8>>; 2],
     active: usize,
     sha: [u8; 32],
 }
 
 /// Why one attempt to rebuild did not succeed.
-enum Attempt {
+pub enum Attempt {
     /// This server cannot be used. Try another.
     Unusable(String),
     Stop(&'static str, String),
     /// A call the program has not yet had an answer for failed, as it would have without Regraft.
     Program(i32),
+}
+
+impl std::fmt::Display for Attempt {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Self::Unusable(why) => f.write_str(why),
+            Self::Stop(reason, details) => write!(f, "{reason}: {details}"),
+            Self::Program(code) => write!(f, "CUDA error {code}"),
+        }
+    }
 }
 
 struct Timing {
@@ -73,9 +85,12 @@ struct Timing {
 }
 
 pub struct Session {
-    config: Config,
+    config: Arc<Config>,
+    /// The settings' list, and every server that the program was moved to.
+    servers: Vec<String>,
     stats: Stats,
     gate: Arc<Gate>,
+    mirror: Arc<Mirror>,
     connection: Option<Connection>,
     /// Position in the server list.
     server: usize,
@@ -95,13 +110,18 @@ pub struct Session {
 impl Session {
     pub fn new(config: Config) -> Self {
         let gate = Arc::new(Gate::default());
-        if let Err(e) = gate.listen(&config.run_dir) {
+        let (config, stats) = (Arc::new(config), Stats::open());
+        let mirror = Mirror::new(config.clone(), stats.clone(), gate.clone());
+        let orders = mirror.clone();
+        if let Err(e) = gate.listen(&config.run_dir, move |line| orders.order(line)) {
             crate::say(&format!("cannot listen for hooks in {}: {e}", config.run_dir.display()));
         }
         Self {
+            servers: config.servers.clone(),
             config,
-            stats: Stats::open(),
+            stats,
             gate,
+            mirror,
             connection: None,
             server: 0,
             identity: None,
@@ -139,6 +159,8 @@ impl Session {
             let sent = self.connection.as_mut().expect("just connected").post(&mut frame);
             return sent.map_err(|e| self.fail(e));
         }
+        self.tend();
+        self.mirror.push(|| Item::Run(frame.clone()));
         self.log.push(frame, None);
         self.drop_stale_connection();
         if let (Some(connection), Some(entry)) = (&mut self.connection, self.log.last_mut()) {
@@ -168,6 +190,7 @@ impl Session {
     pub fn read(&mut self, addr: u64, len: u64) -> CuResult<Vec<u8>> {
         self.check()?;
         let mut frame = encode(&Message::Get { addr, len, digest: false }).map_err(|e| self.fail(e))?;
+        self.tend();
         if self.config.log_on {
             self.log.push(frame.clone(), Some(Read { addr, len, seen: None }));
         }
@@ -178,6 +201,7 @@ impl Session {
         })?;
         if self.config.log_on {
             self.log.answer_last(sha);
+            self.mirror.push(|| Item::Read { addr, len, sha });
         }
         self.log.confirm_all();
         self.checkpoint_if_old()?;
@@ -186,6 +210,7 @@ impl Session {
 
     pub fn sync(&mut self) -> CuResult<()> {
         self.check()?;
+        self.tend();
         self.ask(Connection::sync)?;
         self.log.confirm_all();
         self.checkpoint_if_old()
@@ -194,6 +219,7 @@ impl Session {
     /// Returns the module's ID.
     pub fn load(&mut self, ptx: Vec<u8>) -> CuResult<u32> {
         self.check()?;
+        self.tend();
         let id = self.next_module;
         self.next_module += 1;
         let declared = ptx::argument_sizes(&ptx);
@@ -219,6 +245,7 @@ impl Session {
             }
             checked.push(sizes.is_some());
         }
+        self.mirror.push(|| Item::Load(Program { id, frame: frame.clone(), kernels: kernels.clone() }));
         self.modules.insert(id, Module { frame, kernels, checked, unloaded: false });
         Ok(id)
     }
@@ -251,7 +278,8 @@ impl Session {
         let used_len = self.memory.used();
         let stats = self.stats.clone();
         let spare = 1 - self.checkpoint.active;
-        let mut slot = std::mem::take(&mut self.checkpoint.slots[spare]);
+        // While a second server still gets this copy, it stays as it is, and the new one takes other memory.
+        let mut slot = Arc::try_unwrap(std::mem::take(&mut self.checkpoint.slots[spare])).unwrap_or_default();
         let result = self.ask(|c| {
             // Time only the transfer that succeeds. Queued kernels must finish first, and a server that
             // dies here means a rebuild. Neither is the checkpoint's cost, which sets when the next is due.
@@ -262,9 +290,10 @@ impl Session {
             let sha = c.read_range(used_len, &mut slot)?;
             Ok((sha, start.elapsed()))
         });
-        self.checkpoint.slots[spare] = slot;
+        self.checkpoint.slots[spare] = Arc::new(slot);
         (self.checkpoint.sha, self.checkpoint_cost) = result?;
         self.checkpoint.active = spare;
+        self.mirror.push(|| Item::Compare { len: used_len, sha: self.checkpoint.sha });
         self.log.cut();
         self.forget_unloaded();
         let ms = self.checkpoint_cost.as_millis() as u64;
@@ -306,7 +335,7 @@ impl Session {
                 }
                 // A hook says nothing about the server, so stay with it.
                 if !by_hook {
-                    self.server = (self.server + 1) % self.config.servers.len();
+                    self.server = (self.server + 1) % self.servers.len();
                 }
                 Ok(())
             }
@@ -315,6 +344,7 @@ impl Session {
                 Domain::Cuda => {
                     let code = cuda_code(r.code);
                     self.failed = Some(code);
+                    self.mirror.close();
                     Err(code)
                 }
                 Domain::Regraft => Err(self.stop("PROTOCOL_BUG", &describe(&r))),
@@ -332,6 +362,7 @@ impl Session {
 
     fn stop(&mut self, reason: &str, details: &str) -> i32 {
         self.connection = None;
+        self.mirror.close();
         if self.failed.is_none() {
             crate::say(&format!("stopped: {reason}: {}", details.replace('\n', " ")));
         }
@@ -343,6 +374,67 @@ impl Session {
             self.stats.event("server_lost", &[("reason", Value::Text("closed by a hook"))]);
             self.connection = None;
         }
+    }
+
+    // ---- A second server that follows the program ----
+
+    /// Do what the mirror waits for. Only between two calls, when every read in the log has its answer.
+    fn tend(&mut self) {
+        match self.mirror.wish() {
+            Wish::Nothing => {}
+            Wish::Start => {
+                let copy =
+                    |(id, m): (&u32, &Module)| Program { id: *id, frame: m.frame.clone(), kernels: m.kernels.clone() };
+                let Checkpoint { slots, active, sha } = &self.checkpoint;
+                let programs = self.modules.iter().map(copy).collect();
+                self.mirror.start(Start { programs, data: slots[*active].clone(), sha: *sha }, &self.log);
+            }
+            Wish::Change => {
+                let start = Instant::now();
+                // The old server stays until the new one has proven itself. If that fails, nothing changes.
+                if let Some(Ok((connection, server, left))) = self.mirror.take() {
+                    self.adopt(connection, &server);
+                    let fields = [
+                        ("server", Value::Text(&server)),
+                        ("pause_ms", Value::Int(start.elapsed().as_millis() as u64)),
+                        ("entries", Value::Int(left as u64)),
+                    ];
+                    self.stats.event("moved", &fields);
+                }
+            }
+        }
+    }
+
+    /// Go on with the second server, if it follows the program. Otherwise a rebuild must follow.
+    fn take_over(&mut self) -> bool {
+        let start = Instant::now();
+        let Some(Ok((connection, server, left))) = self.mirror.take() else {
+            self.mirror.clear_main();
+            return false;
+        };
+        self.adopt(connection, &server);
+        let ms = start.elapsed().as_millis() as u64;
+        let fields = [
+            ("server", Value::Text(&server)),
+            ("connect_ms", Value::Int(0)),
+            ("restore_ms", Value::Int(0)),
+            ("replay_ms", Value::Int(ms)),
+            ("entries", Value::Int(left as u64)),
+            ("standby", Value::Int(1)),
+        ];
+        self.stats.event("rebuilt", &fields);
+        true
+    }
+
+    /// The new server has run every entry without error, and gave every read the same answer.
+    fn adopt(&mut self, connection: Connection, server: &str) {
+        self.server = self.servers.iter().position(|name| name == server).unwrap_or_else(|| {
+            self.servers.push(server.into());
+            self.servers.len() - 1
+        });
+        self.mirror.set_main(server, connection.epoch(), &self.identity);
+        self.connection = Some(connection);
+        self.log.confirm_all();
     }
 
     // ---- Rebuild ----
@@ -361,14 +453,18 @@ impl Session {
         if !first {
             self.inject_fault();
         }
+        if !first && self.take_over() {
+            return Ok(());
+        }
         let mut attempts = 0;
         // The latest reason for each server, because the last attempt alone may hide the real problem.
         let mut reasons = BTreeMap::new();
         loop {
             let epoch = self.gate.wait_open();
-            let name = self.config.servers[self.server].clone();
+            let name = self.servers[self.server].clone();
             let why = match self.try_rebuild(&name, epoch) {
                 Ok((connection, timing)) => {
+                    self.mirror.set_main(&name, connection.epoch(), &self.identity);
                     self.connection = Some(connection);
                     // The final SYNC of a rebuild covers every entry.
                     self.log.confirm_all();
@@ -381,6 +477,7 @@ impl Session {
                 Err(Attempt::Stop(reason, details)) => return Err(self.stop(reason, &details)),
                 Err(Attempt::Program(code)) => {
                     self.failed = Some(code);
+                    self.mirror.close();
                     return Err(code);
                 }
             };
@@ -393,7 +490,7 @@ impl Session {
                 let reasons: Vec<_> = reasons.iter().map(|(name, why)| format!("{name}: {why}")).collect();
                 return Err(self.stop("NO_SERVER", &format!("{attempts} attempts failed; {}", reasons.join("; "))));
             }
-            let count = self.config.servers.len();
+            let count = self.servers.len();
             self.server = (self.server + 1) % count;
             if (attempts as usize).is_multiple_of(count) {
                 std::thread::sleep(Duration::from_secs(1));
@@ -404,83 +501,15 @@ impl Session {
     fn try_rebuild(&mut self, server: &str, epoch: u64) -> Result<(Connection, Timing), Attempt> {
         let start = Instant::now();
         let mut c = Connection::open(server, &self.config.tls, &self.gate, epoch).map_err(before_replay)?;
-        self.greet(&mut c)?;
+        self.identity = Some(greet(&mut c, &self.config, &self.identity)?);
         let connected = Instant::now();
-        self.restore(&mut c)?;
+        let Checkpoint { slots, active, sha } = &self.checkpoint;
+        let modules = self.modules.iter_mut().map(|(id, m)| (*id, &mut m.frame, &m.kernels));
+        restore(&mut c, modules, &slots[*active], sha)?;
         let restored = Instant::now();
         self.replay(&mut c)?;
         let timing = Timing { connect: connected - start, restore: restored - connected, replay: restored.elapsed() };
         Ok((c, timing))
-    }
-
-    /// `HELLO`, and step 1 of a rebuild: compare the server with the first one.
-    fn greet(&mut self, c: &mut Connection) -> Result<(), Attempt> {
-        let mut hello =
-            Message::Hello { version: VERSION, secret: *self.config.secret, base: ARENA_BASE, arena_len: ARENA_LEN };
-        // Holds the secret, so it is overwritten afterwards.
-        let mut frame = Zeroizing::new(encode(&hello).map_err(before_replay)?);
-        if let Message::Hello { secret, .. } = &mut hello {
-            secret.zeroize();
-        }
-        let reply = c.ask(&mut frame).and_then(|()| c.reply()).map_err(|e| match e {
-            // Every error in reply to HELLO means "try the next server".
-            Failure::Refused(r) => Attempt::Unusable(describe(&r)),
-            other => before_replay(other),
-        })?;
-        let Message::Welcome { version, cuda_version, base, arena_len, gpu, driver, .. } = reply else {
-            return Err(Attempt::Stop("PROTOCOL_BUG", "unexpected reply to HELLO".into()));
-        };
-        if (version, base, arena_len) != (VERSION, ARENA_BASE, ARENA_LEN) || cuda_version < MIN_CUDA_VERSION {
-            return Err(Attempt::Unusable("wrong protocol version, GPU address or CUDA version".into()));
-        }
-        c.setup_done();
-        let identity = Identity { gpu, driver, cuda_version };
-        match &self.identity {
-            Some(first) if *first != identity => Err(Attempt::Unusable(format!(
-                "it has {}, driver {}, CUDA {}, but the first server had {}, driver {}, CUDA {}",
-                identity.gpu, identity.driver, identity.cuda_version, first.gpu, first.driver, first.cuda_version
-            ))),
-            _ => {
-                self.identity = Some(identity);
-                Ok(())
-            }
-        }
-    }
-
-    /// Steps 2 and 3: programs, then the checkpoint.
-    fn restore(&mut self, c: &mut Connection) -> Result<(), Attempt> {
-        for (&id, module) in &mut self.modules {
-            let kernels = load(c, id, &mut module.frame).map_err(|e| match e {
-                Failure::Refused(r) => diverged(format!("module {id} no longer loads: {}", describe(&r))),
-                other => before_replay(other),
-            })?;
-            if kernels != module.kernels {
-                return Err(diverged(format!("module {id} loaded with different kernels")));
-            }
-        }
-        let Checkpoint { slots, active, sha } = &self.checkpoint;
-        let data = &slots[*active];
-        if <[u8; 32]>::from(Sha256::digest(data)) != *sha {
-            return Err(Attempt::Stop("CHECKPOINT_DAMAGED", "the stored checkpoint does not match its SHA-256".into()));
-        }
-        if data.is_empty() {
-            return Ok(());
-        }
-        let mut send = || {
-            let mut addr = ARENA_BASE;
-            for piece in data.chunks(MAX_DATA) {
-                c.post(&mut encode(&Message::Put { addr, data: piece.to_vec() })?)?;
-                addr += piece.len() as u64;
-            }
-            let len = data.len() as u64;
-            c.ask_message(&Message::Get { addr: ARENA_BASE, len, digest: true })?;
-            c.read_digest(len)
-        };
-        match send().map_err(before_replay)? == *sha {
-            true => Ok(()),
-            // Our copy was just checked, so the fault is on the other side.
-            false => Err(Attempt::Unusable("the restored checkpoint does not match".into())),
-        }
     }
 
     /// Step 4: the log. Ends with a `SYNC`, so that errors in replayed calls surface here.
@@ -533,7 +562,7 @@ impl Session {
         let done = match self.fault.as_deref() {
             Some("drop-log-entry") => self.log.drop_middle(),
             Some("damage-checkpoint") => {
-                let slot = &mut self.checkpoint.slots[self.checkpoint.active];
+                let slot = Arc::make_mut(&mut self.checkpoint.slots[self.checkpoint.active]);
                 let middle = slot.len() / 2;
                 slot.get_mut(middle).map(|b| *b ^= 1).is_some()
             }
@@ -545,7 +574,76 @@ impl Session {
     }
 }
 
-fn load(c: &mut Connection, id: u32, frame: &mut [u8]) -> Result<Vec<Kernel>, Failure> {
+/// `HELLO`, and step 1 of a rebuild: compare the server with the first one.
+pub fn greet(c: &mut Connection, config: &Config, first: &Option<Identity>) -> Result<Identity, Attempt> {
+    let mut hello = Message::Hello { version: VERSION, secret: *config.secret, base: ARENA_BASE, arena_len: ARENA_LEN };
+    // Holds the secret, so it is overwritten afterwards.
+    let mut frame = Zeroizing::new(encode(&hello).map_err(before_replay)?);
+    if let Message::Hello { secret, .. } = &mut hello {
+        secret.zeroize();
+    }
+    let reply = c.ask(&mut frame).and_then(|()| c.reply()).map_err(|e| match e {
+        // Every error in reply to HELLO means "try the next server".
+        Failure::Refused(r) => Attempt::Unusable(describe(&r)),
+        other => before_replay(other),
+    })?;
+    let Message::Welcome { version, cuda_version, base, arena_len, gpu, driver, .. } = reply else {
+        return Err(Attempt::Stop("PROTOCOL_BUG", "unexpected reply to HELLO".into()));
+    };
+    if (version, base, arena_len) != (VERSION, ARENA_BASE, ARENA_LEN) || cuda_version < MIN_CUDA_VERSION {
+        return Err(Attempt::Unusable("wrong protocol version, GPU address or CUDA version".into()));
+    }
+    c.setup_done();
+    let identity = Identity { gpu, driver, cuda_version };
+    match first {
+        Some(first) if *first != identity => Err(Attempt::Unusable(format!(
+            "it has {}, driver {}, CUDA {}, but the first server had {}, driver {}, CUDA {}",
+            identity.gpu, identity.driver, identity.cuda_version, first.gpu, first.driver, first.cuda_version
+        ))),
+        _ => Ok(identity),
+    }
+}
+
+/// Steps 2 and 3: programs, then the checkpoint.
+pub fn restore<'a>(
+    c: &mut Connection,
+    modules: impl Iterator<Item = (u32, &'a mut Vec<u8>, &'a Vec<Kernel>)>,
+    data: &[u8],
+    sha: &[u8; 32],
+) -> Result<(), Attempt> {
+    for (id, frame, expected) in modules {
+        let kernels = load(c, id, frame).map_err(|e| match e {
+            Failure::Refused(r) => diverged(format!("module {id} no longer loads: {}", describe(&r))),
+            other => before_replay(other),
+        })?;
+        if kernels != *expected {
+            return Err(diverged(format!("module {id} loaded with different kernels")));
+        }
+    }
+    if <[u8; 32]>::from(Sha256::digest(data)) != *sha {
+        return Err(Attempt::Stop("CHECKPOINT_DAMAGED", "the stored checkpoint does not match its SHA-256".into()));
+    }
+    if data.is_empty() {
+        return Ok(());
+    }
+    let mut send = || {
+        let mut addr = ARENA_BASE;
+        for piece in data.chunks(MAX_DATA) {
+            c.post(&mut encode(&Message::Put { addr, data: piece.to_vec() })?)?;
+            addr += piece.len() as u64;
+        }
+        let len = data.len() as u64;
+        c.ask_message(&Message::Get { addr: ARENA_BASE, len, digest: true })?;
+        c.read_digest(len)
+    };
+    match send().map_err(before_replay)? == *sha {
+        true => Ok(()),
+        // Our copy was just checked, so the fault is on the other side.
+        false => Err(Attempt::Unusable("the restored checkpoint does not match".into())),
+    }
+}
+
+pub fn load(c: &mut Connection, id: u32, frame: &mut [u8]) -> Result<Vec<Kernel>, Failure> {
     c.ask(frame)?;
     let Message::Loaded { module, kernels } = c.reply()? else {
         return Err(Failure::Bug("unexpected reply to LOAD".into()));
@@ -607,7 +705,7 @@ fn diverged(details: String) -> Attempt {
     Attempt::Stop("REPLAY_DIVERGED", details)
 }
 
-fn describe(r: &Refusal) -> String {
+pub fn describe(r: &Refusal) -> String {
     let domain = if r.domain == Domain::Cuda { "CUDA" } else { "server" };
     format!("{domain} error {}: {}", r.code, r.message)
 }

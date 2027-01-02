@@ -18,6 +18,8 @@ pub struct Config {
     pub log_on: bool,
     /// Checkpoint once the oldest log entry is this old. `None` leaves only the size limit.
     pub checkpoint_age: Option<Duration>,
+    /// Keep a second server ready.
+    pub standby: bool,
     pub run_dir: PathBuf,
 }
 
@@ -46,6 +48,11 @@ impl Config {
             checkpoint_age: match number("REGRAFT_CHECKPOINT_SECS", 30)? {
                 0 => None,
                 n => Some(Duration::from_secs(n)),
+            },
+            standby: match get("REGRAFT_STANDBY").as_deref() {
+                None | Some("off") => false,
+                Some("on") => true,
+                Some(_) => return Err("REGRAFT_STANDBY must be on or off".into()),
             },
             run_dir: get("REGRAFT_RUN_DIR").unwrap_or_else(|| "/run/regraft".into()).into(),
         })

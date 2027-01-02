@@ -106,30 +106,81 @@ fn is_own_socket(file: &Metadata, owner: u32) -> bool {
 
 /// False if the socket was left behind by a process that has ended, or was swapped for another file.
 async fn ask(path: &Path, owner: u32, line: &str) -> std::io::Result<bool> {
-    // Its owner can swap the file at any moment, so what is checked here is also what the connection goes to.
-    let file = match OpenOptions::new().read(true).custom_flags(libc::O_PATH | libc::O_NOFOLLOW).open(path) {
-        Ok(file) => file,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(false),
-        Err(e) => return Err(e),
-    };
-    if !is_own_socket(&file.metadata()?, owner) {
-        return Ok(false);
-    }
-    let mut stream = match UnixStream::connect(format!("/proc/self/fd/{}", file.as_raw_fd())).await {
-        Ok(stream) => stream,
-        Err(e) if e.kind() == ErrorKind::ConnectionRefused => return Ok(false),
-        Err(e) => return Err(e),
-    };
-    drop(file);
-    if stream.peer_cred()?.uid() != owner {
-        return Ok(false);
-    }
+    let Some(mut stream) = connect(path, owner).await? else { return Ok(false) };
     stream.write_all(format!("{line}\n").as_bytes()).await?;
     let mut answer = [0; 3];
     stream.read_exact(&mut answer).await?;
     match &answer {
         b"ok\n" => Ok(true),
         _ => Err(std::io::Error::other("the answer was not ok")),
+    }
+}
+
+/// Connect to a shim's socket, if it is still one.
+async fn connect(path: &Path, owner: u32) -> std::io::Result<Option<UnixStream>> {
+    // Its owner can swap the file at any moment, so what is checked here is also what the connection goes to.
+    let file = match OpenOptions::new().read(true).custom_flags(libc::O_PATH | libc::O_NOFOLLOW).open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    if !is_own_socket(&file.metadata()?, owner) {
+        return Ok(None);
+    }
+    let stream = match UnixStream::connect(format!("/proc/self/fd/{}", file.as_raw_fd())).await {
+        Ok(stream) => stream,
+        Err(e) if e.kind() == ErrorKind::ConnectionRefused => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    drop(file);
+    Ok((stream.peer_cred()?.uid() == owner).then_some(stream))
+}
+
+/// Move every program of root, or of this user, to another GPU server, and say how it went. False unless all moved.
+pub async fn move_all(run_dir: &Path, server: &str) -> std::io::Result<bool> {
+    // SAFETY: this call only returns a number.
+    let me = unsafe { libc::geteuid() };
+    let trusted = |owner: u32| owner == 0 || owner == me;
+    let mut asked = JoinSet::new();
+    for (path, owner) in sockets(run_dir, trusted)?.0.into_iter().filter(|(_, owner)| trusted(*owner)) {
+        let order = format!("move {server}");
+        asked.spawn(async move {
+            let name = path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+            let mut answer = question(&path, owner, &order).await;
+            while matches!(&answer, Ok(Some(text)) if text == "ok" || text.starts_with("moving ")) {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                answer = question(&path, owner, "move-status").await;
+            }
+            (name, answer)
+        });
+    }
+    let (mut moved, mut failed) = (0, 0);
+    while let Some(result) = asked.join_next().await {
+        let (name, answer) = result.map_err(std::io::Error::other)?;
+        let text = match answer {
+            Ok(None) => continue,
+            Ok(Some(text)) => text.replace(char::is_control, " "),
+            Err(e) => format!("failed: {e}"),
+        };
+        let done = text.starts_with("moved ");
+        (moved, failed) = (moved + done as usize, failed + !done as usize);
+        println!("program {name}: {text}");
+    }
+    if moved + failed == 0 {
+        println!("no program uses Regraft here");
+    }
+    Ok(moved > 0 && failed == 0)
+}
+
+/// One line for a shim, and its answer. `None` if the program has ended.
+async fn question(path: &Path, owner: u32, line: &str) -> std::io::Result<Option<String>> {
+    let Some(mut stream) = connect(path, owner).await? else { return Ok(None) };
+    stream.write_all(format!("{line}\n").as_bytes()).await?;
+    let (mut stream, mut answer) = (stream.take(4096), String::new());
+    timeout_at(Instant::now() + WAIT, stream.read_to_string(&mut answer)).await.map_err(std::io::Error::other)??;
+    match answer.trim_end() {
+        "" => Err(std::io::Error::other("no answer, so its shim may be too old to move")),
+        text => Ok(Some(text.into())),
     }
 }
 

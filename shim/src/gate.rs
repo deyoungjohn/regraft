@@ -14,6 +14,8 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 const FINISH_FRAME: Duration = Duration::from_secs(3);
+/// Room for `move` and a long host name.
+const MAX_LINE: usize = 300;
 
 #[derive(Default)]
 pub struct Gate {
@@ -26,9 +28,12 @@ struct State {
     /// Goes up with every hook. A connection belongs to the epoch it was opened in.
     epoch: u64,
     closing: bool,
-    sending: bool,
+    /// Connections that are sending a frame now.
+    sending: u32,
     hold_until: Option<Instant>,
-    socket: Option<socket2::Socket>,
+    /// At most one for the program and one for a second server.
+    sockets: Vec<(u64, socket2::Socket)>,
+    next_id: u64,
 }
 
 impl State {
@@ -39,7 +44,7 @@ impl State {
         self.closing || self.hold_left().is_some()
     }
     fn disconnect(&mut self) {
-        if let Some(socket) = self.socket.take() {
+        for (_, socket) in self.sockets.drain(..) {
             let _ = socket.shutdown(std::net::Shutdown::Both);
         }
     }
@@ -69,27 +74,31 @@ impl Gate {
     }
 
     /// Hand over a socket before it connects, so that a hook can close it at any moment.
-    pub fn attach(&self, epoch: u64, socket: socket2::Socket) -> bool {
+    pub fn attach(self: &Arc<Self>, epoch: u64, socket: socket2::Socket) -> Option<Attached> {
         let mut s = self.lock();
-        let allowed = s.epoch == epoch && !s.is_shut();
-        if allowed {
-            s.socket = Some(socket);
+        if s.epoch != epoch || s.is_shut() {
+            return None;
         }
-        allowed
+        s.next_id += 1;
+        let id = s.next_id;
+        s.sockets.push((id, socket));
+        Some(Attached { gate: self.clone(), id })
     }
 
-    pub fn detach(&self) {
-        self.lock().socket = None;
+    /// Close every connection that exists now. Unlike a hook, this allows new ones at once.
+    pub fn cut(&self) {
+        self.lock().disconnect();
     }
 
     pub fn begin_frame(&self, epoch: u64) -> bool {
         let mut s = self.lock();
-        s.sending = s.epoch == epoch;
-        s.sending
+        let allowed = s.epoch == epoch;
+        s.sending += allowed as u32;
+        allowed
     }
 
     pub fn end_frame(&self) {
-        self.lock().sending = false;
+        self.lock().sending -= 1;
         self.changed.notify_all();
     }
 
@@ -97,7 +106,7 @@ impl Gate {
         let mut s = self.lock();
         s.epoch += 1;
         s.closing = true;
-        s = self.changed.wait_timeout_while(s, FINISH_FRAME, |s| s.sending).unwrap_or_else(|e| e.into_inner()).0;
+        s = self.changed.wait_timeout_while(s, FINISH_FRAME, |s| s.sending > 0).unwrap_or_else(|e| e.into_inner()).0;
         s.disconnect();
         s.closing = false;
         s.hold_until = Some(Instant::now() + CAPTURE_HOLD);
@@ -113,7 +122,12 @@ impl Gate {
     }
 
     /// Start the thread that answers `regraft-guest`.
-    pub fn listen(self: &Arc<Self>, run_dir: &Path) -> std::io::Result<()> {
+    /// `order` answers every line that is not a hook, or gives none.
+    pub fn listen(
+        self: &Arc<Self>,
+        run_dir: &Path,
+        order: impl Fn(&str) -> Option<String> + Send + 'static,
+    ) -> std::io::Result<()> {
         std::fs::create_dir_all(run_dir)?;
         let pid = std::process::id();
         let path = run_dir.join(format!("{pid}.sock"));
@@ -128,25 +142,22 @@ impl Gate {
             bound => bound?,
         };
         let gate = self.clone();
-        let old = block_signals();
-        let thread = std::thread::Builder::new().name("regraft-hooks".into()).spawn(move || {
+        spawn("regraft-hooks", move || {
             for stream in listener.incoming() {
                 match stream {
-                    Ok(stream) => gate.serve(stream),
+                    Ok(stream) => gate.serve(stream, &order),
                     Err(_) => std::thread::sleep(Duration::from_millis(100)),
                 }
             }
-        });
-        restore_signals(&old);
-        thread.map(drop)
+        })
     }
 
-    fn serve(&self, mut stream: UnixStream) {
+    fn serve(&self, mut stream: UnixStream, order: impl Fn(&str) -> Option<String>) {
         const READ_LINE: Duration = Duration::from_millis(500);
         let _ = stream.set_read_timeout(Some(READ_LINE));
         let start = Instant::now();
         let (mut line, mut byte) = (Vec::new(), [0]);
-        while line.len() < 64
+        while line.len() < MAX_LINE
             && start.elapsed() < READ_LINE
             && matches!(stream.read(&mut byte), Ok(1))
             && byte[0] != b'\n'
@@ -156,9 +167,26 @@ impl Gate {
         match line.as_slice() {
             b"before-capture" => self.before_capture(),
             b"after-start-from-point" | b"after-wake" => self.resume(),
-            _ => return,
+            other => {
+                if let Some(answer) = std::str::from_utf8(other).ok().and_then(order) {
+                    let _ = NoSignal(&stream).write_all(format!("{answer}\n").as_bytes());
+                }
+                return;
+            }
         }
         let _ = NoSignal(&stream).write_all(b"ok\n");
+    }
+}
+
+/// Keeps a socket within reach of the hooks for as long as its connection lives.
+pub struct Attached {
+    gate: Arc<Gate>,
+    id: u64,
+}
+
+impl Drop for Attached {
+    fn drop(&mut self) {
+        self.gate.lock().sockets.retain(|(id, _)| *id != self.id);
     }
 }
 
@@ -191,6 +219,14 @@ impl<S: AsRawFd> Write for NoSignal<'_, S> {
     }
 }
 
+/// Start a thread that lives as long as the program.
+pub fn spawn(name: &str, work: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
+    let old = block_signals();
+    let thread = std::thread::Builder::new().name(name.into()).spawn(work);
+    restore_signals(&old);
+    thread.map(drop)
+}
+
 /// The program's signal handlers must not run on our thread, so it starts with all signals blocked.
 fn block_signals() -> libc::sigset_t {
     // SAFETY: both sets are initialised before they are read.
@@ -218,7 +254,7 @@ mod tests {
         // Like another user's file, a folder cannot be removed as a file, and `bind` finds it in use.
         let taken = dir.join(format!("{}.sock", std::process::id()));
         std::fs::create_dir_all(&taken).unwrap();
-        let listening = Arc::new(Gate::default()).listen(&dir);
+        let listening = Arc::new(Gate::default()).listen(&dir, |_| None);
         let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|f| f.unwrap().path()).collect();
         let other = files.iter().find(|path| **path != taken).cloned();
         let answer = other.map(|path| {

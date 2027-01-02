@@ -8,6 +8,7 @@ mod connection;
 mod gate;
 mod log;
 mod memory;
+mod mirror;
 mod ptx;
 mod refused;
 mod session;
@@ -484,6 +485,7 @@ mod tests {
             log_limit: 1 << 20,
             log_on: true,
             checkpoint_age: None,
+            standby: false,
             run_dir: run_dir.clone(),
         });
         let kernel = |name: &str| Kernel { name: name.into(), args_len: 8, args: vec![(0, 8)] };

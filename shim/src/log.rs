@@ -1,5 +1,6 @@
 //! Every call since the last checkpoint that changed or read GPU memory.
 
+use crate::mirror::Item;
 use regraft_proto::HEADER_LEN;
 use std::collections::VecDeque;
 use std::time::Instant;
@@ -105,6 +106,14 @@ impl Log {
 
     pub fn iter_mut(&mut self) -> impl Iterator<Item = (u64, &mut Entry)> {
         self.entries.iter_mut().map(|e| (e.index, e))
+    }
+
+    /// Copies of all entries, for a second server. The program must not be waiting for a read.
+    pub fn items(&self) -> impl Iterator<Item = Item> + '_ {
+        self.entries.iter().filter_map(|e| match e.read {
+            None => Some(Item::Run(e.frame.clone())),
+            Some(Read { addr, len, seen }) => seen.map(|sha| Item::Read { addr, len, sha }),
+        })
     }
 
     /// Forget everything, because a checkpoint now covers it.
