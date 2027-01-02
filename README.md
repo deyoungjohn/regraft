@@ -197,11 +197,10 @@ Everything in this repository was built during the hackathon, from 30 December 2
 
 ## Related work
 
-Regraft did not invent GPU failover, and it is not the first GPU support for Virtax. It contains no code from these projects.
+Research projects and NVIDIA have worked on saving and moving GPU state before. Regraft contains none of their code.
 
 | Project | What it does |
 | --- | --- |
-| [`virtax-gpu`](https://github.com/wezn/virtax-gpu) | GPU forks, fixed GPU addresses and PyTorch, on a modified ARM64 Virtax |
 | [PhoenixOS](https://arxiv.org/abs/2405.12079) | Checkpoints and restores GPU programs while they run |
 | [`cuda-checkpoint`](https://github.com/NVIDIA/cuda-checkpoint) | NVIDIA's tool to checkpoint and restore the CUDA state of a process |
 | [Cricket](https://github.com/RWTH-ACS/cricket) | Runs CUDA programs on remote GPUs, with checkpoint and restart |
